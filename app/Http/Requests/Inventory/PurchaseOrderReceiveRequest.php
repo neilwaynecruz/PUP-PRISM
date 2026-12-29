@@ -93,7 +93,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
                 if ($qtyReceived > $remainingQty) {
                     throw ValidationException::withMessages([
-                        "lines.{$index}.qty_received" => __('The received quantity exceeds the remaining order quantity.'),
+                        "lines.{$index}.qty_received" => __('Enter :remaining or fewer. This is the quantity still due on this order.', ['remaining' => $remainingQty]),
                     ]);
                 }
 
@@ -121,7 +121,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
             if (count($tagCodes) > $remainingQty) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.tag_codes" => __('The number of asset tags exceeds the remaining order quantity.'),
+                    "lines.{$index}.tag_codes" => __('Only :remaining can still be received. Enter one tag per asset.', ['remaining' => $remainingQty]),
                 ]);
             }
 

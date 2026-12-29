@@ -196,7 +196,7 @@ class InventoryReportController extends Controller
             );
 
             $message = __(
-                'This report exceeds the :limit-row limit for synchronous PDF export and has been queued. You will receive a notification when it is ready to download.',
+                'Your PDF is queued because the report has more than :limit rows. You can continue working. Open Notifications to download it when ready.',
                 ['limit' => number_format($exception->maxRows)],
             );
 

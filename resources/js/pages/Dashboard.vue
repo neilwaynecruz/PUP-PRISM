@@ -1,18 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import {
-    BarController,
-    BarElement,
-    CategoryScale,
-    Chart,
-    Filler,
-    Legend,
-    LineController,
-    LineElement,
-    LinearScale,
-    PointElement,
-    Tooltip,
-} from 'chart.js';
+import type { Chart as ChartInstance } from 'chart.js';
 import {
     AlertOctagon,
     AlertTriangle,
@@ -23,14 +11,7 @@ import {
     ShoppingCart,
     Truck,
 } from 'lucide-vue-next';
-import {
-    computed,
-    nextTick,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    watch,
-} from 'vue';
+import { computed, ref, watch } from 'vue';
 import RecentlyDeletedPanel from '@/components/dashboard/RecentlyDeletedPanel.vue';
 import RecommendedActionsPanel from '@/components/dashboard/RecommendedActionsPanel.vue';
 import SystemAlertsPanel from '@/components/dashboard/SystemAlertsPanel.vue';
@@ -38,19 +19,6 @@ import Heading from '@/components/Heading.vue';
 import ForecastWidget from '@/components/inventory/ForecastWidget.vue';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
-
-Chart.register(
-    BarController,
-    BarElement,
-    CategoryScale,
-    Filler,
-    Legend,
-    LineController,
-    LineElement,
-    LinearScale,
-    PointElement,
-    Tooltip,
-);
 
 type Alert = { id: number; type: string; message: string; detected_at: string };
 type TrendData = { labels: string[]; data: number[] };
@@ -319,10 +287,6 @@ const assetStatusCanvas = ref<HTMLCanvasElement | null>(null);
 const receivingCanvas = ref<HTMLCanvasElement | null>(null);
 const issuingCanvas = ref<HTMLCanvasElement | null>(null);
 
-let assetStatusChart: Chart | null = null;
-let receivingChart: Chart | null = null;
-let issuingChart: Chart | null = null;
-
 const chartColors = [
     'hsl(222 65% 52%)',
     'hsl(38 95% 55%)',
@@ -354,11 +318,12 @@ function getCssVar(name: string): string {
 }
 
 function renderBarChart(
+    Chart: typeof ChartInstance,
     canvas: HTMLCanvasElement,
     labels: string[],
     data: number[],
     label: string,
-): Chart {
+): ChartInstance {
     const textColor = getCssVar('--foreground');
     const gridColor = getCssVar('--border');
     const mutedColor = getCssVar('--muted-foreground');
@@ -435,12 +400,13 @@ function renderBarChart(
 }
 
 function renderLineChart(
+    Chart: typeof ChartInstance,
     canvas: HTMLCanvasElement,
     labels: string[],
     data: number[],
     label: string,
     color: string,
-): Chart {
+): ChartInstance {
     const textColor = getCssVar('--foreground');
     const gridColor = getCssVar('--border');
     const mutedColor = getCssVar('--muted-foreground');
@@ -509,95 +475,105 @@ function renderLineChart(
     });
 }
 
-onMounted(() => {
-    if (!isAdmin.value) {
-        return;
-    }
-
-    nextTick(() => {
-        if (assetStatusCanvas.value) {
-            assetStatusChart = renderBarChart(
-                assetStatusCanvas.value,
-                props.assetStatusCounts.labels,
-                props.assetStatusCounts.data,
-                'Assets',
-            );
-        }
-
-        if (receivingCanvas.value) {
-            receivingChart = renderLineChart(
-                receivingCanvas.value,
-                props.receivingTrends.labels,
-                props.receivingTrends.data,
-                'Received',
-                'hsl(152 65% 45%)',
-            );
-        }
-
-        if (issuingCanvas.value) {
-            issuingChart = renderLineChart(
-                issuingCanvas.value,
-                props.issuingTrends.labels,
-                props.issuingTrends.data,
-                'Issued',
-                'hsl(205 90% 55%)',
-            );
-        }
-    });
-});
-
-onBeforeUnmount(() => {
-    assetStatusChart?.destroy();
-    receivingChart?.destroy();
-    issuingChart?.destroy();
-    assetStatusChart = null;
-    receivingChart = null;
-    issuingChart = null;
-});
-
 watch(
-    () => [props.receivingTrends, props.issuingTrends, props.assetStatusCounts],
-    () => {
-        if (!isAdmin.value) {
+    [
+        isAdmin,
+        assetStatusCanvas,
+        receivingCanvas,
+        issuingCanvas,
+        () => props.receivingTrends,
+        () => props.issuingTrends,
+        () => props.assetStatusCounts,
+    ],
+    async (_, __, onCleanup) => {
+        if (
+            !isAdmin.value ||
+            !(
+                assetStatusCanvas.value ||
+                receivingCanvas.value ||
+                issuingCanvas.value
+            )
+        ) {
             return;
         }
 
-        nextTick(() => {
-            assetStatusChart?.destroy();
-            receivingChart?.destroy();
-            issuingChart?.destroy();
+        let cancelled = false;
+        const charts: ChartInstance[] = [];
+        onCleanup(() => {
+            cancelled = true;
+            charts.forEach((chart) => chart.destroy());
+        });
 
-            if (assetStatusCanvas.value) {
-                assetStatusChart = renderBarChart(
+        const {
+            Chart,
+            BarController,
+            BarElement,
+            CategoryScale,
+            Filler,
+            Legend,
+            LineController,
+            LineElement,
+            LinearScale,
+            PointElement,
+            Tooltip,
+        } = await import('chart.js');
+
+        if (cancelled) {
+            return;
+        }
+
+        Chart.register(
+            BarController,
+            BarElement,
+            CategoryScale,
+            Filler,
+            Legend,
+            LineController,
+            LineElement,
+            LinearScale,
+            PointElement,
+            Tooltip,
+        );
+
+        if (assetStatusCanvas.value) {
+            charts.push(
+                renderBarChart(
+                    Chart,
                     assetStatusCanvas.value,
                     props.assetStatusCounts.labels,
                     props.assetStatusCounts.data,
                     'Assets',
-                );
-            }
+                ),
+            );
+        }
 
-            if (receivingCanvas.value) {
-                receivingChart = renderLineChart(
+        if (receivingCanvas.value) {
+            charts.push(
+                renderLineChart(
+                    Chart,
                     receivingCanvas.value,
                     props.receivingTrends.labels,
                     props.receivingTrends.data,
                     'Received',
                     'hsl(152 65% 45%)',
-                );
-            }
+                ),
+            );
+        }
 
-            if (issuingCanvas.value) {
-                issuingChart = renderLineChart(
+        if (issuingCanvas.value) {
+            charts.push(
+                renderLineChart(
+                    Chart,
                     issuingCanvas.value,
                     props.issuingTrends.labels,
                     props.issuingTrends.data,
                     'Issued',
                     'hsl(205 90% 55%)',
-                );
-            }
-        });
+                ),
+            );
+        }
     },
-    { deep: true },
+    { flush: 'post', deep: true },
 );
 
 function summaryEntries(

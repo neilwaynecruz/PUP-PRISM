@@ -233,7 +233,8 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
-        description: 'Overview, alerts, and operational widgets',
+        description:
+            'Review stock levels, alerts, and tasks that need attention',
         keywords: ['dashboard', 'overview', 'alerts'],
     },
     {
@@ -249,7 +250,7 @@ const searchNavigationItems: InventorySearchItem[] = [
         href: assetsIndex(),
         icon: Boxes,
         description:
-            'Track tagged property, locations, maintenance, and lifecycle history',
+            'Find assets, review maintenance and locations, or review unserviceable assets for condemnation',
         keywords: [
             'assets',
             'property',
@@ -263,7 +264,8 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Physical counts',
         href: countsIndex(),
         icon: ClipboardCheck,
-        description: 'Count physical inventory and review stock differences',
+        description:
+            'Physical inventory count — review and resolve count differences',
         keywords: ['count', 'physical inventory', 'reconciliation', 'variance'],
         permission: 'viewCounts',
     },
@@ -287,7 +289,8 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Handover',
         href: handoverIndex(),
         icon: ArrowLeftRight,
-        description: 'Transfer accountable assets between personnel',
+        description:
+            'Asset handover — assign an asset to a recipient for acceptance',
         keywords: ['handover', 'transfer', 'asset', 'verification'],
         permission: 'viewHandover',
     },
@@ -295,7 +298,7 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Requisitions',
         href: requisitionsIndex(),
         icon: FileText,
-        description: 'Submit and process issuance requests',
+        description: 'Request supplies and track approval and release',
         keywords: ['requisitions', 'issue', 'requests'],
         permission: 'viewRequisitions',
     },
@@ -335,7 +338,8 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Receiving',
         href: receivingIndex(),
         icon: Truck,
-        description: 'Receive new stock and assets',
+        description:
+            'Receive items and check deliveries against purchase orders',
         keywords: ['receiving', 'deliveries', 'stock in'],
         permission: 'viewReceiving',
     },
@@ -343,7 +347,8 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Stock movements',
         href: movementsIndex(),
         icon: BarChart3,
-        description: 'Review receipts, issuances, transfers, and adjustments',
+        description:
+            'Stock history — review items received, issued, transferred, or adjusted',
         keywords: ['movements', 'stock', 'audit', 'history'],
         permission: 'viewMovements',
     },
@@ -351,7 +356,7 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Forecasting',
         href: forecastingIndex(),
         icon: Radar,
-        description: 'Review demand forecasts and tune replenishment models',
+        description: 'Review the demand forecast and plan when to reorder',
         keywords: [
             'forecasting',
             'demand',
@@ -388,7 +393,7 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Users',
         href: adminUsersIndex(),
         icon: Users,
-        description: 'Provision and manage internal user accounts',
+        description: 'Create and manage user accounts',
         keywords: ['users', 'accounts', 'admin', 'roles'],
         permission: 'viewUsers',
     },

@@ -373,7 +373,7 @@ const filteredExpiringLots = computed(() => {
                 <Heading
                     variant="small"
                     title="Forecasting & Inventory Optimization"
-                    description="Predict stockouts, automate restock orders, analyze spend via ABC/EOQ, and monitor lot expirations under strict FEFO."
+                    description="Review the demand forecast, check which items may run out, and plan what to reorder. Use stock with the earliest expiry date first."
                 />
             </div>
 

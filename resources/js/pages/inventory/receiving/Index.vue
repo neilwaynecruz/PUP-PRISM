@@ -722,6 +722,7 @@ const poReceiveForm = useForm<{
 const poLineSearchQuery = ref('');
 const poSharedRef = ref('');
 const poSharedDate = ref(manilaCalendarDate());
+let lastReceipt = '';
 
 function syncPoReceiveLines(po: ReceivablePurchaseOrder | null): void {
     if (!po) {
@@ -746,9 +747,10 @@ function syncPoReceiveLines(po: ReceivablePurchaseOrder | null): void {
 }
 
 watch(
-    selectedPo,
-    (nextPo) => {
-        syncPoReceiveLines(nextPo);
+    () => selectedPo.value?.id,
+    () => {
+        lastReceipt = '';
+        syncPoReceiveLines(selectedPo.value);
     },
     { immediate: true },
 );
@@ -955,7 +957,7 @@ function handlePoProductMatch(rawQuery: string): void {
 }
 
 function submitPoReceipt(): void {
-    if (!selectedPo.value) {
+    if (!selectedPo.value || poReceiveForm.processing) {
         return;
     }
 
@@ -1012,20 +1014,50 @@ function submitPoReceipt(): void {
         return;
     }
 
-    const idempotencyKey =
-        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-            ? crypto.randomUUID()
-            : `po-rcv-${selectedPo.value.id}-${Date.now()}`;
+    // An interrupted retry of the same draft must reuse its receipt key.
+    const receipt = JSON.stringify(lines);
 
-    poReceiveForm.idempotency_key = idempotencyKey;
+    if (lastReceipt !== receipt) {
+        poReceiveForm.idempotency_key =
+            globalThis.crypto?.randomUUID?.() ??
+            `po-rcv-${selectedPo.value.id}-${Date.now()}`;
+        lastReceipt = receipt;
+    }
+
+    const submittedIndices = lines.map((line) =>
+        poReceiveForm.lines.findIndex(
+            (draft) =>
+                draft.purchase_order_line_id === line.purchase_order_line_id,
+        ),
+    );
 
     poReceiveForm
         .transform(() => ({
             lines,
-            idempotency_key: idempotencyKey,
+            idempotency_key: poReceiveForm.idempotency_key,
         }))
         .post(PurchaseOrderController.receive(selectedPo.value.id).url, {
             preserveScroll: true,
+            onError: (errors) => {
+                // Partial receipts omit untouched lines from the server payload.
+                poReceiveForm.clearErrors();
+
+                for (const [key, message] of Object.entries(errors)) {
+                    const field = key.replace(
+                        /^lines\.(\d+)\./,
+                        (_, index) =>
+                            `lines.${submittedIndices[Number(index)] ?? index}.`,
+                    );
+                    poReceiveForm.setError(
+                        field as keyof typeof poReceiveForm.errors,
+                        message,
+                    );
+                }
+            },
+            onSuccess: () => {
+                lastReceipt = '';
+                syncPoReceiveLines(selectedPo.value);
+            },
         });
 }
 </script>
@@ -1055,7 +1087,7 @@ function submitPoReceipt(): void {
                     </div>
                     <Heading
                         title="Receiving"
-                        description="Record incoming consumable stock lots, serialized assets, or purchase order deliveries via scan, SKU, name search, or catalog browser."
+                        description="Receive items from a purchase order, scan a label, or find items by name or product code (SKU). Enter only what arrived."
                     />
                 </div>
 
@@ -1194,7 +1226,7 @@ function submitPoReceipt(): void {
 
                     <!-- Quick Name / SKU Search Autocomplete -->
                     <div
-                        class="mt-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3.5"
+                        class="mt-4 rounded-xl border border-primary/20 bg-primary/3 p-3.5"
                     >
                         <Label
                             for="single-product-search"
@@ -1368,7 +1400,7 @@ function submitPoReceipt(): void {
                     <!-- Live Matched Product Preview Card -->
                     <div
                         v-if="matchedSingleProduct"
-                        class="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/[0.04] p-3.5 sm:flex-row sm:items-center"
+                        class="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/4 p-3.5 sm:flex-row sm:items-center"
                     >
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
@@ -1716,7 +1748,7 @@ function submitPoReceipt(): void {
                     class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
                 >
                     <div
-                        class="rounded-xl border border-primary/20 bg-primary/[0.03] p-3.5"
+                        class="rounded-xl border border-primary/20 bg-primary/3 p-3.5"
                     >
                         <Label
                             for="batch-quick-search"
@@ -2674,7 +2706,13 @@ function submitPoReceipt(): void {
                     <InputError
                         v-for="[key, message] in Object.entries(
                             poReceiveErrors,
-                        ).filter(([key]) => key.includes('serial_numbers'))"
+                        ).filter(
+                            ([key]) =>
+                                key !== 'lines' &&
+                                !/^lines\.\d+\.(qty_received|tag_codes)$/.test(
+                                    key,
+                                ),
+                        )"
                         :key="key"
                         :message="message"
                     />
@@ -3038,8 +3076,8 @@ function submitPoReceipt(): void {
                             <PackageCheck class="mr-1.5 size-4" />
                             {{
                                 poReceiveForm.processing
-                                    ? 'Recording PO receipt…'
-                                    : 'Record Purchase Order Receipt'
+                                    ? 'Recording receipt…'
+                                    : 'Confirm Receipt'
                             }}
                         </Button>
                     </div>

@@ -52,7 +52,7 @@ switchMethod.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
             action: switchMethod.url(options),
             method: 'post',
         })
-
+    
     switchMethod.form = switchMethodForm
 const account = {
     switch: Object.assign(switchMethod, switchMethod),

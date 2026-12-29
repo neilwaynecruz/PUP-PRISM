@@ -1156,7 +1156,7 @@ function confirmBulkAction(): void {
             <Heading
                 variant="small"
                 title="Requisitions"
-                description="Request inventory items, follow approval progress, and track how many units have been issued."
+                description="Request supplies, check approval status, and see how many items have been issued."
             />
 
             <div class="flex flex-wrap gap-2">
@@ -1649,7 +1649,7 @@ function confirmBulkAction(): void {
 
                 <ul
                     v-else
-                    class="max-h-[32rem] divide-y divide-border/50 overflow-y-auto"
+                    class="max-h-128 divide-y divide-border/50 overflow-y-auto"
                 >
                     <li
                         v-for="template in templates"

@@ -108,6 +108,8 @@ try {
     Assert-True ($result.code -eq 0) ("Configure handles a different installation path containing spaces: " + $result.error)
     $result = Invoke-Package @('-Action', 'Check')
     Assert-True ($result.code -eq 0) ("Check accepts isolated configuration: " + $result.error)
+    $result = Invoke-Package @('-Action', 'Prepare')
+    Assert-True ($result.code -eq 0) ("Installation caches prepare successfully: " + $result.error)
     $harness = Join-Path $PSScriptRoot 'TaskRegistrationHarness.ps1'
     $registration = Invoke-Child $pwsh @('-NoProfile', '-File', $harness, '-Fixture', $installation)
     Assert-True ($registration.code -eq 0) ("simulated startup registration and ownership-checked removal succeed: " + $registration.error)
@@ -117,6 +119,8 @@ try {
     Remove-Item -LiteralPath (Join-Path $runtime 'task-registration-test.json')
     $result = Invoke-Package @('-Action', 'Start', '-NoBrowser')
     Assert-True ($result.code -eq 0) ("Start supervises all three roles: " + $result.error)
+    Assert-True ($result.output -match 'Ready - PUP-PRISM started in \d+ ms') 'startup reports elapsed time'
+    Write-Host $result.output
     $login = Invoke-WebRequest "http://127.0.0.1:$port/login" -NoProxy -TimeoutSec 10
     Assert-True ($login.StatusCode -eq 200 -and $login.Content -match 'data-page=' -and $login.Content -match 'SYNTHETIC INSTALLATION TEST') 'real login renders from the isolated installation'
     $probeFile = Join-Path $installation 'storage/app/private/portable-runtime-probe.txt'

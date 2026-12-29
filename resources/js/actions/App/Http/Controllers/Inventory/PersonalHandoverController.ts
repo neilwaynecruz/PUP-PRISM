@@ -75,7 +75,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
                     }),
             method: 'get',
         })
-
+    
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
@@ -105,7 +105,7 @@ review.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -154,7 +154,7 @@ review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
             action: review.url(args, options),
             method: 'post',
         })
-
+    
     review.form = reviewForm
 const PersonalHandoverController = { index, review }
 

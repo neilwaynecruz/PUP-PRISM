@@ -168,21 +168,21 @@ const overall = computed(() => {
     switch (props.health.status) {
         case 'critical':
             return {
-                title: 'Service disruption',
+                title: 'Action required — service interrupted',
                 classes: 'border-rose-500/30 bg-rose-500/6',
                 icon: XCircle,
                 iconClass: 'text-rose-600 dark:text-rose-400',
             };
         case 'degraded':
             return {
-                title: 'Running with warnings',
+                title: 'Action required — check warnings',
                 classes: 'border-amber-500/30 bg-amber-500/6',
                 icon: AlertTriangle,
                 iconClass: 'text-amber-600 dark:text-amber-400',
             };
         default:
             return {
-                title: 'Operating normally',
+                title: 'Ready',
                 classes: 'border-emerald-500/30 bg-emerald-500/6',
                 icon: CheckCircle2,
                 iconClass: 'text-emerald-600 dark:text-emerald-400',

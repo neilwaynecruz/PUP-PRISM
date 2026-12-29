@@ -181,7 +181,7 @@ class PurchaseOrderController extends Controller
                 'message' => __('Only sent or partially received purchase orders can accept receipts.'),
             ]);
 
-            return back();
+            return back()->withErrors(['lines' => __('Only sent or partially received purchase orders can accept receipts.')]);
         }
 
         try {
@@ -198,7 +198,7 @@ class PurchaseOrderController extends Controller
                 'message' => $e->getMessage(),
             ]);
 
-            return back();
+            return back()->withErrors(['lines' => $e->getMessage()]);
         }
 
         Inertia::flash('toast', [

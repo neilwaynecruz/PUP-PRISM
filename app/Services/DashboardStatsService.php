@@ -626,18 +626,12 @@ class DashboardStatsService
             ->whereBetween('performed_at', [$today->startOfDay(), $today->endOfDay()])
             ->count();
 
-        $nearExpiryBatchCount = StockLot::query()
+        $expiry = StockLot::query()
             ->where('qty_remaining', '>', 0)
-            ->whereNotNull('expires_at')
-            ->whereDate('expires_at', '>=', $today->toDateString())
-            ->whereDate('expires_at', '<=', $today->addDays(30)->toDateString())
-            ->count();
-
-        $expiredBatchCount = StockLot::query()
-            ->where('qty_remaining', '>', 0)
-            ->whereNotNull('expires_at')
-            ->whereDate('expires_at', '<', $today->toDateString())
-            ->count();
+            ->where('expires_at', '<', $today->addDays(31)->toDateString())
+            ->selectRaw('COUNT(*) AS total, COUNT(CASE WHEN expires_at < ? THEN 1 END) AS expired', [$today->toDateString()])
+            ->toBase()
+            ->first();
 
         $pendingRequisitions = (int) (Requisition::query()
             ->where('status', RequisitionStatus::Submitted)
@@ -657,8 +651,8 @@ class DashboardStatsService
 
         return [
             'issued_today_count' => $issuedTodayCount,
-            'near_expiry_batch_count' => $nearExpiryBatchCount,
-            'expired_batch_count' => $expiredBatchCount,
+            'near_expiry_batch_count' => (int) $expiry->total - (int) $expiry->expired,
+            'expired_batch_count' => (int) $expiry->expired,
             'low_stock_count' => $this->lowStockQuery()->count(),
             'pending_requisitions_count' => $pendingRequisitions,
             'pending_bookings_count' => $pendingBookings,

@@ -76,7 +76,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
                     }),
             method: 'get',
         })
-
+    
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
@@ -131,7 +131,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
             action: store.url(options),
             method: 'post',
         })
-
+    
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
@@ -161,7 +161,7 @@ cancel.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -210,7 +210,7 @@ cancel.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
             action: cancel.url(args, options),
             method: 'post',
         })
-
+    
     cancel.form = cancelForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
@@ -240,7 +240,7 @@ resend.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -289,7 +289,7 @@ resend.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
             action: resend.url(args, options),
             method: 'post',
         })
-
+    
     resend.form = resendForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverVerificationController::__invoke
@@ -319,7 +319,7 @@ verify.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -391,7 +391,7 @@ verify.head = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
                     }),
             method: 'get',
         })
-
+    
     verify.form = verifyForm
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::mine
@@ -469,7 +469,7 @@ mine.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
                     }),
             method: 'get',
         })
-
+    
     mine.form = mineForm
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
@@ -499,7 +499,7 @@ review.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -548,7 +548,7 @@ review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
             action: review.url(args, options),
             method: 'post',
         })
-
+    
     review.form = reviewForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
@@ -578,7 +578,7 @@ receipt.url = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
             if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
             args = { handoverLog: args.id }
         }
-
+    
     if (Array.isArray(args)) {
         args = {
                     handoverLog: args[0],
@@ -650,7 +650,7 @@ receipt.head = (args: { handoverLog: number | { id: number } } | [handoverLog: n
                     }),
             method: 'get',
         })
-
+    
     receipt.form = receiptForm
 const handover = {
     index: Object.assign(index, index),

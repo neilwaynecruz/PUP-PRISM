@@ -523,7 +523,7 @@ onBeforeUnmount(() => {
                     </div>
                     <Heading
                         title="Stock movements"
-                        description="Audit-ready inventory ledger for stock receipts, issuances, transfers, adjustments, and cycle counts."
+                        description="Review stock history to see when items were received, issued, transferred, counted, or adjusted."
                     />
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
@@ -557,7 +557,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <div
-                    class="rounded-xl border border-emerald-500/25 bg-emerald-500/[0.04] px-3.5 py-2.5"
+                    class="rounded-xl border border-emerald-500/25 bg-emerald-500/4 px-3.5 py-2.5"
                 >
                     <div
                         class="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-300"
@@ -572,7 +572,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <div
-                    class="rounded-xl border border-amber-500/25 bg-amber-500/[0.04] px-3.5 py-2.5"
+                    class="rounded-xl border border-amber-500/25 bg-amber-500/4 px-3.5 py-2.5"
                 >
                     <div
                         class="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300"
@@ -587,7 +587,7 @@ onBeforeUnmount(() => {
                     </div>
                 </div>
                 <div
-                    class="rounded-xl border border-sky-500/25 bg-sky-500/[0.04] px-3.5 py-2.5"
+                    class="rounded-xl border border-sky-500/25 bg-sky-500/4 px-3.5 py-2.5"
                 >
                     <div
                         class="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-300"
@@ -837,7 +837,7 @@ onBeforeUnmount(() => {
                                 button-label="Scan SKU"
                                 button-size="sm"
                                 title="Scan consumable SKU for cycle count"
-                                description="Scan a product QR code to select it for cycle count reconciliation."
+                                description="Scan a product QR code to review and resolve count differences."
                                 @scanned="handleScanFor('cycle', $event)"
                             />
                         </div>
@@ -1264,7 +1264,7 @@ onBeforeUnmount(() => {
                                 <ArrowUpDown v-else class="size-3 opacity-50" />
                             </button>
                         </th>
-                        <th class="min-w-[230px] px-4 py-3">
+                        <th class="min-w-57.5 px-4 py-3">
                             Product &amp; reference
                         </th>
                         <th
@@ -1283,10 +1283,10 @@ onBeforeUnmount(() => {
                                 <ArrowUpDown v-else class="size-3 opacity-50" />
                             </button>
                         </th>
-                        <th class="min-w-[170px] px-3 py-3">
+                        <th class="min-w-42.5 px-3 py-3">
                             Reason &amp; notes
                         </th>
-                        <th class="min-w-[170px] px-3 py-3">
+                        <th class="min-w-42.5 px-3 py-3">
                             Performed by &amp; accountability
                         </th>
                         <th class="px-4 py-3 text-right">Audit</th>
@@ -1317,7 +1317,7 @@ onBeforeUnmount(() => {
                         </td>
 
                         <!-- 3. Product & Reference (Generous width, no vertical word squishing) -->
-                        <td class="min-w-[230px] px-4 py-3.5">
+                        <td class="min-w-57.5 px-4 py-3.5">
                             <template v-if="m.product">
                                 <div class="font-semibold text-foreground">
                                     {{ m.product.name }}
@@ -1417,7 +1417,7 @@ onBeforeUnmount(() => {
                         </td>
 
                         <!-- 5. Reason & Notes -->
-                        <td class="max-w-[240px] px-3 py-3.5">
+                        <td class="max-w-60 px-3 py-3.5">
                             <div
                                 v-if="m.reason_code"
                                 class="text-xs font-medium text-foreground"

@@ -9,6 +9,7 @@ use App\Models\NotificationPreference;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\PurchaseOrder;
+use App\Models\StockLot;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\User;
@@ -42,6 +43,50 @@ function perfAdminUser(): User
 
     return $user;
 }
+
+test('dashboard expiry counts include today and day thirty but exclude empty lots', function () {
+    $product = Product::factory()->consumable()->create();
+    foreach ([-1, 0, 30, 31, null, 1] as $days) {
+        StockLot::factory()->create([
+            'product_id' => $product->id,
+            'expires_at' => $days === null ? null : today()->addDays($days),
+            'qty_remaining' => $days === 1 ? 0 : 1,
+        ]);
+    }
+    $summary = app(DashboardStatsService::class)->getAdminStats(['from' => null, 'to' => null])['kpiSummary'];
+    expect($summary['expired_batch_count'])->toBe(1)
+        ->and($summary['near_expiry_batch_count'])->toBe(2);
+});
+
+test('daily inventory screens respond within their query budgets', function () {
+    $this->withoutVite();
+    $this->actingAs(perfAdminUser());
+    Product::factory()->count(20)->consumable()->create();
+
+    $budgets = [
+        'dashboard' => 28,
+        'inventory.products.index' => 16,
+        'inventory.assets.index' => 7,
+        'inventory.receiving.index' => 10,
+        'search' => 8,
+    ];
+    foreach ($budgets as $name => $budget) {
+        $url = route($name, $name === 'search' ? ['q' => 'paper'] : []);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $start = hrtime(true);
+        try {
+            $this->get($url)->assertOk();
+            $count = count(DB::getQueryLog());
+            if (getenv('PRISM_PROFILE')) {
+                printf("%s %.1f ms %d queries\n", $name, (hrtime(true) - $start) / 1e6, $count);
+            }
+            expect($count)->toBeLessThanOrEqual($budget);
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+});
 
 test('inventory optimization caches abc analysis and product snapshots and invalidates on model updates', function () {
     config()->set('optimization.cache.enabled', true);

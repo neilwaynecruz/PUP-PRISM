@@ -156,6 +156,7 @@ test('failure on a later purchase order line rolls back earlier lines completely
         ]);
 
     $response->assertRedirect();
+    $response->assertSessionHasErrors('lines');
     $response->assertSessionHas('inertia.flash_data.toast', fn ($toast) => is_array($toast) && $toast['type'] === 'error');
 
     $line1->refresh();
@@ -203,7 +204,9 @@ test('over-receiving is rejected and does not update line quantity', function ()
             ],
         ]);
 
-    $response->assertSessionHasErrors();
+    $response->assertSessionHasErrors([
+        'lines.0.qty_received' => 'Enter 1 or fewer. This is the quantity still due on this order.',
+    ]);
     $line->refresh();
     expect($line->qty_received)->toBe(4);
 });

@@ -1,7 +1,7 @@
 #Requires -Version 7.2
 [CmdletBinding()]
 param(
-    [ValidateSet('Configure', 'Check', 'Start', 'Run', 'Stop', 'InstallStartup', 'RemoveStartup')]
+    [ValidateSet('Configure', 'Check', 'Prepare', 'Start', 'Run', 'Stop', 'InstallStartup', 'RemoveStartup')]
     [string] $Action = 'Start',
     [ValidateSet('Web', 'Queue', 'Scheduler')]
     [string] $Component = 'Web',
@@ -100,12 +100,13 @@ function Run-Component($Settings) {
                 catch [Net.Sockets.SocketException] { }
                 finally { $listener.Dispose() }
             }
-            Assert-Ready $Settings
+            if ($failures -gt 0) { Assert-Ready $Settings }
             $child = Start-Process -FilePath $Settings.php -ArgumentList $arguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $runtimePath "$Component.stdout.log") -RedirectStandardError (Join-Path $runtimePath "$Component.stderr.log") -PassThru
             while (!$child.WaitForExit(1000)) {
                 if (Test-Path -LiteralPath $stopFile) {
                     # Only terminate the process tree created and still owned by this runner.
-                    & taskkill.exe /PID $child.Id /T /F | Out-Null
+                    $child.Kill($true)
+                    $child.WaitForExit()
                     return
                 }
             }
@@ -114,7 +115,7 @@ function Run-Component($Settings) {
             Start-Sleep -Seconds ([Math]::Min(30, 2 * $failures))
         }
     } finally {
-        if ($child -and !$child.HasExited) { & taskkill.exe /PID $child.Id /T /F | Out-Null }
+        if ($child -and !$child.HasExited) { $child.Kill($true) }
         if ($acquired) {
             Remove-Item -LiteralPath (Join-Path $runtimePath "$Component.json") -ErrorAction SilentlyContinue
             $mutex.ReleaseMutex()
@@ -138,7 +139,17 @@ try {
         exit 0
     }
     $settings = Read-Settings
-    if ($Action -eq 'Check') {
+    if ($Action -eq 'Prepare') {
+        if ($roles | Where-Object { Test-Runner $_ }) { throw 'Stop this installation before preparing caches.' }
+        Assert-Ready $settings
+        Push-Location $projectRoot
+        try {
+            foreach ($command in 'view:cache', 'event:cache') {
+                & $settings.php artisan $command --no-interaction
+                if ($LASTEXITCODE) { throw "Preparation failed at $command." }
+            }
+        } finally { Pop-Location }
+    } elseif ($Action -eq 'Check') {
         Assert-Ready $settings
         Write-Host 'Configuration and database checks passed. Email inbox receipt and startup-after-reboot are not proven by this check.'
         foreach ($role in $roles) { Write-Host "$role runner: $(Test-Runner $role)" }
@@ -149,6 +160,7 @@ try {
         foreach ($role in $roles) { [IO.File]::WriteAllText((Join-Path $runtimePath "$role.stop"), 'stop') }
         Write-Host 'Stop requested. This can interrupt work: only use after users finish and queues are drained.'
     } elseif ($Action -eq 'Start') {
+        $startup = [Diagnostics.Stopwatch]::StartNew()
         Assert-Ready $settings
         if (!(Test-Runner 'Web')) {
             $probe = [Net.Sockets.TcpClient]::new()
@@ -171,7 +183,7 @@ try {
             foreach ($role in $newRoles) { [IO.File]::WriteAllText((Join-Path $runtimePath "$role.stop"), 'stop') }
             throw 'Not ready. Newly launched components were asked to stop. Run Check and review private runtime logs.'
         }
-        Write-Host 'PRISM is ready on this laptop.'
+        Write-Host "Ready - PUP-PRISM started in $($startup.ElapsedMilliseconds) ms."
         if (!$NoBrowser) { Start-Process "http://localhost:$($settings.port)" }
     } elseif ($Action -eq 'InstallStartup') {
         Assert-Ready $settings
@@ -207,6 +219,6 @@ try {
         Write-Host 'Matching startup registrations removed. Use Stop separately after draining work.'
     }
 } catch {
-    Write-Error $_.Exception.Message
+    Write-Error "Action required - $($_.Exception.Message)"
     exit 1
 }

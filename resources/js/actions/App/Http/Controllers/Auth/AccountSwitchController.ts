@@ -52,6 +52,6 @@ AccountSwitchController.post = (options?: RouteQueryOptions): RouteDefinition<'p
             action: AccountSwitchController.url(options),
             method: 'post',
         })
-
+    
     AccountSwitchController.form = AccountSwitchControllerForm
 export default AccountSwitchController
