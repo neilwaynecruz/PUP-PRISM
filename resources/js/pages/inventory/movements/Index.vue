@@ -1283,9 +1283,7 @@ onBeforeUnmount(() => {
                                 <ArrowUpDown v-else class="size-3 opacity-50" />
                             </button>
                         </th>
-                        <th class="min-w-42.5 px-3 py-3">
-                            Reason &amp; notes
-                        </th>
+                        <th class="min-w-42.5 px-3 py-3">Reason &amp; notes</th>
                         <th class="min-w-42.5 px-3 py-3">
                             Performed by &amp; accountability
                         </th>
