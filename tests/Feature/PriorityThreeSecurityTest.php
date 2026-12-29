@@ -399,6 +399,16 @@ test('attachment deletion is blocked after approved transfer, approved lifecycle
     expect($approver->can('delete', $countAttachment->fresh()))->toBeFalse();
 });
 
+test('only local development allows Vite fonts', function (string $environment, string $expected) {
+    app()->detectEnvironment(fn () => $environment);
+    $response = $this->get('/');
+    expect($response->headers->get('Content-Security-Policy'))
+        ->toContain("font-src 'self' data:{$expected};");
+})->with([
+    ['local', ' http://localhost:5173 http://127.0.0.1:5173'],
+    ['production', ''],
+]);
+
 test('infrastructure hardens queue after_commit, web and api CSP headers, and prune command exits cleanly on invalid --only', function () {
     foreach (['database', 'beanstalkd', 'sqs', 'redis'] as $connection) {
         expect(config("queue.connections.{$connection}.after_commit"))->toBeTrue();

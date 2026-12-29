@@ -8,6 +8,8 @@ After developer setup, double-click **Start PUP-PRISM.cmd** in the installation 
 
 Keep the laptop awake while working. Closing the browser does not stop the application. Background execution before Windows sign-in, operation while asleep, and automatic recovery from Windows shutdown are not promised. Network access from phones is deliberately excluded.
 
+Sign in with the account assigned to you for this installation. The retired `@local.test` addresses are no longer created by the seeders. If sign-in fails, ask the maintainer to confirm your account is active on this laptop. Admin and Supply Head users should complete two-factor setup when prompted.
+
 Inventory data stays on this laptop. Resend requires internet; email links using `localhost` must be opened on this same laptop. A phone's `localhost` is the phone, not the professor's laptop. Never change signed URLs to work around this.
 
 ## Developer: initial provisioning
@@ -23,9 +25,12 @@ Inventory data stays on this laptop. Resend requires internet; email links using
 ```powershell
 pwsh -NoProfile -File resources/windows/Prism.ps1 -Action Configure -Port 8000
 pwsh -NoProfile -File resources/windows/Prism.ps1 -Action Check
+pwsh -NoProfile -File resources/windows/Prism.ps1 -Action Prepare
 ```
 
 If PHP is not on PATH, append `-PhpPath 'C:\path to PHP\php.exe'` to Configure. The script locates the application relative to itself, not the developer's machine name. A different port requires matching `.env` `APP_URL`. Do not silently switch ports: old emailed links depend on the original address.
+
+`Prepare` builds the view and event caches for the stopped installation. Run it after an update, before starting the application.
 
 School Windows policy may block PowerShell scripts. Have IT approve/sign the reviewed scripts as required; the launcher does not bypass execution policy or weaken machine security settings.
 
@@ -85,3 +90,7 @@ The Windows integration test builds a separate application copy in a path contai
 ### November 19, 2026 change note
 
 Added the portable local runner and preflight; made destructive scheduled retention explicitly opt-in. Previous queue/security work remains uncommitted and preserved. See the email reliability report for executed results and remaining limitations.
+
+### December 29, 2026 change note
+
+Clarified which accounts to use on the installed application and documented the launcher’s cache preparation step.

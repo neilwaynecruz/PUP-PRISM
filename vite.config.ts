@@ -8,6 +8,10 @@ import { defineConfig } from 'vite';
 export default defineConfig({
     server: {
         host: 'localhost',
+        strictPort: true,
+        watch: {
+            ignored: ['**/storage/**', '**/vendor/**', '**/test-results/**'],
+        },
         hmr: {
             host: 'localhost',
         },
@@ -15,17 +19,21 @@ export default defineConfig({
             clientFiles: [
                 'resources/js/app.ts',
                 'resources/css/app.css',
-                'resources/js/layouts/AppLayout.vue',
-                'resources/js/pages/Dashboard.vue',
+                'resources/js/pages/auth/Login.vue',
             ],
         },
+    },
+    optimizeDeps: {
+        include: ['vue-input-otp'],
     },
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
         }),
-        inertia(),
+        inertia(
+            process.env.INERTIA_SSR_ENABLED === 'false' ? { ssr: false } : {},
+        ),
         tailwindcss(),
         vue({
             template: {

@@ -1,6 +1,6 @@
 # Queue Operations
 
-> **Companion docs:** [PRODUCTION_DEPLOYMENT_RUNBOOK.md](./PRODUCTION_DEPLOYMENT_RUNBOOK.md), [README.md](./README.md)
+> **Companion docs:** [Production deployment](./PRODUCTION_DEPLOYMENT_RUNBOOK.md), [Windows installation](./WINDOWS_LOCAL_INSTALLATION.md), [Project README](../../README.md)
 
 PRISM uses Laravel's queue system for notifications, broadcasts, and other async work. Production requires a **persistent worker**; the database driver is the default (`QUEUE_CONNECTION=database`).
 
@@ -8,11 +8,11 @@ PRISM uses Laravel's queue system for notifications, broadcasts, and other async
 
 ## 1. Queue topology
 
-| Queue | Used by | Notes |
-| ----- | ------- | ----- |
-| `default` | General queued work | Default Laravel queue |
+| Queue           | Used by                                            | Notes                              |
+| --------------- | -------------------------------------------------- | ---------------------------------- |
+| `default`       | General queued work                                | Default Laravel queue              |
 | `notifications` | `*Notification` classes implementing `ShouldQueue` | Mail, database, broadcast channels |
-| `broadcast` | Laravel broadcast jobs | Real-time Reverb updates |
+| `broadcast`     | Laravel broadcast jobs                             | Real-time Reverb updates           |
 
 **Recommended worker command:**
 
@@ -20,7 +20,7 @@ PRISM uses Laravel's queue system for notifications, broadcasts, and other async
 php artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600
 ```
 
-Local development (`composer run dev`) uses `queue:listen` for faster feedback; production should use `queue:work` under Supervisor, systemd, Forge, or Laravel Cloud.
+Local development (`composer run dev`) uses `queue:work`. Restart the development command after changes to queue job code or `.env` so that the worker loads them. The packaged Windows launcher uses its own supervised `queue:listen` process. In production, run `queue:work` under Supervisor, systemd, Forge, or Laravel Cloud.
 
 ---
 
@@ -44,18 +44,18 @@ php artisan migrate --force
 
 `GET /admin/health` (Admin role) exposes:
 
-| Field | Meaning |
-| ----- | ------- |
-| `queue_connection` | Active driver (`database`, `redis`, etc.) |
-| `failed_jobs_count` | Total rows in `failed_jobs` |
-| `queue_operations.pending_jobs_count` | Jobs waiting in `jobs` |
-| `queue_operations.pending_by_queue` | Breakdown by queue name |
-| `queue_operations.reserved_jobs_count` | Jobs currently claimed by a worker |
-| `queue_operations.possibly_stuck_jobs_count` | Reserved longer than `retry_after` |
-| `queue_operations.oldest_pending_job_age_seconds` | Age of oldest pending job |
-| `queue_operations.recent_failed_jobs` | Last five failures (uuid, queue, failed_at) |
-| `queue_operations.recommended_worker_command` | Copy-paste worker invocation |
-| `scheduler_last_runs` | Last successful scheduler command timestamps |
+| Field                                             | Meaning                                      |
+| ------------------------------------------------- | -------------------------------------------- |
+| `queue_connection`                                | Active driver (`database`, `redis`, etc.)    |
+| `failed_jobs_count`                               | Total rows in `failed_jobs`                  |
+| `queue_operations.pending_jobs_count`             | Jobs waiting in `jobs`                       |
+| `queue_operations.pending_by_queue`               | Breakdown by queue name                      |
+| `queue_operations.reserved_jobs_count`            | Jobs currently claimed by a worker           |
+| `queue_operations.possibly_stuck_jobs_count`      | Reserved longer than `retry_after`           |
+| `queue_operations.oldest_pending_job_age_seconds` | Age of oldest pending job                    |
+| `queue_operations.recent_failed_jobs`             | Last five failures (uuid, queue, failed_at)  |
+| `queue_operations.recommended_worker_command`     | Copy-paste worker invocation                 |
+| `scheduler_last_runs`                             | Last successful scheduler command timestamps |
 
 **Alerting suggestions:**
 
@@ -159,13 +159,13 @@ Scale `numprocs` with load. Database-backed queues add DB write pressure — see
 
 ## 7. Troubleshooting
 
-| Symptom | Check |
-| ------- | ----- |
-| Emails never arrive | Worker running? `jobs` table growing? `failed_jobs`? Resend API key? |
-| Real-time updates missing | `broadcast` queue worker; Reverb process; `BROADCAST_CONNECTION` |
-| Jobs retry forever | Exception in logs; fix code; `queue:retry` after deploy |
-| Health shows stuck jobs | Restart workers; verify `DB_QUEUE_RETRY_AFTER` matches worker `--timeout` |
+| Symptom                   | Check                                                                     |
+| ------------------------- | ------------------------------------------------------------------------- |
+| Emails never arrive       | Worker running? `jobs` table growing? `failed_jobs`? Resend API key?      |
+| Real-time updates missing | `broadcast` queue worker; Reverb process; `BROADCAST_CONNECTION`          |
+| Jobs retry forever        | Exception in logs; fix code; `queue:retry` after deploy                   |
+| Health shows stuck jobs   | Restart workers; verify `DB_QUEUE_RETRY_AFTER` matches worker `--timeout` |
 
 ---
 
-*Last updated: 2026-07-04*
+_Last updated: 2026-07-04_

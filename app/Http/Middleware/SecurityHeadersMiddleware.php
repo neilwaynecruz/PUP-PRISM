@@ -48,7 +48,7 @@ class SecurityHeadersMiddleware
             "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'{$localDevOrigins}",
             "style-src 'self' 'unsafe-inline'{$localDevOrigins}",
             "img-src 'self' data: blob:",
-            "font-src 'self' data:",
+            "font-src 'self' data:{$localDevOrigins}",
             "worker-src 'self' blob:",
             "connect-src 'self' ws: wss:{$localDevOrigins}",
         ];

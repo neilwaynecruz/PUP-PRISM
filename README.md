@@ -160,13 +160,13 @@ php artisan key:generate
 
 ### 3. Configure PostgreSQL
 
-Create an empty local database, then update these values in `.env`:
+Create an empty database for development or UAT, such as `pup_prism_uat`, then set its connection values in `.env`. For an existing school installation, follow the [Windows installation and update guide](docs/operations/WINDOWS_LOCAL_INSTALLATION.md) instead.
 
 ```dotenv
 DB_CONNECTION=pgsql
 DB_HOST=127.0.0.1
 DB_PORT=5432
-DB_DATABASE=prism
+DB_DATABASE=pup_prism_uat
 DB_USERNAME=postgres
 DB_PASSWORD=your_local_password
 ```
@@ -180,7 +180,7 @@ php artisan migrate --seed
 npm run build
 ```
 
-The default seeder creates demonstration and UAT data only outside production. In production, it initializes roles and skips demo records.
+Use `migrate --seed` only on a dedicated development or demo database. The default seeder initializes roles in all environments and adds demo data when `APP_ENV` is `local` or `testing`.
 
 ### 5. Start local development
 
@@ -188,7 +188,7 @@ The default seeder creates demonstration and UAT data only outside production. I
 composer run dev
 ```
 
-This starts the Laravel development server, Vite, the queue listener, and Laravel Reverb together. The application is normally available at `http://127.0.0.1:8000`.
+This starts Laravel, Vite, a persistent queue worker, and Laravel Reverb. Open the URL printed by Laravel after Vite is ready. This command disables Inertia SSR for development. Restart it after changing `.env` or PHP code used by queued jobs.
 
 To execute scheduled work locally, use a separate terminal:
 
@@ -198,37 +198,26 @@ php artisan schedule:work
 
 ## UAT accounts
 
-The non-production seeders provide walkthrough accounts. Their default password is `password`.
+The old `@local.test` walkthrough accounts were retired. Fresh databases seeded with the current code will not contain them.
 
-| Role                     | Email                  |
-| ------------------------ | ---------------------- |
-| Admin                    | `admin@local.test`     |
-| Supply Head              | `supply@local.test`    |
-| Chief Property Custodian | `custodian@local.test` |
-| IT Expert / Admin        | `it.expert@local.test` |
-| Director / Custodian     | `director@local.test`  |
-
-Department custodian accounts are also created, including `eng.custodian@local.test`, `education.custodian@local.test`, `business.custodian@local.test`, and other seeded university offices.
-
-> [!WARNING]
-> These credentials are for local development and UAT only. The production seeder does not create these users. UAT and E2E seeders refuse to run when `APP_ENV=production`.
-
-Rerunning the UAT organization seeder preserves existing passwords, email-verification status, two-factor data, and role assignments.
+- For an isolated demo, use the accounts defined in [the current user seeder](database/seeders/UserSeeder.php). Ask the person who prepared the demo database for the sign-in details. A seeder rerun preserves existing passwords, verification, two-factor settings, and role assignments.
+- For the professor's installation, use the account provisioned for that person on that installation. Use a unique password and complete two-factor setup when prompted. Admin and Supply Head accounts require confirmed two-factor authentication for protected pages.
+- If you see **These credentials do not match our records**, check that the email belongs to an active account in the database used by that installation and that you're using its current password. Rerunning the seeders will neither reset an existing password nor restore the retired addresses.
 
 ## Development workflow
 
 ### Useful commands
 
-| Task                             | Command                                                                    |
-| -------------------------------- | -------------------------------------------------------------------------- |
-| Start the full development stack | `composer run dev`                                                         |
-| Start only Vite                  | `npm run dev`                                                              |
+| Task                             | Command                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------- |
+| Start the full development stack | `composer run dev`                                                                       |
+| Start only Vite                  | `npm run dev`                                                                            |
 | Run the queue worker manually    | `php artisan queue:work --queue=security,mail,default,notifications,broadcast --tries=3` |
-| Run scheduled commands locally   | `php artisan schedule:work`                                                |
-| Clear Laravel caches             | `php artisan optimize:clear`                                               |
-| List application routes          | `php artisan route:list --except-vendor`                                   |
-| List scheduled tasks             | `php artisan schedule:list`                                                |
-| Build production assets          | `npm run build`                                                            |
+| Run scheduled commands locally   | `php artisan schedule:work`                                                              |
+| Clear Laravel caches             | `php artisan optimize:clear`                                                             |
+| List application routes          | `php artisan route:list --except-vendor`                                                 |
+| List scheduled tasks             | `php artisan schedule:list`                                                              |
+| Build production assets          | `npm run build`                                                                          |
 
 ### Project conventions
 
