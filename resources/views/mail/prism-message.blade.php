@@ -1,6 +1,18 @@
 @php
     $brandName = config('app.name', 'PRISM');
-    $emblemUrl = asset('Icons/prism-icon-192x192.png');
+    $emblemPath = is_file(public_path('favicon-96x96.png'))
+        ? public_path('favicon-96x96.png')
+        : public_path('Icons/prism-icon-192x192.png');
+
+    if (isset($message) && method_exists($message, 'embed') && is_file($emblemPath)) {
+        // Inline CID embedding renders in Gmail, Outlook, Apple Mail, SMTP, and Resend even when sent from localhost.
+        $emblemUrl = $message->embed($emblemPath);
+    } elseif (is_file($emblemPath)) {
+        $emblemUrl = 'data:image/png;base64,'.base64_encode((string) file_get_contents($emblemPath));
+    } else {
+        $emblemUrl = null;
+    }
+
     $tone = $tone ?? 'brand';
     $toneStyles = match ($tone) {
         'success' => ['bg' => '#eaf5ef', 'border' => '#b7dec9', 'text' => '#1f6b47'],
@@ -92,9 +104,11 @@
                         <td class="prism-pad" style="background-color: #fbf9f5; padding: 20px 32px; border-bottom: 1px solid #e6dfd4;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                 <tr>
-                                    <td valign="middle" style="width: 46px; padding-right: 12px;">
-                                        <img src="{{ $emblemUrl }}" alt="{{ $brandName }}" width="40" height="40" style="display: block; width: 40px; height: 40px; border-radius: 8px; border: 0;">
-                                    </td>
+                                    @if (! empty($emblemUrl))
+                                        <td valign="middle" style="width: 46px; padding-right: 12px;">
+                                            <img src="{{ $emblemUrl }}" alt="{{ $brandName }}" width="40" height="40" style="display: block; width: 40px; height: 40px; border-radius: 8px; border: 0;">
+                                        </td>
+                                    @endif
                                     <td valign="middle">
                                         <div style="font-size: 14px; font-weight: 700; letter-spacing: 2.2px; text-transform: uppercase; color: #6f142f; line-height: 1.2;">
                                             {{ $brandName }}

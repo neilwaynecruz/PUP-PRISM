@@ -29,10 +29,12 @@ use App\Notifications\RequisitionStatusChangedNotification;
 use App\Notifications\RequisitionSubmittedNotification;
 use App\Services\DashboardStatsService;
 use App\Services\MasterData\MasterDataUsageService;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\Mime\Email;
 
 beforeEach(function () {
     Role::findOrCreate('Admin');
@@ -327,4 +329,32 @@ test('all system emails render formal PRISM branded HTML and plain-text cleanly'
 
     $lowStockMail = (new LowStockAlertNotification($product, 3))->toMail($user);
     expect($lowStockMail->actionUrl)->toBe(route('inventory.products.show', $product));
+});
+
+test('sent system emails embed the PRISM logo as an inline CID PNG attachment instead of a localhost URL', function () {
+    $user = User::factory()->create(['name' => 'Maria Clara', 'email' => 'maria@pup.edu.ph']);
+    $product = Product::factory()->consumable()->create(['sku' => 'INK-01', 'name' => 'Printer Ink']);
+
+    /** @var ArrayTransport $transport */
+    $transport = app('mailer')->getSymfonyTransport();
+    $transport->flush();
+
+    $user->notifyNow(new LowStockAlertNotification($product, 2), ['mail']);
+
+    $sentMessages = $transport->messages();
+    expect($sentMessages)->toHaveCount(1);
+
+    /** @var Email $email */
+    $email = $sentMessages->first()->getOriginalMessage();
+    $htmlBody = (string) $email->getHtmlBody();
+
+    expect($htmlBody)
+        ->toContain('src="cid:')
+        ->not->toContain('http://localhost/Icons/')
+        ->not->toContain('http://localhost/favicon-');
+
+    $attachments = $email->getAttachments();
+    expect($attachments)->toHaveCount(1);
+    expect($attachments[0]->getPreparedHeaders()->getHeaderBody('Content-Disposition'))->toBe('inline');
+    expect($attachments[0]->getMediaType().'/'.$attachments[0]->getMediaSubtype())->toBe('image/png');
 });
