@@ -10,8 +10,12 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        void import('vue-sonner').then(({ toast }) => {
-            toast[data.type](data.message);
-        });
+        void import('vue-sonner')
+            .then(({ toast }) => {
+                toast[data.type](data.message);
+            })
+            .catch(() => {
+                // Ignore dynamic import aborts triggered by an immediate page navigation.
+            });
     });
 }

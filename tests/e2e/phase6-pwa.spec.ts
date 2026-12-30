@@ -128,7 +128,9 @@ test.describe('Phase 6 PWA safety', () => {
                 window.dispatchEvent(new Event('offline')),
             );
 
-            await expect(page.getByText('You are offline')).toBeVisible();
+            await expect(
+                page.getByText('You are offline', { exact: true }),
+            ).toBeVisible();
             await expect(
                 page.getByText(
                     'Reconnect to the internet before you submit changes. PRISM cannot save your work while you are offline.',
@@ -262,7 +264,9 @@ test.describe('Phase 6 PWA safety', () => {
             await page.evaluate(() =>
                 window.dispatchEvent(new Event('offline')),
             );
-            await expect(page.getByText('You are offline')).toBeVisible();
+            await expect(
+                page.getByText('You are offline', { exact: true }),
+            ).toBeVisible();
             await expect(
                 page.getByText('Adrian Mercado', { exact: true }),
             ).toHaveCount(0);

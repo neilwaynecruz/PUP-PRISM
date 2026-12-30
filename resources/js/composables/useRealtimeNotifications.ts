@@ -465,52 +465,65 @@ export function useRealtimeNotifications() {
             return;
         }
 
-        void ensureEchoLoaded().then((mod) => {
-            if (!mod || !mod.echoIsConfigured()) {
-                return;
-            }
-
-            if (auth.value?.user?.id !== user.id) {
-                return;
-            }
-
-            const instance = mod.echo<'reverb'>();
-            const userChannelName = `App.Models.User.${user.id}`;
-            const userChannel = instance.private(userChannelName);
-
-            const onNotification = (payload: BroadcastNotificationPayload) => {
-                showToast(payload);
-                queueNotificationsReload();
-
-                if (shouldReloadCurrentPage(modulesForNotification(payload))) {
-                    queuePageReload(modulesForNotification(payload));
+        void ensureEchoLoaded()
+            .then((mod) => {
+                if (!mod || !mod.echoIsConfigured()) {
+                    return;
                 }
-            };
 
-            userChannel.notification(onNotification);
-            cleanups.push(() => {
-                userChannel.stopListeningForNotification(onNotification);
-                instance.leaveChannel(`private-${userChannelName}`);
-            });
+                if (auth.value?.user?.id !== user.id) {
+                    return;
+                }
 
-            for (const role of auth.value?.roles ?? []) {
-                const channelName = `inventory.role.${normalizeRole(role)}`;
-                const channel = instance.private(channelName);
-                const onRoleUpdate = (payload: InventoryRealtimePayload) => {
+                const instance = mod.echo<'reverb'>();
+                const userChannelName = `App.Models.User.${user.id}`;
+                const userChannel = instance.private(userChannelName);
+
+                const onNotification = (
+                    payload: BroadcastNotificationPayload,
+                ) => {
+                    showToast(payload);
                     queueNotificationsReload();
 
-                    if (shouldReloadCurrentPage(payload.modules ?? [])) {
-                        queuePageReload(payload.modules ?? []);
+                    if (
+                        shouldReloadCurrentPage(modulesForNotification(payload))
+                    ) {
+                        queuePageReload(modulesForNotification(payload));
                     }
                 };
 
-                channel.listen('.inventory.updated', onRoleUpdate);
+                userChannel.notification(onNotification);
                 cleanups.push(() => {
-                    channel.stopListening('.inventory.updated', onRoleUpdate);
-                    instance.leaveChannel(`private-${channelName}`);
+                    userChannel.stopListeningForNotification(onNotification);
+                    instance.leaveChannel(`private-${userChannelName}`);
                 });
-            }
-        });
+
+                for (const role of auth.value?.roles ?? []) {
+                    const channelName = `inventory.role.${normalizeRole(role)}`;
+                    const channel = instance.private(channelName);
+                    const onRoleUpdate = (
+                        payload: InventoryRealtimePayload,
+                    ) => {
+                        queueNotificationsReload();
+
+                        if (shouldReloadCurrentPage(payload.modules ?? [])) {
+                            queuePageReload(payload.modules ?? []);
+                        }
+                    };
+
+                    channel.listen('.inventory.updated', onRoleUpdate);
+                    cleanups.push(() => {
+                        channel.stopListening(
+                            '.inventory.updated',
+                            onRoleUpdate,
+                        );
+                        instance.leaveChannel(`private-${channelName}`);
+                    });
+                }
+            })
+            .catch(() => {
+                // Ignore aborted Echo chunk loads when navigating away mid-import.
+            });
     }
 
     watch(

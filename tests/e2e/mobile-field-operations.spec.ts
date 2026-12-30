@@ -26,7 +26,11 @@ test.describe('Mobile Field Operations', () => {
         ).toBeVisible();
 
         await page.getByRole('button', { name: 'Add item' }).click();
-        await expect(page.getByText('Item 2')).toBeVisible();
+        await expect(
+            page
+                .getByTestId('receiving-batch-mobile-lines')
+                .getByText('Item 2', { exact: true }),
+        ).toBeVisible();
     });
 
     test('bookings puts the request form first on mobile and keeps scanner access visible', async ({

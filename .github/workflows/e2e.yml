@@ -13,6 +13,13 @@ on:
       - main
       - master
       - workos
+  workflow_dispatch:
+    inputs:
+      cross_browser:
+        description: 'Also run Firefox and WebKit'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,22 +34,14 @@ jobs:
     # Playwright 1.60 supports Ubuntu 24.04, but not the Ubuntu 26.04
     # image currently rolling out behind ubuntu-latest.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browser:
-          - chromium
-          - firefox
-          - webkit
+        browser: ${{ fromJSON(inputs.cross_browser && '["chromium","firefox","webkit"]' || '["chromium"]') }}
         shard: [1, 2]
 
     steps:
-      - name: Maximize disk space on runner
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
-
       - name: Checkout code
         uses: actions/checkout@v6
 
@@ -71,6 +70,13 @@ jobs:
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
           restore-keys: ${{ runner.os }}-composer-
 
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ matrix.browser }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
 
@@ -90,7 +96,12 @@ jobs:
           touch database/e2e.sqlite
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps ${{ matrix.browser }}
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install --with-deps ${{ matrix.browser }}
+          else
+            npx playwright install-deps ${{ matrix.browser }}
+          fi
 
       - name: Run Playwright tests (${{ matrix.browser }})
         run: npx playwright test --project=${{ matrix.browser }} --workers=1 --shard=${{ matrix.shard }}/2

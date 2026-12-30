@@ -56,11 +56,11 @@ class PurchaseOrderController extends Controller
             ->withQueryString();
 
         $exportParams = array_filter([
-            'status' => $status ?: null,
+            'status' => $status !== '' ? $status : null,
             'supplier_id' => $supplierId,
-            'date_from' => $dateFrom ?: null,
-            'date_to' => $dateTo ?: null,
-        ], fn ($v) => $v !== null && $v !== '');
+            'date_from' => $dateFrom !== '' ? $dateFrom : null,
+            'date_to' => $dateTo !== '' ? $dateTo : null,
+        ], fn (mixed $v): bool => $v !== null);
 
         return Inertia::render('inventory/purchase-orders/Index', [
             'filters' => [

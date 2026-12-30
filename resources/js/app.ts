@@ -14,11 +14,15 @@ if (
     typeof reverbAppKey === 'string' &&
     reverbAppKey.trim() !== ''
 ) {
-    void import('@laravel/echo-vue').then(({ configureEcho }) => {
-        configureEcho({
-            broadcaster: 'reverb',
+    void import('@laravel/echo-vue')
+        .then(({ configureEcho }) => {
+            configureEcho({
+                broadcaster: 'reverb',
+            });
+        })
+        .catch(() => {
+            // Ignore aborted chunk loads if navigation occurs before Echo resolves.
         });
-    });
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'PRISM';
@@ -27,8 +31,12 @@ async function notifyToast(
     type: 'warning' | 'error',
     message: string,
 ): Promise<void> {
-    const { toast } = await import('vue-sonner');
-    toast[type](message);
+    try {
+        const { toast } = await import('vue-sonner');
+        toast[type](message);
+    } catch {
+        // Ignore aborted chunk loads during navigation or offline transitions.
+    }
 }
 
 if (typeof window !== 'undefined') {

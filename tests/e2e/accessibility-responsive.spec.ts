@@ -79,6 +79,8 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
         const skipLink = page.getByRole('link', {
             name: 'Skip to main content',
         });
+        await expect(page.locator('#main-content')).toBeVisible();
+        await expect(skipLink).toBeAttached();
         await page.keyboard.press('Tab');
         await expect(skipLink).toBeFocused();
         await skipLink.press('Enter');
