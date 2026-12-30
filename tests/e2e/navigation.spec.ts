@@ -33,7 +33,7 @@ const adminModules: ModuleLink[] = [
         testId: 'suppliers-index-page',
     },
     {
-        name: 'Purchase Orders',
+        name: 'Purchase orders',
         href: '/inventory/purchase-orders',
         region: 'main',
         url: /\/inventory\/purchase-orders$/,
@@ -54,7 +54,7 @@ const adminModules: ModuleLink[] = [
         testId: 'bookings-page',
     },
     {
-        name: 'Requisitions',
+        name: 'Requests',
         href: '/inventory/requisitions',
         region: 'main',
         url: /\/inventory\/requisitions$/,
@@ -68,21 +68,21 @@ const adminModules: ModuleLink[] = [
         testId: 'receiving-page',
     },
     {
-        name: 'Stock Movements',
+        name: 'Stock history',
         href: '/inventory/movements',
         region: 'main',
         url: /\/inventory\/movements$/,
         testId: 'movements-index-page',
     },
     {
-        name: 'Audit Logs',
+        name: 'Activity log',
         href: '/inventory/audit-logs',
         region: 'main',
         url: /\/inventory\/audit-logs$/,
         testId: 'audit-logs-page',
     },
     {
-        name: 'My settings',
+        name: 'Settings',
         href: '/settings/profile',
         region: 'main',
         url: /\/settings\/profile$/,
@@ -105,7 +105,7 @@ test.describe('Inventory Navigation', () => {
 
         await expect(
             page.getByRole('link', {
-                name: 'My Pending Handovers',
+                name: 'My handovers',
                 exact: true,
             }),
         ).toHaveAttribute('href', '/inventory/handover/mine');
@@ -122,7 +122,7 @@ test.describe('Inventory Navigation', () => {
 
         await expect(
             page.getByRole('link', {
-                name: 'My Pending Handovers',
+                name: 'My handovers',
                 exact: true,
             }),
         ).toHaveAttribute('href', '/inventory/handover/mine');
@@ -155,7 +155,7 @@ test.describe('Inventory Navigation', () => {
 
         await expect(
             page.getByRole('link', {
-                name: 'My Pending Handovers',
+                name: 'My handovers',
                 exact: true,
             }),
         ).toHaveAttribute('href', '/inventory/handover/mine');

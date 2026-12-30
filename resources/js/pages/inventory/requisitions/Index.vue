@@ -54,6 +54,7 @@ import { Label } from '@/components/ui/label';
 import { useBulkSelection } from '@/composables/useBulkSelection';
 import { getGlobalUndoManager } from '@/composables/useUndoManager';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import { lookup as productLookupRoute } from '@/routes/inventory/products';
 import {
     destroy as requisitionTemplatesDestroy,
@@ -156,10 +157,7 @@ const props = defineProps<{
 defineOptions({
     name: 'RequisitionIndexPage',
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: requisitionsIndex() },
-            { title: 'Requisitions', href: requisitionsIndex() },
-        ],
+        breadcrumbs: [{ title: 'Requests', href: requisitionsIndex() }],
     },
 });
 
@@ -174,6 +172,22 @@ const listQuery = computed(() => ({
     date_from: dateFrom.value || undefined,
     date_to: dateTo.value || undefined,
 }));
+
+const hasActiveFilters = computed(() =>
+    Boolean(
+        props.filters.search ||
+        props.filters.status ||
+        props.filters.date_from ||
+        props.filters.date_to,
+    ),
+);
+
+function clearFilters(): void {
+    search.value = '';
+    status.value = 'all';
+    dateFrom.value = '';
+    dateTo.value = '';
+}
 
 let listFilterTimer: number | undefined;
 let isComponentActive = true;
@@ -237,9 +251,9 @@ function updateLineAvailabilityWarning(line: DraftLine): void {
     if (line.on_hand_qty !== null && line.on_hand_qty !== undefined) {
         if (line.on_hand_qty <= 0) {
             line.availabilityMessage =
-                'Item currently has 0 available on-hand stock. Request will be queued for replenishment.';
+                'This item is out of stock. It will be released once more stock arrives.';
         } else if (qty > line.on_hand_qty) {
-            line.availabilityMessage = `Requested quantity (${qty}) exceeds available stock (${line.on_hand_qty}).`;
+            line.availabilityMessage = `You asked for ${qty}, but only ${line.on_hand_qty} are in stock.`;
         } else {
             line.availabilityMessage = null;
         }
@@ -390,13 +404,13 @@ async function onSkuScanned(
         }
     } catch {
         line.availabilityMessage =
-            'The scanned SKU could not be checked. You can try again or search by product name.';
+            "We couldn't check the scanned product code. Please try again.";
 
         return;
     }
 
     line.availabilityMessage =
-        "We couldn't find an active consumable with that SKU. Try searching by product name.";
+        "We couldn't find an active supply with that product code. Try searching by product name.";
 }
 
 function onLineSearchInput(line: DraftLine): void {
@@ -431,10 +445,10 @@ function onLineSearchInput(line: DraftLine): void {
                 line.showSuggestions = (line.suggestions?.length ?? 0) > 0;
                 line.availabilityMessage = line.showSuggestions
                     ? null
-                    : 'No active consumables match this search. Try another product name or SKU.';
+                    : 'No matching supplies. Try a different name or product code.';
             } else {
                 line.availabilityMessage =
-                    'The product search could not be completed. Please try again.';
+                    "We couldn't search products. Please try again.";
             }
         } catch (error) {
             if (error instanceof DOMException && error.name === 'AbortError') {
@@ -444,7 +458,7 @@ function onLineSearchInput(line: DraftLine): void {
             line.suggestions = [];
             line.showSuggestions = false;
             line.availabilityMessage =
-                'The product search could not be completed. Check your connection and try again.';
+                "We couldn't search products. Please check your connection and try again.";
         } finally {
             if (lineSearchControllers[line.key] === requestController) {
                 line.isSearching = false;
@@ -498,13 +512,6 @@ function formatDateTime(iso: string | null): string {
         minute: '2-digit',
         hour12: true,
     });
-}
-
-function formatStatusLabel(statusValue: string): string {
-    return statusValue
-        .replace(/_/g, ' ')
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function firstTemplateNameSuggestion(): string {
@@ -578,7 +585,7 @@ const deletionReasons = [
     { value: 'Request cancelled', label: 'Request cancelled' },
     { value: 'Data entry error', label: 'Data entry error' },
     { value: 'Duplicate request', label: 'Duplicate request' },
-    { value: 'Other', label: 'Other (please specify)' },
+    { value: 'Other', label: 'Other' },
 ];
 
 const isOtherReason = computed(() => deleteReason.value === 'Other');
@@ -795,7 +802,7 @@ function confirmDelete(): void {
             deleteReason.value = '';
             deleteReasonCustom.value = '';
             undoManager.registerDelete('requisition', deletedId, {
-                label: `Requisition #${deletedId}`,
+                label: `Request #${deletedId}`,
                 deletionReason,
             });
         },
@@ -872,7 +879,7 @@ const statusTabs = computed(() => {
     const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
 
     return [
-        { value: 'all', label: 'All', count: total },
+        { value: 'all', label: 'All statuses', count: total },
         ...props.statusOptions
             .filter(
                 (option) =>
@@ -880,7 +887,7 @@ const statusTabs = computed(() => {
             )
             .map((option) => ({
                 value: option.value,
-                label: formatStatusLabel(option.label),
+                label: statusLabel(option.label),
                 count: counts[option.value] ?? 0,
             })),
     ];
@@ -922,17 +929,18 @@ function onStatusTabKeydown(event: KeyboardEvent, index: number): void {
 function statusBadgeClass(value: string): string {
     switch (value) {
         case 'Submitted':
-            return 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300';
+            return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
         case 'Approved':
-            return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+            return 'border-status-info/25 bg-status-info/10 text-status-info';
         case 'PartiallyIssued':
+            return 'border-primary/25 bg-primary/10 text-primary';
         case 'Backordered':
-            return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
+            return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
         case 'Issued':
         case 'Closed':
-            return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+            return 'border-status-success/25 bg-status-success/10 text-status-success';
         case 'Rejected':
-            return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+            return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
         default:
             return 'border-border bg-muted/60 text-muted-foreground';
     }
@@ -1007,31 +1015,31 @@ function isRowActionable(r: ReqRow): boolean {
 
 function getRowDisabledReason(r: ReqRow): string | null {
     if (r.status === 'Issued') {
-        return 'Requisition has already been fully issued and completed.';
+        return 'All items in this request have been released.';
     }
 
     if (r.status === 'Closed') {
-        return 'Requisition is closed and cannot be modified.';
+        return 'This request is closed and can no longer be changed.';
     }
 
     if (r.status === 'Rejected') {
-        return 'Requisition was rejected.';
+        return 'This request was rejected.';
     }
 
     if (r.status === 'Draft') {
-        return 'Draft requisitions must be submitted before they can be approved.';
+        return 'Draft requests must be submitted before they can be approved.';
     }
 
     if (r.status === 'Submitted') {
         if (!props.can.bulkApprove) {
-            return 'You do not have permission to approve requisitions.';
+            return "You don't have permission to approve requests.";
         }
 
         if (
             currentUserId.value !== null &&
             r.requester.id === currentUserId.value
         ) {
-            return 'You cannot approve your own submitted requisition.';
+            return "You can't approve your own request.";
         }
     }
 
@@ -1039,7 +1047,7 @@ function getRowDisabledReason(r: ReqRow): string | null {
         ['Approved', 'PartiallyIssued', 'Backordered'].includes(r.status) &&
         !props.can.bulkIssue
     ) {
-        return 'You do not have permission to issue inventory.';
+        return "You don't have permission to release items.";
     }
 
     return null;
@@ -1144,86 +1152,82 @@ function confirmBulkAction(): void {
 </script>
 
 <template>
-    <Head title="Requisitions" />
+    <Head title="Requests" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6"
-        data-testid="requisitions-index-page"
-    >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+    <div class="prism-page" data-testid="requisitions-index-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Requisitions"
-                description="Request supplies, check approval status, and see how many items have been issued."
+                title="Requests"
+                description="Request supplies, follow their approval, and see how many items have been released."
+                class="min-w-0 sm:flex-1 sm:basis-72"
             />
 
-            <div class="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" class="rounded-lg" as-child>
-                    <a :href="exportUrls.csv">Download CSV</a>
+            <div class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
+                    <a :href="exportUrls.csv">Export CSV</a>
                 </Button>
-                <Button variant="outline" size="sm" class="rounded-lg" as-child>
-                    <a :href="exportUrls.pdf">Download PDF</a>
+                <Button variant="outline" size="sm" as-child>
+                    <a :href="exportUrls.pdf">Export PDF</a>
                 </Button>
-                <Button variant="outline" size="sm" class="rounded-lg" as-child>
-                    <Link :href="requisitionsTrash.url()">Trash</Link>
+                <Button variant="outline" size="sm" as-child>
+                    <Link :href="requisitionsTrash.url()"
+                        >Deleted requests</Link
+                    >
                 </Button>
             </div>
         </div>
 
         <div
-            class="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
+            class="grid grid-cols-1 items-start gap-5 sm:gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(20rem,1fr)]"
         >
             <section
-                class="rounded-xl border border-border/60 bg-card shadow-sm"
+                class="prism-panel"
                 aria-labelledby="new-requisition-heading"
             >
                 <form
-                    class="grid gap-0"
+                    class="grid grid-cols-1 gap-0"
                     data-shortcut="new"
                     @submit.prevent="submitRequisition"
                 >
                     <header
-                        class="flex flex-col gap-3 border-b border-border/50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-3 border-b border-border px-4 py-4 sm:px-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between"
                     >
-                        <div>
+                        <div class="min-w-0 lg:flex-1 lg:basis-64">
                             <h2
                                 id="new-requisition-heading"
-                                class="text-sm font-semibold"
+                                class="prism-section-title"
                             >
-                                New requisition
+                                New request
                             </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Add products by typing a name or SKU, scanning a
-                                label, or browsing the catalog. Stock is checked
-                                again when items are issued.
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Search for supplies, browse the product list, or
+                                scan a QR code. Stock is checked again when
+                                items are released.
                             </p>
                         </div>
-                        <div class="flex flex-wrap items-center gap-2">
+                        <div class="prism-actions">
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                class="h-8 gap-1.5 rounded-lg text-xs"
                                 @click="openCatalog"
                             >
                                 <Package class="h-3.5 w-3.5" />
-                                <span>Browse Catalog</span>
+                                <span>Browse products</span>
                             </Button>
                             <QrScannerDialog
-                                button-label="Scan"
-                                button-size="sm"
-                                title="Scan product label"
-                                description="Scan a product QR label to add it to this requisition, or type the SKU in a line below."
+                                button-label="Scan QR code"
+                                button-size="default"
+                                title="Scan QR code"
+                                description="Scan the QR code on a product label to add it to this request. You can also search for the product in the form."
                                 @scanned="onToolbarScan"
                             />
                         </div>
                     </header>
 
-                    <div class="px-5 py-4">
+                    <div class="prism-panel-body">
                         <div
-                            class="hidden grid-cols-[1.5rem_minmax(0,1fr)_9rem_2rem] gap-3 px-1 pb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase md:grid"
+                            class="hidden gap-3 px-1 pb-2 text-xs font-semibold text-muted-foreground lg:grid lg:grid-cols-[1.5rem_minmax(0,1fr)_9rem_2.25rem]"
                             aria-hidden="true"
                         >
                             <span>#</span>
@@ -1232,24 +1236,29 @@ function confirmBulkAction(): void {
                             <span />
                         </div>
 
-                        <ol class="grid gap-2" aria-label="Requested items">
+                        <ol
+                            class="grid grid-cols-1 gap-3 lg:gap-2"
+                            aria-label="Requested items"
+                        >
                             <li
                                 v-for="(line, index) in requisitionForm.lines"
                                 :key="line.key"
-                                class="grid gap-2 rounded-lg border border-border/50 p-3 md:grid-cols-[1.5rem_minmax(0,1fr)_9rem_2rem] md:items-start md:gap-3 md:border-0 md:border-b md:border-border/40 md:p-1 md:pb-3 md:last:border-b-0"
+                                class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 rounded-lg border border-border p-3 lg:grid-cols-[1.5rem_minmax(0,1fr)_9rem_2.25rem] lg:items-start lg:rounded-none lg:border-0 lg:border-b lg:p-1 lg:pb-3 lg:last:border-b-0"
                             >
                                 <span
-                                    class="hidden pt-2.5 text-xs font-semibold text-muted-foreground tabular-nums md:block"
+                                    class="hidden pt-2.5 text-xs font-semibold text-muted-foreground tabular-nums lg:block"
                                     >{{ index + 1 }}</span
                                 >
 
-                                <div class="relative grid min-w-0 gap-1.5">
+                                <div
+                                    class="relative col-span-2 grid min-w-0 grid-cols-1 gap-1.5 lg:col-span-1"
+                                >
                                     <Label
                                         :for="`line-sku-${line.key}`"
-                                        class="text-xs font-medium md:sr-only"
+                                        class="text-xs leading-snug font-medium lg:sr-only"
                                     >
                                         Item {{ index + 1 }}: product name or
-                                        SKU
+                                        product code
                                     </Label>
                                     <div class="relative">
                                         <Search
@@ -1261,8 +1270,11 @@ function confirmBulkAction(): void {
                                             :name="`lines[${index}][sku]`"
                                             data-testid="requisition-sku-input"
                                             autocomplete="off"
-                                            placeholder="Type a product name or SKU"
-                                            class="h-9 pl-8"
+                                            placeholder="Name or product code"
+                                            class="pl-9"
+                                            :class="{
+                                                'pr-24': line.isSearching,
+                                            }"
                                             required
                                             role="combobox"
                                             :aria-expanded="
@@ -1284,7 +1296,7 @@ function confirmBulkAction(): void {
                                         />
                                         <span
                                             v-if="line.isSearching"
-                                            class="absolute top-1/2 right-3 -translate-y-1/2 text-[11px] text-muted-foreground"
+                                            class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground"
                                             >Searching…</span
                                         >
 
@@ -1296,13 +1308,13 @@ function confirmBulkAction(): void {
                                             "
                                             :id="`line-suggestions-${line.key}`"
                                             role="listbox"
-                                            class="absolute top-full right-0 left-0 z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border border-border/80 bg-popover p-1.5 shadow-lg"
+                                            class="absolute top-full right-0 left-0 z-50 mt-1 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-elevated"
                                         >
                                             <li
                                                 v-for="suggestion in line.suggestions"
                                                 :key="suggestion.id"
                                                 role="option"
-                                                class="flex cursor-pointer items-center justify-between gap-2 rounded-lg p-2 text-xs transition hover:bg-accent"
+                                                class="flex min-h-11 cursor-pointer flex-col items-start justify-between gap-1.5 rounded-lg p-2 text-sm transition-colors hover:bg-accent sm:min-h-9 sm:flex-row sm:items-center sm:gap-3"
                                                 @mousedown.prevent="
                                                     selectSuggestion(
                                                         line,
@@ -1311,14 +1323,17 @@ function confirmBulkAction(): void {
                                                     )
                                                 "
                                             >
-                                                <div class="min-w-0 flex-1">
+                                                <div
+                                                    class="w-full min-w-0 flex-1"
+                                                >
                                                     <div
                                                         class="truncate font-medium text-foreground"
+                                                        :title="suggestion.name"
                                                     >
                                                         {{ suggestion.name }}
                                                     </div>
                                                     <div
-                                                        class="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground"
+                                                        class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs wrap-anywhere text-muted-foreground"
                                                     >
                                                         <span
                                                             class="font-mono"
@@ -1347,12 +1362,12 @@ function confirmBulkAction(): void {
                                                     </div>
                                                 </div>
                                                 <span
-                                                    class="shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold"
+                                                    class="prism-pill"
                                                     :class="
                                                         suggestion.on_hand_qty >
                                                         0
-                                                            ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                                            : 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+                                                            ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                                            : 'border-status-danger/25 bg-status-danger/10 text-status-danger'
                                                     "
                                                 >
                                                     {{ suggestion.on_hand_qty }}
@@ -1365,7 +1380,7 @@ function confirmBulkAction(): void {
 
                                     <div
                                         v-if="line.name"
-                                        class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
+                                        class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs wrap-anywhere"
                                     >
                                         <span
                                             class="font-medium text-foreground"
@@ -1373,7 +1388,8 @@ function confirmBulkAction(): void {
                                         >
                                         <Badge
                                             variant="outline"
-                                            class="h-4 px-1 font-mono text-[10px]"
+                                            class="block max-w-full truncate px-2 font-mono font-medium"
+                                            :title="`Product code: ${line.sku}`"
                                             >{{ line.sku }}</Badge
                                         >
                                         <span
@@ -1391,15 +1407,15 @@ function confirmBulkAction(): void {
                                                 line.on_hand_qty !== null &&
                                                 line.on_hand_qty !== undefined
                                             "
-                                            class="font-medium"
+                                            class="font-medium tabular-nums"
                                             :class="
                                                 line.on_hand_qty > 0
-                                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                                    : 'text-rose-600 dark:text-rose-400'
+                                                    ? 'text-status-success'
+                                                    : 'text-status-danger'
                                             "
                                         >
                                             · {{ line.on_hand_qty }}
-                                            {{ line.unit ?? '' }} available
+                                            {{ line.unit ?? '' }} in stock
                                         </span>
                                     </div>
 
@@ -1407,12 +1423,12 @@ function confirmBulkAction(): void {
                                         v-if="line.availabilityMessage"
                                         role="status"
                                         aria-live="polite"
-                                        class="flex items-start gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+                                        class="flex items-start gap-1.5 text-xs font-medium text-status-warning"
                                     >
                                         <AlertTriangle
                                             class="mt-0.5 h-3.5 w-3.5 shrink-0"
                                         />
-                                        <span>{{
+                                        <span class="min-w-0 wrap-break-word">{{
                                             line.availabilityMessage
                                         }}</span>
                                     </p>
@@ -1423,20 +1439,22 @@ function confirmBulkAction(): void {
                                     />
                                 </div>
 
-                                <div class="grid gap-1">
+                                <div
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5"
+                                >
                                     <Label
                                         :for="`line-qty-${line.key}`"
-                                        class="text-xs font-medium md:sr-only"
+                                        class="text-xs leading-snug font-medium lg:sr-only"
                                         >Quantity{{
                                             line.unit ? ` (${line.unit})` : ''
                                         }}</Label
                                     >
                                     <div
-                                        class="flex h-9 items-stretch overflow-hidden rounded-md border border-input shadow-xs focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
+                                        class="flex h-11 items-stretch overflow-hidden rounded-lg border border-input bg-input-background shadow-2xs focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/25 sm:h-9"
                                     >
                                         <button
                                             type="button"
-                                            class="flex w-8 items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-40"
+                                            class="flex w-11 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted disabled:opacity-40 sm:w-8"
                                             :aria-label="`Decrease quantity for item ${index + 1}`"
                                             :disabled="
                                                 (Number.parseInt(
@@ -1458,7 +1476,7 @@ function confirmBulkAction(): void {
                                             max="1000000"
                                             inputmode="numeric"
                                             required
-                                            class="w-full min-w-0 border-x border-input bg-transparent text-center text-sm tabular-nums focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            class="w-full min-w-0 border-x border-input bg-transparent text-center text-base text-foreground tabular-nums focus:outline-none md:text-sm [&::-webkit-inner-spin-button]:appearance-none"
                                             @input="
                                                 updateLineAvailabilityWarning(
                                                     line,
@@ -1467,7 +1485,7 @@ function confirmBulkAction(): void {
                                         />
                                         <button
                                             type="button"
-                                            class="flex w-8 items-center justify-center text-muted-foreground hover:bg-muted"
+                                            class="flex w-11 shrink-0 items-center justify-center text-muted-foreground hover:bg-muted sm:w-8"
                                             :aria-label="`Increase quantity for item ${index + 1}`"
                                             @click="stepQuantity(line, 1)"
                                         >
@@ -1484,12 +1502,14 @@ function confirmBulkAction(): void {
                                     />
                                 </div>
 
-                                <div class="flex justify-end md:pt-0.5">
+                                <div
+                                    class="flex items-end justify-end lg:items-start"
+                                >
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="icon"
-                                        class="h-8 w-8 rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"
+                                        class="text-muted-foreground hover:bg-status-danger/10 hover:text-status-danger"
                                         :aria-label="`Remove item ${index + 1}`"
                                         @click="removeRequestLine(index)"
                                     >
@@ -1503,14 +1523,14 @@ function confirmBulkAction(): void {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            class="mt-2 h-8 rounded-lg text-xs text-primary hover:bg-primary/5"
+                            class="mt-3 w-full text-primary hover:bg-primary/5 hover:text-primary sm:w-auto"
                             @click="addRequestLine"
                         >
-                            <Plus class="mr-1 h-3.5 w-3.5" />
+                            <Plus class="size-4" />
                             Add another item
                         </Button>
 
-                        <div class="mt-4 grid gap-1.5">
+                        <div class="mt-4 grid grid-cols-1 gap-2">
                             <Label for="requisition-notes"
                                 >Purpose or notes (optional)</Label
                             >
@@ -1519,7 +1539,7 @@ function confirmBulkAction(): void {
                                 v-model="requisitionForm.notes"
                                 name="notes"
                                 data-testid="requisition-notes-input"
-                                placeholder="e.g. Supplies for the Registrar's enrollment week"
+                                placeholder="For example: Supplies for enrollment week"
                             />
                             <InputError
                                 :message="
@@ -1531,10 +1551,10 @@ function confirmBulkAction(): void {
                     </div>
 
                     <footer
-                        class="sticky bottom-0 z-10 flex flex-col gap-3 rounded-b-xl border-t border-border/50 bg-card/95 px-5 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+                        class="z-10 flex flex-col gap-3 rounded-b-xl border-t border-border bg-card/95 px-4 py-4 sm:sticky sm:bottom-0 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6 sm:backdrop-blur"
                     >
                         <div
-                            class="text-xs text-muted-foreground"
+                            class="min-w-0 flex-1 text-sm text-muted-foreground sm:basis-56"
                             aria-live="polite"
                         >
                             <span
@@ -1549,27 +1569,32 @@ function confirmBulkAction(): void {
                                     composerTotals.units.toLocaleString()
                                 }}</span
                             >
-                            units
+                            {{ composerTotals.units === 1 ? 'unit' : 'units' }}
                             <span
                                 v-if="composerTotals.shortages > 0"
-                                class="ml-1 text-amber-700 dark:text-amber-400"
+                                class="ml-1 text-status-warning"
                             >
-                                · {{ composerTotals.shortages }} above current
-                                stock (may be partly issued or backordered)
+                                · {{ composerTotals.shortages }}
+                                {{
+                                    composerTotals.shortages === 1
+                                        ? 'item needs'
+                                        : 'items need'
+                                }}
+                                more stock than is available and may be released
+                                later
                             </span>
                             <span
                                 v-if="
                                     hasIncompleteLines &&
                                     composerTotals.items > 0
                                 "
-                                class="block text-amber-700 dark:text-amber-400"
+                                class="block text-status-warning"
                             >
-                                Finish or remove empty lines before submitting.
+                                Complete or remove unfinished items before
+                                submitting.
                             </span>
                         </div>
-                        <div
-                            class="flex flex-wrap items-center justify-end gap-2"
-                        >
+                        <div class="prism-actions sm:ml-auto sm:justify-end">
                             <Button
                                 v-if="composerTotals.items > 0"
                                 type="button"
@@ -1577,7 +1602,7 @@ function confirmBulkAction(): void {
                                 size="sm"
                                 @click="clearComposer"
                             >
-                                Clear
+                                Clear form
                             </Button>
                             <Button
                                 v-if="props.can.manageTemplates"
@@ -1613,55 +1638,56 @@ function confirmBulkAction(): void {
                 </form>
             </section>
 
-            <aside
-                class="rounded-xl border border-border/60 bg-card shadow-sm"
-                aria-labelledby="templates-heading"
-            >
+            <aside class="prism-panel" aria-labelledby="templates-heading">
                 <header
-                    class="flex items-center justify-between gap-3 border-b border-border/50 px-4 py-3.5"
+                    class="flex items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-6 xl:px-4"
                 >
-                    <div>
-                        <h2
-                            id="templates-heading"
-                            class="text-sm font-semibold"
-                        >
+                    <div class="min-w-0">
+                        <h2 id="templates-heading" class="prism-section-title">
                             Saved templates
                         </h2>
-                        <p class="text-xs text-muted-foreground">
-                            Load a frequent request in one click.
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Reuse a request you make often.
                         </p>
                     </div>
                     <span
-                        class="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums"
+                        class="prism-pill border-border bg-muted/60 text-muted-foreground"
                         >{{ templates.length }}</span
                     >
                 </header>
 
-                <p
+                <div
                     v-if="templates.length === 0"
-                    class="px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="px-4 py-8 text-center sm:px-6"
                 >
-                    No templates yet. Build a request, then choose
-                    <span class="font-medium text-foreground"
-                        >Save as template</span
-                    >.
-                </p>
+                    <p class="text-sm font-medium">No templates yet</p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Add items to a request, then choose
+                        <span class="font-medium text-foreground"
+                            >Save as template</span
+                        >.
+                    </p>
+                </div>
 
-                <ul
-                    v-else
-                    class="max-h-128 divide-y divide-border/50 overflow-y-auto"
-                >
+                <ul v-else class="prism-scroll-area divide-y divide-border">
                     <li
                         v-for="template in templates"
                         :key="template.id"
-                        class="px-4 py-3"
+                        class="min-w-0 px-4 py-4 sm:px-6 xl:px-4"
                     >
-                        <div class="flex items-start justify-between gap-2">
-                            <div class="min-w-0">
-                                <div class="truncate text-sm font-medium">
+                        <div
+                            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between xl:flex-col 2xl:flex-row"
+                        >
+                            <div class="w-full min-w-0 flex-1">
+                                <div
+                                    class="truncate text-sm font-medium"
+                                    :title="template.name"
+                                >
                                     {{ template.name }}
                                 </div>
-                                <div class="text-xs text-muted-foreground">
+                                <div
+                                    class="mt-0.5 text-xs text-muted-foreground tabular-nums"
+                                >
                                     {{ template.line_count }}
                                     {{
                                         template.line_count === 1
@@ -1676,8 +1702,8 @@ function confirmBulkAction(): void {
                                                     !line.availability
                                                         .available,
                                             )
-                                                ? 'text-amber-700 dark:text-amber-400'
-                                                : 'text-emerald-700 dark:text-emerald-400'
+                                                ? 'text-status-warning'
+                                                : 'text-status-success'
                                         "
                                         >{{
                                             template.lines.some(
@@ -1685,13 +1711,13 @@ function confirmBulkAction(): void {
                                                     !line.availability
                                                         .available,
                                             )
-                                                ? 'Some items need review'
+                                                ? 'Some items are unavailable'
                                                 : 'All items available'
                                         }}</span
                                     >
                                 </div>
                                 <p
-                                    class="mt-1 line-clamp-2 text-xs text-muted-foreground/90"
+                                    class="mt-1 line-clamp-2 text-xs wrap-break-word text-muted-foreground"
                                 >
                                     {{
                                         template.lines
@@ -1703,20 +1729,21 @@ function confirmBulkAction(): void {
                                     }}
                                 </p>
                             </div>
-                            <div class="flex shrink-0 items-center gap-1">
+                            <div
+                                class="flex shrink-0 items-center gap-1 xl:w-full 2xl:w-auto"
+                            >
                                 <Button
                                     size="sm"
                                     variant="outline"
-                                    class="h-7 rounded-lg px-2.5 text-xs"
+                                    class="flex-1 sm:flex-none xl:flex-1 2xl:flex-none"
                                     @click="applyTemplate(template)"
-                                    >Use</Button
+                                    >Use template</Button
                                 >
                                 <DropdownMenu>
                                     <DropdownMenuTrigger as-child>
                                         <Button
-                                            size="icon"
+                                            size="icon-sm"
                                             variant="ghost"
-                                            class="h-7 w-7 rounded-lg"
                                             :aria-label="`More actions for ${template.name}`"
                                         >
                                             <MoreHorizontal class="h-4 w-4" />
@@ -1737,13 +1764,14 @@ function confirmBulkAction(): void {
                                         >
                                         <DropdownMenuSeparator />
                                         <DropdownMenuItem
-                                            class="text-rose-600 focus:text-rose-700"
+                                            class="text-status-danger focus:text-status-danger"
                                             @select="
                                                 openTemplateDeleteDialog(
                                                     template,
                                                 )
                                             "
-                                            >Delete</DropdownMenuItem
+                                            >Delete
+                                            permanently</DropdownMenuItem
                                         >
                                     </DropdownMenuContent>
                                 </DropdownMenu>
@@ -1754,20 +1782,20 @@ function confirmBulkAction(): void {
             </aside>
         </div>
 
-        <section
-            class="rounded-xl border border-border/60 bg-card shadow-sm"
-            aria-labelledby="requisition-list-heading"
-        >
-            <header class="border-b border-border/50 px-5 pt-4">
+        <section class="prism-panel" aria-labelledby="requisition-list-heading">
+            <header class="border-b border-border px-4 pt-4 sm:px-6">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2
                         id="requisition-list-heading"
-                        class="flex items-center gap-2 text-sm font-semibold"
+                        class="prism-section-title flex items-center gap-2"
                     >
-                        <ClipboardList class="h-4 w-4 text-primary" />
-                        Requisitions
+                        <ClipboardList
+                            class="size-4 shrink-0 text-primary"
+                            aria-hidden="true"
+                        />
+                        Request list
                     </h2>
-                    <span class="text-xs text-muted-foreground tabular-nums">
+                    <span class="text-sm text-muted-foreground tabular-nums">
                         <template v-if="requisitions.total">
                             Showing {{ requisitions.from }}–{{
                                 requisitions.to
@@ -1778,7 +1806,7 @@ function confirmBulkAction(): void {
                     </span>
                 </div>
                 <div
-                    class="mt-3 flex gap-1 overflow-x-auto"
+                    class="scrollbar-thin mt-3 flex max-w-full gap-1 overflow-x-auto overscroll-x-contain"
                     role="tablist"
                     aria-label="Filter by status"
                 >
@@ -1795,7 +1823,7 @@ function confirmBulkAction(): void {
                         role="tab"
                         :aria-selected="status === tab.value"
                         :tabindex="status === tab.value ? 0 : -1"
-                        class="-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium transition-colors"
+                        class="inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors sm:min-h-10"
                         :class="
                             status === tab.value
                                 ? 'border-primary text-primary'
@@ -1806,7 +1834,7 @@ function confirmBulkAction(): void {
                     >
                         {{ tab.label }}
                         <span
-                            class="rounded-full bg-muted px-1.5 text-[10px] tabular-nums"
+                            class="rounded-full bg-muted px-2 text-xs text-foreground tabular-nums"
                             >{{ tab.count }}</span
                         >
                     </button>
@@ -1814,23 +1842,23 @@ function confirmBulkAction(): void {
             </header>
 
             <fieldset
-                class="grid gap-3 border-b border-border/50 px-5 py-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]"
+                class="grid min-w-0 grid-cols-1 gap-3 border-b border-border px-4 py-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"
             >
-                <legend class="sr-only">Filter requisitions</legend>
+                <legend class="sr-only">Filter requests</legend>
                 <label
-                    class="grid gap-1 text-xs font-medium text-muted-foreground"
-                >
-                    Search
+                    class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-1"
+                    >Search
                     <Input
                         v-model="search"
                         type="search"
                         name="requisition_search"
                         autocomplete="off"
-                        placeholder="Number, requester, product, or SKU"
+                        aria-label="Search requests"
+                        placeholder="Search by number, name, or product"
                     />
                 </label>
                 <label
-                    class="grid gap-1 text-xs font-medium text-muted-foreground"
+                    class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
                 >
                     Submitted from
                     <Input
@@ -1840,9 +1868,9 @@ function confirmBulkAction(): void {
                     />
                 </label>
                 <label
-                    class="grid gap-1 text-xs font-medium text-muted-foreground"
+                    class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
                 >
-                    Submitted to
+                    Submitted until
                     <Input
                         v-model="dateTo"
                         name="requisition_date_to"
@@ -1857,9 +1885,9 @@ function confirmBulkAction(): void {
                     (props.can.bulkApprove || props.can.bulkIssue) &&
                     hasSelection
                 "
-                class="flex flex-wrap items-center gap-2 border-b border-primary/20 bg-primary/5 px-5 py-2 text-sm"
+                class="prism-toolbar border-b border-primary/20 bg-primary/5 px-4 py-3 text-sm sm:justify-between sm:px-6"
             >
-                <span class="font-medium text-primary">
+                <span class="font-medium text-primary tabular-nums">
                     {{ selectedIds.size }} selected
                     <span
                         v-if="
@@ -1869,19 +1897,18 @@ function confirmBulkAction(): void {
                         class="text-xs font-normal text-muted-foreground"
                     >
                         ({{ selectedApprovableRows.length }} submitted,
-                        {{ selectedIssuableRows.length }} to issue)
+                        {{ selectedIssuableRows.length }} to release)
                     </span>
                 </span>
-                <div class="ml-auto flex flex-wrap gap-2">
+                <div class="prism-actions">
                     <Button
                         v-if="props.can.bulkApprove"
                         variant="outline"
                         size="sm"
-                        class="h-7 rounded-lg text-xs"
                         :disabled="selectedApprovableRows.length === 0"
                         :title="
                             selectedApprovableRows.length === 0
-                                ? 'None of the selected requisitions are eligible for approval (must be in Submitted status)'
+                                ? 'Select a submitted request to approve.'
                                 : undefined
                         "
                         @click="runBulkApprove"
@@ -1896,16 +1923,15 @@ function confirmBulkAction(): void {
                         v-if="props.can.bulkIssue"
                         variant="outline"
                         size="sm"
-                        class="h-7 rounded-lg text-xs"
                         :disabled="selectedIssuableRows.length === 0"
                         :title="
                             selectedIssuableRows.length === 0
-                                ? 'None of the selected requisitions are eligible for issuing (must be Approved, Partially Issued, or Backordered)'
+                                ? 'Select an approved request to release.'
                                 : undefined
                         "
                         @click="runBulkIssue"
                     >
-                        Issue{{
+                        Release{{
                             selectedIssuableRows.length > 0
                                 ? ` (${selectedIssuableRows.length})`
                                 : ''
@@ -1918,20 +1944,41 @@ function confirmBulkAction(): void {
                 v-if="requisitions.data.length === 0"
                 class="px-4 py-12 text-center"
             >
-                <p class="text-sm font-medium">No requisitions found</p>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Try another status, search term, or date range.
+                <p class="text-sm font-medium">
+                    {{
+                        hasActiveFilters
+                            ? 'No matching requests'
+                            : 'No requests yet'
+                    }}
                 </p>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{
+                        hasActiveFilters
+                            ? 'Try a different search or clear your filters.'
+                            : 'Use the form above to submit your first request.'
+                    }}
+                </p>
+                <Button
+                    v-if="hasActiveFilters"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="mt-4"
+                    @click="clearFilters"
+                    >Clear filters</Button
+                >
             </div>
 
-            <ul v-else class="divide-y divide-border/50 md:hidden">
+            <ul v-else class="divide-y divide-border md:hidden">
                 <li
                     v-for="r in requisitions.data"
                     :key="r.id"
-                    class="px-4 py-3 text-sm"
+                    class="min-w-0 p-4 text-sm wrap-break-word sm:px-6"
                     :class="{ 'bg-primary/5': selectedIds.has(r.id) }"
                 >
-                    <div class="flex items-center justify-between gap-3">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                    >
                         <div class="flex items-center gap-2">
                             <Checkbox
                                 v-if="
@@ -1946,63 +1993,60 @@ function confirmBulkAction(): void {
                                 "
                                 :aria-label="
                                     isRowActionable(r)
-                                        ? `Select requisition #${r.id}`
-                                        : `Requisition #${r.id} cannot be selected: ${getRowDisabledReason(r)}`
+                                        ? `Select request #${r.id}`
+                                        : `Request #${r.id} can't be selected: ${getRowDisabledReason(r)}`
                                 "
                             />
-                            <span class="font-semibold">#{{ r.id }}</span>
+                            <span class="font-semibold tabular-nums"
+                                >#{{ r.id }}</span
+                            >
                         </div>
                         <span
-                            class="rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                            class="prism-pill"
                             :class="statusBadgeClass(r.status)"
-                            >{{ formatStatusLabel(r.status) }}</span
+                            >{{ statusLabel(r.status) }}</span
                         >
                     </div>
-                    <p class="mt-1 text-xs text-foreground/85">
+                    <p class="mt-2 text-sm text-foreground">
                         {{ itemsSummary(r) }}
                     </p>
-                    <p class="mt-1 text-xs text-muted-foreground">
+                    <p class="mt-1 text-xs text-muted-foreground tabular-nums">
                         {{ r.requester.name ?? r.requester.email ?? '—' }} ·
                         {{ formatDateTime(r.created_at) }}
                     </p>
-                    <div class="mt-2 flex items-center gap-2">
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-7 rounded-lg text-xs"
+                            class="flex-1 sm:flex-none"
                             as-child
                             data-testid="open-requisition-button"
-                        >
-                            <Link :href="requisitionsShow(r.id)"
+                            ><Link :href="requisitionsShow(r.id)"
                                 >View details</Link
-                            >
-                        </Button>
-                        <Button
+                            ></Button
+                        ><Button
                             v-if="r.can_delete"
                             variant="ghost"
                             size="sm"
-                            class="h-7 rounded-lg text-xs text-rose-600 hover:text-rose-700"
+                            class="flex-1 text-status-danger hover:text-status-danger sm:flex-none"
                             @click="openDeleteDialog(r)"
+                            >Move to trash</Button
                         >
-                            Move to trash
-                        </Button>
                     </div>
                 </li>
             </ul>
 
             <div
                 v-if="requisitions.data.length"
-                class="hidden overflow-x-auto md:block"
+                class="prism-table-scroll hidden md:block"
             >
-                <table class="w-full text-sm">
+                <table class="min-w-[880px] text-sm">
                     <caption class="sr-only">
-                        Requisitions with items, requester, submission date,
-                        status, issue progress, and actions
+                        Requests with items, who requested them, date submitted,
+                        status, release progress, and actions
                     </caption>
-                    <thead
-                        class="bg-muted/40 text-left text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                    >
-                        <tr class="[&>th]:px-4 [&>th]:py-2.5">
+                    <thead class="text-left">
+                        <tr class="[&>th]:px-3 [&>th]:py-2.5">
                             <th
                                 v-if="
                                     props.can.bulkApprove || props.can.bulkIssue
@@ -2022,26 +2066,26 @@ function confirmBulkAction(): void {
                                     "
                                     :title="
                                         actionableRequisitions.length === 0
-                                            ? 'No actionable requisitions on this page'
-                                            : 'Select all actionable requisitions on this page'
+                                            ? 'No requests on this page need your action'
+                                            : 'Select all requests on this page that need your action'
                                     "
                                     @update:model-value="toggleSelectAll"
-                                    aria-label="Select all actionable requisitions on this page"
+                                    aria-label="Select all requests on this page that need your action"
                                 />
                             </th>
-                            <th scope="col">Requisition</th>
-                            <th scope="col">Requester</th>
-                            <th scope="col">Submitted</th>
+                            <th scope="col">Request</th>
+                            <th scope="col">Requested by</th>
+                            <th scope="col">Date submitted</th>
                             <th scope="col">Status</th>
-                            <th scope="col" class="w-36">Issued</th>
+                            <th scope="col" class="w-32">Released</th>
                             <th scope="col" class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/50">
+                    <tbody class="divide-y divide-border">
                         <tr
                             v-for="r in requisitions.data"
                             :key="r.id"
-                            class="align-top transition-colors hover:bg-muted/30 [&>td]:px-4 [&>td]:py-3"
+                            class="align-top transition-colors hover:bg-muted/30 [&>td]:px-3 [&>td]:py-3"
                             :class="{ 'bg-primary/5': selectedIds.has(r.id) }"
                         >
                             <td
@@ -2062,21 +2106,23 @@ function confirmBulkAction(): void {
                                     "
                                     :aria-label="
                                         isRowActionable(r)
-                                            ? `Select requisition #${r.id}`
-                                            : `Requisition #${r.id} cannot be selected: ${getRowDisabledReason(r)}`
+                                            ? `Select request #${r.id}`
+                                            : `Request #${r.id} can't be selected: ${getRowDisabledReason(r)}`
                                     "
                                 />
                             </td>
-                            <td class="max-w-xs">
-                                <div class="font-semibold">#{{ r.id }}</div>
+                            <td class="max-w-56 min-w-40">
+                                <div class="font-semibold tabular-nums">
+                                    #{{ r.id }}
+                                </div>
                                 <div
-                                    class="truncate text-xs text-muted-foreground"
+                                    class="line-clamp-2 text-xs text-muted-foreground"
                                     :title="itemsSummary(r)"
                                 >
                                     {{ itemsSummary(r) }}
                                 </div>
                             </td>
-                            <td>
+                            <td class="min-w-36">
                                 <div>
                                     {{
                                         r.requester.name ??
@@ -2097,15 +2143,15 @@ function confirmBulkAction(): void {
                                 </div>
                             </td>
                             <td
-                                class="text-xs whitespace-nowrap text-muted-foreground"
+                                class="min-w-28 text-xs text-muted-foreground tabular-nums"
                             >
                                 {{ formatDateTime(r.created_at) }}
                             </td>
                             <td>
                                 <span
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap"
+                                    class="prism-pill"
                                     :class="statusBadgeClass(r.status)"
-                                    >{{ formatStatusLabel(r.status) }}</span
+                                    >{{ statusLabel(r.status) }}</span
                                 >
                             </td>
                             <td>
@@ -2116,7 +2162,7 @@ function confirmBulkAction(): void {
                                         :aria-valuenow="issuedPercent(r)"
                                         aria-valuemin="0"
                                         aria-valuemax="100"
-                                        :aria-label="`Requisition ${r.id} issued`"
+                                        :aria-label="`Release progress for request #${r.id}`"
                                     >
                                         <div
                                             class="h-full rounded-full bg-primary transition-all"
@@ -2126,21 +2172,25 @@ function confirmBulkAction(): void {
                                         />
                                     </div>
                                     <div
-                                        class="mt-1 text-[11px] text-muted-foreground tabular-nums"
+                                        class="mt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
                                     >
-                                        {{ r.totals.qty_issued }} /
-                                        {{ r.totals.qty_requested }} units
+                                        {{ r.totals.qty_issued }} of
+                                        {{ r.totals.qty_requested }}
+                                        {{
+                                            r.totals.qty_requested === 1
+                                                ? 'unit'
+                                                : 'units'
+                                        }}
                                     </div>
                                 </template>
                             </td>
                             <td class="text-right">
                                 <div
-                                    class="flex items-center justify-end gap-1"
+                                    class="flex flex-col items-end gap-1 2xl:flex-row 2xl:items-center 2xl:justify-end"
                                 >
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        class="h-7 rounded-lg text-xs"
                                         as-child
                                         data-testid="open-requisition-button"
                                     >
@@ -2152,7 +2202,7 @@ function confirmBulkAction(): void {
                                         v-if="r.can_delete"
                                         variant="ghost"
                                         size="sm"
-                                        class="h-7 rounded-lg text-xs text-rose-600 hover:text-rose-700"
+                                        class="text-status-danger hover:text-status-danger"
                                         @click="openDeleteDialog(r)"
                                     >
                                         Move to trash
@@ -2164,27 +2214,30 @@ function confirmBulkAction(): void {
                 </table>
             </div>
 
-            <div v-if="requisitions.links?.length" class="px-4 py-3">
+            <div
+                v-if="requisitions.links?.length"
+                class="min-w-0 px-4 py-4 sm:px-6 xl:px-4"
+            >
                 <AdminPagination :links="requisitions.links" />
             </div>
         </section>
 
         <Dialog v-model:open="saveTemplateDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Save requisition template</DialogTitle>
+                <DialogHeader>
+                    <DialogTitle>Save as template</DialogTitle>
                     <DialogDescription>
-                        Save the current requisition lines and notes as a
-                        reusable template.
+                        Save these items and notes so you can reuse them in
+                        future requests.
                     </DialogDescription>
                 </DialogHeader>
-                <div class="grid gap-4 py-4">
-                    <div class="grid gap-2">
+                <div class="grid min-w-0 grid-cols-1 gap-4">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label for="template-name">Template name</Label>
                         <Input
                             id="template-name"
                             v-model="saveTemplateForm.name"
-                            placeholder="e.g. Monthly office supplies"
+                            placeholder="For example: Monthly office supplies"
                         />
                         <InputError :message="saveTemplateForm.errors.name" />
                     </div>
@@ -2202,24 +2255,29 @@ function confirmBulkAction(): void {
                         "
                         @click="saveCurrentTemplate"
                     >
-                        Save template
+                        {{
+                            saveTemplateForm.processing
+                                ? 'Saving…'
+                                : 'Save template'
+                        }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
         <Dialog v-model:open="templateEditorDialogOpen">
-            <DialogContent class="max-w-3xl">
-                <DialogHeader class="space-y-3">
+            <DialogContent
+                class="pr-(--prism-card-space) sm:max-w-[min(48rem,calc(100%-2rem))] sm:pr-(--prism-card-space)"
+            >
+                <DialogHeader class="pr-8">
                     <DialogTitle>Edit template</DialogTitle>
                     <DialogDescription>
-                        Update reusable lines, quantities, and notes without
-                        changing the current requisition workflow.
+                        Changes apply to future requests that use this template.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div class="grid gap-4 py-4">
-                    <div class="grid gap-2">
+                <div class="grid min-w-0 grid-cols-1 gap-4">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label for="edit-template-name">Template name</Label>
                         <Input
                             id="edit-template-name"
@@ -2228,12 +2286,14 @@ function confirmBulkAction(): void {
                         <InputError :message="templateEditorForm.errors.name" />
                     </div>
 
-                    <div class="grid gap-2">
-                        <Label for="edit-template-notes">Notes</Label>
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
+                        <Label for="edit-template-notes"
+                            >Purpose or notes (optional)</Label
+                        >
                         <Input
                             id="edit-template-notes"
                             v-model="templateEditorForm.notes"
-                            placeholder="Optional context for this template"
+                            placeholder="For example: Supplies for enrollment week"
                         />
                         <InputError
                             :message="templateEditorForm.errors.notes"
@@ -2241,40 +2301,44 @@ function confirmBulkAction(): void {
                     </div>
 
                     <div class="grid gap-3">
-                        <div class="flex items-center justify-between gap-3">
-                            <Label>Template lines</Label>
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-3"
+                        >
+                            <Label>Items</Label>
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
                                 class="rounded-lg"
                                 @click="addTemplateEditorLine"
-                                >Add line</Button
+                                >Add item</Button
                             >
                         </div>
 
                         <div
                             v-for="(line, index) in templateEditorForm.lines"
                             :key="line.key"
-                            class="rounded-xl border border-border/50 p-4"
+                            class="min-w-0 rounded-xl border border-border p-3 sm:p-4"
                         >
                             <div
-                                class="grid gap-3 sm:grid-cols-[1fr_116px_auto]"
+                                class="grid grid-cols-1 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto]"
                             >
-                                <div class="grid gap-2">
+                                <div
+                                    class="grid min-w-0 grid-cols-1 content-start gap-2"
+                                >
                                     <Label
                                         :for="`template-line-sku-${line.key}`"
-                                        >SKU</Label
+                                        >Product code</Label
                                     >
                                     <Input
                                         :id="`template-line-sku-${line.key}`"
                                         v-model="line.sku"
-                                        placeholder="e.g. 4801234567890"
+                                        placeholder="Enter a product code"
                                         @input="clearLineAvailability(line)"
                                     />
                                     <div
                                         v-if="line.availabilityMessage"
-                                        class="text-xs text-amber-700 dark:text-amber-400"
+                                        class="text-xs text-status-warning"
                                     >
                                         {{ line.availabilityMessage }}
                                     </div>
@@ -2282,16 +2346,19 @@ function confirmBulkAction(): void {
                                         :message="editorLineError(index, 'sku')"
                                     />
                                 </div>
-                                <div class="grid gap-2">
+                                <div
+                                    class="grid min-w-0 grid-cols-1 content-start gap-2"
+                                >
                                     <Label
                                         :for="`template-line-qty-${line.key}`"
-                                        >Qty</Label
+                                        >Quantity</Label
                                     >
                                     <Input
                                         :id="`template-line-qty-${line.key}`"
                                         v-model="line.qty_requested"
                                         type="number"
                                         min="1"
+                                        class="tabular-nums"
                                     />
                                     <InputError
                                         :message="
@@ -2302,12 +2369,11 @@ function confirmBulkAction(): void {
                                         "
                                     />
                                 </div>
-                                <div class="flex items-end">
+                                <div class="flex items-end sm:pt-5.5">
                                     <Button
                                         type="button"
                                         variant="ghost"
-                                        size="sm"
-                                        class="h-9 rounded-lg text-muted-foreground"
+                                        class="w-full text-muted-foreground sm:w-auto"
                                         :disabled="
                                             templateEditorForm.lines.length ===
                                             1
@@ -2335,7 +2401,11 @@ function confirmBulkAction(): void {
                         "
                         @click="updateTemplate"
                     >
-                        Update template
+                        {{
+                            templateEditorForm.processing
+                                ? 'Saving…'
+                                : 'Save changes'
+                        }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -2343,13 +2413,13 @@ function confirmBulkAction(): void {
 
         <Dialog v-model:open="templateDeleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Delete template?</DialogTitle>
-                    <DialogDescription>
-                        This will permanently delete
-                        <strong>{{ templatePendingDeletion?.name }}</strong
-                        >.
-                    </DialogDescription>
+                <DialogHeader>
+                    <DialogTitle>Delete this template permanently?</DialogTitle>
+                    <DialogDescription class="wrap-break-word"
+                        ><strong>{{ templatePendingDeletion?.name }}</strong>
+                        will be removed for good. You can't undo
+                        this.</DialogDescription
+                    >
                 </DialogHeader>
                 <DialogFooter class="gap-2">
                     <DialogClose as-child>
@@ -2358,7 +2428,7 @@ function confirmBulkAction(): void {
                         >
                     </DialogClose>
                     <Button variant="destructive" @click="confirmTemplateDelete"
-                        >Delete template</Button
+                        >Delete permanently</Button
                     >
                 </DialogFooter>
             </DialogContent>
@@ -2387,8 +2457,8 @@ function confirmBulkAction(): void {
 
         <ProductSelectDialog
             v-model:open="catalogDialogOpen"
-            title="Browse products for requisition"
-            description="Select products from the catalog. Requested items are automatically added or consolidated into your request draft."
+            title="Browse products for this request"
+            description="Choose the supplies you need. If a product is already in your request, we'll add to its quantity."
             type-filter="consumable"
             :exclude-skus="
                 requisitionForm.lines.map((l) => l.sku).filter(Boolean)
@@ -2398,7 +2468,7 @@ function confirmBulkAction(): void {
 
         <div
             v-if="undoManager.pendingActions.value.length > 0"
-            class="fixed right-4 bottom-4 z-50 flex max-w-sm flex-col gap-2"
+            class="fixed inset-x-3 bottom-3 z-50 flex flex-col gap-2 sm:right-4 sm:bottom-4 sm:left-auto sm:w-full sm:max-w-sm"
         >
             <ToastUndo
                 v-for="action in undoManager.pendingActions.value"

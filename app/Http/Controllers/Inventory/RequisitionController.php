@@ -71,12 +71,20 @@ class RequisitionController extends Controller
                 });
             })
             ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->when(isset($validated['date_from']), fn ($query) => $query->whereDate('created_at', '>=', $validated['date_from']))
-            ->when(isset($validated['date_to']), fn ($query) => $query->whereDate('created_at', '<=', $validated['date_to']))
+            ->when(isset($validated['date_from']), fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($validated['date_from'])->startOfDay()))
+            ->when(isset($validated['date_to']), fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($validated['date_to'])->endOfDay()))
             ->when(isset($validated['requester_id']), fn ($query) => $query->where('requester_id', $validated['requester_id']))
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
+
+        $exportParams = array_filter([
+            'search' => $search !== '' ? $search : null,
+            'status' => $status,
+            'date_from' => $validated['date_from'] ?? null,
+            'date_to' => $validated['date_to'] ?? null,
+            'requester_id' => $validated['requester_id'] ?? null,
+        ], fn ($value): bool => $value !== null && $value !== '');
 
         return Inertia::render('inventory/requisitions/Index', [
             'filters' => [
@@ -86,22 +94,22 @@ class RequisitionController extends Controller
                 'date_to' => $validated['date_to'] ?? null,
                 'requester_id' => $validated['requester_id'] ?? null,
             ],
-            'statusOptions' => collect(RequisitionStatus::cases())->map(fn (RequisitionStatus $case) => [
+            'statusOptions' => fn (): array => collect(RequisitionStatus::cases())->map(fn (RequisitionStatus $case) => [
                 'value' => $case->value,
                 'label' => $case->value,
             ])->values()->all(),
             'requisitions' => (new RequisitionCollection($requisitions))->toArray($request),
-            'statusCounts' => Requisition::query()
+            'statusCounts' => fn (): array => Requisition::query()
                 ->selectRaw('status, count(*) as aggregate')
                 ->groupBy('status')
                 ->pluck('aggregate', 'status')
                 ->map(fn ($count): int => (int) $count)
                 ->all(),
             'exportUrls' => [
-                'csv' => route('inventory.reports.requisitions', ['format' => 'csv'], absolute: false),
-                'pdf' => route('inventory.reports.requisitions', ['format' => 'pdf'], absolute: false),
+                'csv' => route('inventory.reports.requisitions', ['format' => 'csv', ...$exportParams], absolute: false),
+                'pdf' => route('inventory.reports.requisitions', ['format' => 'pdf', ...$exportParams], absolute: false),
             ],
-            'templates' => $request->user() instanceof User
+            'templates' => fn (): array => $request->user() instanceof User
                 ? $templates->templatesForUser($request->user())
                 : [],
             'can' => [
@@ -134,7 +142,7 @@ class RequisitionController extends Controller
             ->find($requisition);
 
         if (! $requisition) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Requisition not found or has been permanently deleted.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('We couldn\'t find this request. It may have been deleted permanently.')]);
 
             return Inertia::location(route('inventory.requisitions.index'));
         }
@@ -172,7 +180,7 @@ class RequisitionController extends Controller
         if (! Cache::add($submissionKey, true, now()->addMinutes(10))) {
             Inertia::flash('toast', [
                 'type' => 'info',
-                'message' => __('This requisition was already submitted. No duplicate was created.'),
+                'message' => __('You already submitted this request. No duplicate was created.'),
             ]);
 
             return back();
@@ -191,7 +199,7 @@ class RequisitionController extends Controller
             throw $exception;
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition submitted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request submitted.')]);
 
         return back();
     }
@@ -201,7 +209,7 @@ class RequisitionController extends Controller
         abort_unless(
             $request->user()?->hasAnyRole(['Admin', 'Supply Head']),
             403,
-            __('You are not authorized to approve requisitions.'),
+            __('You are not authorized to approve requests.'),
         );
 
         $result = $this->workflow->approve(
@@ -214,15 +222,15 @@ class RequisitionController extends Controller
         if (! $result['approved']) {
             Inertia::flash('toast', [
                 'type' => 'warning',
-                'message' => __('This requisition cannot be approved because it is in :status status.', [
-                    'status' => $result['requisition']->status->value,
+                'message' => __('You cannot approve this request. Its current status is :status.', [
+                    'status' => $result['requisition']->status->label(),
                 ]),
             ]);
 
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition approved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request approved.')]);
 
         return back();
     }
@@ -232,7 +240,7 @@ class RequisitionController extends Controller
         abort_unless(
             $request->user()?->hasAnyRole(['Admin', 'Supply Head']),
             403,
-            __('You are not authorized to reject requisitions.'),
+            __('You are not authorized to reject requests.'),
         );
 
         $result = $this->workflow->reject(
@@ -244,15 +252,15 @@ class RequisitionController extends Controller
         if (! $result['rejected']) {
             Inertia::flash('toast', [
                 'type' => 'warning',
-                'message' => __('This requisition cannot be rejected because it is in :status status.', [
-                    'status' => $result['requisition']->status->value,
+                'message' => __('You cannot reject this request. Its current status is :status.', [
+                    'status' => $result['requisition']->status->label(),
                 ]),
             ]);
 
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition rejected.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request rejected.')]);
 
         return back();
     }
@@ -262,14 +270,14 @@ class RequisitionController extends Controller
         abort_unless(
             $request->user()?->hasAnyRole(['Admin', 'Supply Head']),
             403,
-            __('You are not authorized to issue requisitions.'),
+            __('You are not authorized to release requests.'),
         );
 
         if (! in_array($requisition->status, [RequisitionStatus::Approved, RequisitionStatus::PartiallyIssued, RequisitionStatus::Backordered], true)) {
             Inertia::flash('toast', [
                 'type' => 'warning',
-                'message' => __('This requisition cannot be issued because it is in :status status.', [
-                    'status' => $requisition->status->value,
+                'message' => __('You cannot release this request. Its current status is :status.', [
+                    'status' => $requisition->status->label(),
                 ]),
             ]);
 
@@ -292,9 +300,9 @@ class RequisitionController extends Controller
         }
 
         $message = match ($requisition->status) {
-            RequisitionStatus::Issued => __('Requisition issued.'),
-            RequisitionStatus::Backordered => __('Requisition updated and remaining quantities are backordered.'),
-            default => __('Requisition partially fulfilled.'),
+            RequisitionStatus::Issued => __('Request released.'),
+            RequisitionStatus::Backordered => __('Request updated. The remaining items are waiting for stock.'),
+            default => __('Request partially released.'),
         };
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
@@ -307,7 +315,7 @@ class RequisitionController extends Controller
         abort_unless(
             $request->user()?->hasAnyRole(['Admin', 'Supply Head']),
             403,
-            __('You are not authorized to approve requisitions.'),
+            __('You are not authorized to approve requests.'),
         );
 
         $validated = $request->validate([
@@ -325,13 +333,13 @@ class RequisitionController extends Controller
         $skipped = $outcome['skipped'];
 
         $message = trans_choice(
-            '{1} :count requisition approved.|[0,*] :count requisitions approved.',
+            '{1} :count request approved.|[0,*] :count requests approved.',
             $updated,
             ['count' => $updated],
         );
 
         if ($skipped > 0) {
-            $message .= " {$skipped} skipped because they were already processed or ineligible for approval.";
+            $message .= " {$skipped} skipped because they were already reviewed or cannot be approved.";
         }
 
         Inertia::flash('toast', [
@@ -347,7 +355,7 @@ class RequisitionController extends Controller
         abort_unless(
             $request->user()?->hasAnyRole(['Admin', 'Supply Head']),
             403,
-            __('You are not authorized to issue requisitions.'),
+            __('You are not authorized to release requests.'),
         );
 
         $validated = $request->validate([
@@ -366,17 +374,17 @@ class RequisitionController extends Controller
         $failed = $outcome['failed'];
 
         $message = trans_choice(
-            '{1} :count requisition issued.|[0,*] :count requisitions issued.',
+            '{1} :count request released.|[0,*] :count requests released.',
             $updated,
             ['count' => $updated],
         );
 
         if ($failed > 0) {
-            $message .= " {$failed} could not be issued due to stock or workflow constraints.";
+            $message .= " {$failed} could not be released. Check their available stock and status.";
         }
 
         if ($skipped > 0) {
-            $message .= " {$skipped} skipped because they were not in an approved or issuable status.";
+            $message .= " {$skipped} skipped because they are not ready for release.";
         }
 
         Inertia::flash('toast', [
@@ -397,7 +405,7 @@ class RequisitionController extends Controller
             deletionReason: $request->string('deletion_reason')->trim()->toString() ?: null,
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition moved to trash.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request moved to trash.')]);
 
         return to_route('inventory.requisitions.index');
     }
@@ -484,7 +492,7 @@ class RequisitionController extends Controller
 
         $this->workflow->restore($requisition);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition restored.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request restored.')]);
 
         return back();
     }
@@ -501,7 +509,7 @@ class RequisitionController extends Controller
         if ($status === 'has_history') {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Unable to permanently delete this requisition because it has issuance history.'),
+                'message' => __('You cannot delete this request permanently because it has release history.'),
             ]);
 
             return back();
@@ -510,13 +518,13 @@ class RequisitionController extends Controller
         if ($status === 'referenced') {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Unable to permanently delete this requisition because it is referenced by other records.'),
+                'message' => __('You cannot delete this request permanently because other records use it.'),
             ]);
 
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Requisition permanently deleted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Request deleted permanently.')]);
 
         return back();
     }
@@ -530,7 +538,7 @@ class RequisitionController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => trans_choice(
-                '{1} :count requisition restored.|[0,*] :count requisitions restored.',
+                '{1} :count request restored.|[0,*] :count requests restored.',
                 $restored,
                 ['count' => $restored],
             ),
@@ -548,13 +556,13 @@ class RequisitionController extends Controller
         $skipped = $outcome['skipped'];
 
         $message = trans_choice(
-            '{1} :count requisition permanently deleted.|[0,*] :count requisitions permanently deleted.',
+            '{1} :count request deleted permanently.|[0,*] :count requests deleted permanently.',
             $deleted,
             ['count' => $deleted],
         );
 
         if ($skipped > 0) {
-            $message .= " {$skipped} preserved due to issuance history or references.";
+            $message .= " {$skipped} kept because they have release history or other records use them.";
         }
 
         Inertia::flash('toast', [

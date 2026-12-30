@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -46,10 +46,7 @@ defineOptions({
     name: 'InventorySupplierIndexPage',
     inheritAttrs: false,
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: suppliersIndex() },
-            { title: 'Suppliers', href: suppliersIndex() },
-        ],
+        breadcrumbs: [{ title: 'Suppliers', href: suppliersIndex() }],
     },
 });
 
@@ -57,6 +54,24 @@ const search = ref(props.filters.search ?? '');
 const active = ref(
     props.filters.active === null ? '' : props.filters.active ? '1' : '0',
 );
+
+const isFiltered = computed(
+    () => (props.filters.search ?? '') !== '' || props.filters.active !== null,
+);
+
+const emptyTitle = computed(() =>
+    isFiltered.value ? 'No matching suppliers' : 'No suppliers yet',
+);
+
+const emptyDescription = computed(() => {
+    if (isFiltered.value) {
+        return 'Try a different search or clear your filters.';
+    }
+
+    return props.can.create
+        ? 'Add your first supplier to start creating purchase orders.'
+        : 'Suppliers will appear here once they are added.';
+});
 
 let refreshTimer: number | undefined;
 let isComponentActive = true;
@@ -95,54 +110,42 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Suppliers" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6"
-        data-testid="suppliers-index-page"
-    >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+    <div class="prism-page" data-testid="suppliers-index-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
                 title="Suppliers"
-                description="Maintain vendor records, contacts, and procurement readiness."
+                description="Find suppliers and manage their contact details, delivery times, and status."
             />
 
-            <Button
-                v-if="can.create"
-                as-child
-                size="sm"
-                class="min-h-11 rounded-lg sm:min-h-8"
-            >
-                <Link :href="suppliersCreate()">New supplier</Link>
+            <Button v-if="can.create" as-child>
+                <Link :href="suppliersCreate()">Add supplier</Link>
             </Button>
         </div>
 
-        <fieldset
-            class="grid gap-3 rounded-xl border border-border/60 bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-3"
-        >
+        <fieldset class="prism-panel prism-toolbar p-4 sm:items-end sm:p-6">
             <legend class="sr-only">Filter suppliers</legend>
             <label
-                class="grid gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-2"
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium text-foreground sm:flex-1"
             >
                 Search suppliers
                 <Input
                     v-model="search"
                     name="supplier_search"
                     autocomplete="off"
-                    placeholder="Search supplier, contact, or email..."
-                    class="min-h-11 rounded-lg sm:min-h-10"
+                    placeholder="Search by name, contact, email, or phone"
+                    class="font-normal"
                 />
             </label>
 
             <label
-                class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium text-foreground sm:w-48"
             >
                 Status
                 <select
                     v-model="active"
                     name="supplier_status"
-                    class="min-h-11 rounded-lg border border-input bg-background px-3 text-sm sm:min-h-10"
+                    class="prism-field font-normal sm:h-9 sm:py-1"
                 >
                     <option value="">All statuses</option>
                     <option value="1">Active</option>
@@ -154,50 +157,63 @@ onBeforeUnmount(() => {
         <!-- Mobile Record Cards -->
         <div
             v-if="suppliers.data.length"
-            class="grid gap-3 md:hidden"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:hidden"
             data-testid="suppliers-mobile-list"
         >
             <article
                 v-for="supplier in suppliers.data"
                 :key="`mobile-${supplier.id}`"
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                class="prism-panel flex flex-col p-4"
             >
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="font-semibold break-words text-foreground">
+                        <h2
+                            class="font-semibold wrap-break-word text-foreground"
+                        >
                             {{ supplier.name }}
                         </h2>
                         <p
                             class="mt-0.5 truncate text-xs text-muted-foreground"
+                            :title="supplier.email ?? undefined"
                         >
                             {{ supplier.email ?? 'No email' }}
                         </p>
                     </div>
                     <span
-                        class="inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[11px] font-medium"
+                        class="prism-pill"
                         :class="
                             supplier.is_active
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-muted text-muted-foreground'
+                                ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                : 'border-border bg-muted text-muted-foreground'
                         "
                     >
                         {{ supplier.is_active ? 'Active' : 'Inactive' }}
                     </span>
                 </div>
 
-                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Contact</dt>
-                        <dd class="mt-0.5 font-medium text-foreground">
+                <dl class="mt-4 mb-4 grid grid-cols-2 gap-3 text-sm">
+                    <div class="min-w-0">
+                        <dt class="text-xs text-muted-foreground">
+                            Contact person
+                        </dt>
+                        <dd
+                            class="mt-0.5 font-medium wrap-break-word text-foreground"
+                        >
                             {{ supplier.contact_person ?? '—' }}
                         </dd>
-                        <dd class="text-xs text-muted-foreground">
+                        <dd
+                            class="text-xs wrap-break-word text-muted-foreground tabular-nums"
+                        >
                             {{ supplier.phone ?? '—' }}
                         </dd>
                     </div>
-                    <div>
-                        <dt class="text-xs text-muted-foreground">Lead time</dt>
-                        <dd class="mt-0.5 font-medium text-foreground">
+                    <div class="min-w-0">
+                        <dt class="text-xs text-muted-foreground">
+                            Delivery time
+                        </dt>
+                        <dd
+                            class="mt-0.5 font-medium text-foreground tabular-nums"
+                        >
                             {{
                                 supplier.lead_time_days !== null
                                     ? `${supplier.lead_time_days} ${supplier.lead_time_days === 1 ? 'day' : 'days'}`
@@ -205,60 +221,64 @@ onBeforeUnmount(() => {
                             }}
                         </dd>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <dt class="text-xs text-muted-foreground">Products</dt>
-                        <dd class="mt-0.5 font-mono text-foreground">
+                        <dd
+                            class="mt-0.5 font-mono text-foreground tabular-nums"
+                        >
                             {{ supplier.products_count ?? 0 }}
                         </dd>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <dt class="text-xs text-muted-foreground">
-                            Purchase Orders
+                            Purchase orders
                         </dt>
-                        <dd class="mt-0.5 font-mono text-foreground">
+                        <dd
+                            class="mt-0.5 font-mono text-foreground tabular-nums"
+                        >
                             {{ supplier.purchase_orders_count ?? 0 }}
                         </dd>
                     </div>
                 </dl>
 
-                <Button variant="outline" class="mt-4 min-h-11 w-full" as-child>
-                    <Link :href="suppliersShow(supplier.id)"
-                        >View Supplier</Link
-                    >
+                <Button variant="outline" class="mt-auto w-full" as-child>
+                    <Link :href="suppliersShow(supplier.id)">View details</Link>
                 </Button>
             </article>
         </div>
         <div
             v-else
-            class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground md:hidden"
+            class="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm md:hidden"
         >
-            No suppliers found.
+            <p class="font-semibold text-foreground">{{ emptyTitle }}</p>
+            <p class="mt-1 text-muted-foreground">{{ emptyDescription }}</p>
         </div>
 
-        <div
-            class="hidden overflow-x-auto rounded-xl border border-border/60 bg-card shadow-sm md:block"
-        >
-            <table class="min-w-full text-sm">
-                <thead class="bg-muted/40 text-left">
-                    <tr
-                        class="text-xs font-semibold tracking-wider text-muted-foreground/80 uppercase [&>th]:px-4 [&>th]:py-3"
-                    >
+        <div class="prism-panel prism-table-scroll hidden md:block">
+            <table
+                class="w-full text-sm"
+                :class="suppliers.data.length ? 'min-w-[860px]' : ''"
+            >
+                <thead class="border-b border-border text-left">
+                    <tr class="[&>th]:px-4 [&>th]:py-3">
                         <th>Supplier</th>
-                        <th>Contact</th>
-                        <th>Lead time</th>
+                        <th>Contact person</th>
+                        <th class="text-right">Delivery time</th>
                         <th class="text-right">Products</th>
-                        <th class="text-right">POs</th>
+                        <th class="text-right">Purchase orders</th>
                         <th class="text-right">Status</th>
                         <th class="text-right">Actions</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-border/60">
+                <tbody class="divide-y divide-border">
                     <tr v-if="suppliers.data.length === 0">
-                        <td
-                            colspan="7"
-                            class="px-4 py-8 text-center text-sm text-muted-foreground"
-                        >
-                            No suppliers found.
+                        <td colspan="7" class="px-4 py-10 text-center text-sm">
+                            <p class="font-semibold text-foreground">
+                                {{ emptyTitle }}
+                            </p>
+                            <p class="mt-1 text-muted-foreground">
+                                {{ emptyDescription }}
+                            </p>
                         </td>
                     </tr>
 
@@ -267,38 +287,42 @@ onBeforeUnmount(() => {
                         :key="supplier.id"
                         class="transition-colors hover:bg-muted/30 [&>td]:px-4 [&>td]:py-3"
                     >
-                        <td>
+                        <td class="max-w-72 wrap-break-word">
                             <div class="font-medium">{{ supplier.name }}</div>
                             <div class="text-xs text-muted-foreground">
                                 {{ supplier.email ?? 'No email' }}
                             </div>
                         </td>
-                        <td>
+                        <td class="max-w-56 wrap-break-word">
                             <div>{{ supplier.contact_person ?? '—' }}</div>
-                            <div class="text-xs text-muted-foreground">
+                            <div
+                                class="text-xs text-muted-foreground tabular-nums"
+                            >
                                 {{ supplier.phone ?? '—' }}
                             </div>
                         </td>
-                        <td class="text-muted-foreground">
+                        <td
+                            class="text-right whitespace-nowrap text-muted-foreground tabular-nums"
+                        >
                             {{
                                 supplier.lead_time_days !== null
                                     ? `${supplier.lead_time_days} ${supplier.lead_time_days === 1 ? 'day' : 'days'}`
                                     : '—'
                             }}
                         </td>
-                        <td class="text-right font-mono">
+                        <td class="text-right font-mono tabular-nums">
                             {{ supplier.products_count ?? 0 }}
                         </td>
-                        <td class="text-right font-mono">
+                        <td class="text-right font-mono tabular-nums">
                             {{ supplier.purchase_orders_count ?? 0 }}
                         </td>
                         <td class="text-right">
                             <span
-                                class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-medium"
+                                class="prism-pill"
                                 :class="
                                     supplier.is_active
-                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                        : 'bg-muted text-muted-foreground'
+                                        ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                        : 'border-border bg-muted text-muted-foreground'
                                 "
                             >
                                 {{ supplier.is_active ? 'Active' : 'Inactive' }}
@@ -307,7 +331,7 @@ onBeforeUnmount(() => {
                         <td class="text-right">
                             <Button variant="ghost" size="sm" as-child>
                                 <Link :href="suppliersShow(supplier.id)"
-                                    >View</Link
+                                    >View details</Link
                                 >
                             </Button>
                         </td>

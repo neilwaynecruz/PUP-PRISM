@@ -13,7 +13,7 @@ const tabs = [
 
 <template>
     <div
-        class="inline-flex flex-wrap gap-1 rounded-xl border border-border/70 bg-muted/60 p-1"
+        class="grid w-full max-w-md grid-cols-3 gap-1 rounded-xl border border-border bg-muted/60 p-1"
         role="group"
         aria-label="Appearance theme"
     >
@@ -24,14 +24,14 @@ const tabs = [
             :aria-pressed="appearance === value"
             @click="updateAppearance(value)"
             :class="[
-                'flex min-h-11 items-center rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors sm:min-h-9',
+                'flex min-h-11 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9 sm:flex-row sm:gap-2 sm:px-3.5 sm:py-1.5',
                 appearance === value
-                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border/60'
+                    ? 'bg-card text-foreground shadow-xs ring-1 ring-border'
                     : 'text-muted-foreground hover:bg-background/60 hover:text-foreground',
             ]"
         >
-            <component :is="Icon" class="-ml-0.5 h-4 w-4" />
-            <span class="ml-1.5">{{ label }}</span>
+            <component :is="Icon" class="h-4 w-4 shrink-0" />
+            <span>{{ label }}</span>
         </button>
     </div>
 </template>

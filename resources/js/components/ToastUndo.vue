@@ -22,8 +22,8 @@ const isDismissed = ref(false);
 const remainingTime = ref(props.timeout);
 let countdownTimer: number | null = null;
 
-const progressPercentage = computed(() => {
-    return Math.max(0, (remainingTime.value / props.timeout) * 100);
+const progressScale = computed(() => {
+    return Math.max(0, Math.min(1, remainingTime.value / props.timeout));
 });
 
 const startCountdown = (): void => {
@@ -91,50 +91,51 @@ onBeforeUnmount(() => {
 <template>
     <div
         v-if="!isDismissed"
-        class="relative overflow-hidden rounded-lg border border-border/60 bg-card p-4 shadow-lg"
+        class="prism-panel relative w-full overflow-hidden p-4 shadow-elevated"
         role="alert"
     >
-        <!-- Progress bar -->
+        <!-- Progress bar (GPU-composited transform) -->
         <div
-            class="absolute bottom-0 left-0 h-1 bg-primary/20 transition-all duration-100"
-            :style="{ width: `${progressPercentage}%` }"
+            class="absolute bottom-0 left-0 h-1 w-full origin-left bg-primary/30 transition-transform duration-100 ease-linear motion-reduce:transition-none"
+            :style="{ transform: `scaleX(${progressScale})` }"
         />
 
-        <div class="flex items-start gap-3">
+        <div class="flex flex-wrap items-start gap-3">
             <div
-                class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-900/30"
+                class="prism-icon-box size-8 border-status-warning/30 bg-status-warning/10 text-status-warning"
             >
                 <RotateCcw
                     v-if="!isUndoing"
-                    class="h-4 w-4 text-amber-600 dark:text-amber-400"
+                    class="h-4 w-4"
+                    aria-hidden="true"
                 />
                 <Loader2
                     v-else
-                    class="h-4 w-4 animate-spin text-amber-600 dark:text-amber-400"
+                    class="h-4 w-4 animate-spin motion-reduce:animate-none"
+                    aria-hidden="true"
                 />
             </div>
 
-            <div class="flex-1">
+            <div class="min-w-40 flex-1">
                 <div class="font-medium">
                     {{
                         resourceType === 'product'
                             ? 'Product'
                             : resourceType === 'booking'
                               ? 'Booking'
-                              : 'Requisition'
+                              : 'Request'
                     }}
-                    deleted
-                </div>
-                <div class="text-sm text-muted-foreground">
-                    <span class="font-medium">{{ resourceName }}</span> has been
                     moved to trash.
-                    <span class="text-xs"
-                        >({{ Math.ceil(remainingTime / 1000) }}s)</span
+                </div>
+                <div class="text-sm wrap-break-word text-muted-foreground">
+                    <span class="font-medium">{{ resourceName }}</span>
+                    <span class="text-xs whitespace-nowrap tabular-nums"
+                        >({{ Math.ceil(remainingTime / 1000) }}s to undo)</span
                     >
                 </div>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="ml-auto flex shrink-0 items-center gap-2">
                 <Button
                     type="button"
                     variant="secondary"
@@ -142,15 +143,14 @@ onBeforeUnmount(() => {
                     :disabled="isUndoing"
                     @click="handleUndo"
                 >
-                    {{ isUndoing ? 'Restoring...' : 'Undo' }}
+                    {{ isUndoing ? 'Restoring…' : 'Undo' }}
                 </Button>
 
                 <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    class="h-8 w-8 p-0"
-                    aria-label="Dismiss undo notification"
+                    size="icon-sm"
+                    aria-label="Close undo notice"
                     @click="dismiss"
                 >
                     <X class="h-4 w-4" aria-hidden="true" />

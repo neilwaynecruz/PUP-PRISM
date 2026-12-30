@@ -34,7 +34,7 @@ const resolveErrorMessage = (
     fallbackMessage: string,
 ): string => {
     if (error instanceof HttpResponseError && error.response.status === 423) {
-        return 'Password confirmation expired. Please confirm your password again and retry two-factor setup.';
+        return 'Your password confirmation has expired. Please confirm your password again and continue.';
     }
 
     return fallbackMessage;
@@ -68,7 +68,10 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             )) as string[];
         } catch (error: unknown) {
             errors.value.push(
-                resolveErrorMessage(error, 'Failed to fetch recovery codes'),
+                resolveErrorMessage(
+                    error,
+                    "We couldn't load your recovery codes. Please try again.",
+                ),
             );
             recoveryCodesList.value = [];
         }
@@ -91,7 +94,7 @@ export const useTwoFactorAuth = (): UseTwoFactorAuthReturn => {
             errors.value.push(
                 resolveErrorMessage(
                     error,
-                    'Failed to load two-factor setup data',
+                    "We couldn't load two-factor setup. Please try again.",
                 ),
             );
             qrCodeSvg.value = null;

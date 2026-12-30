@@ -110,14 +110,32 @@ function openNotificationHistory(): void {
 const connectionTone = computed(() => {
     switch (connectionStatus.value) {
         case 'connected':
-            return 'bg-emerald-500';
+            return 'bg-status-success';
         case 'connecting':
-            return 'bg-amber-500';
+            return 'bg-status-warning';
         case 'failed':
-            return 'bg-rose-500';
+            return 'bg-status-danger';
         default:
-            return 'bg-slate-400';
+            return 'bg-muted-foreground';
     }
+});
+
+const connectionHint = computed(() => {
+    switch (connectionStatus.value) {
+        case 'connected':
+            return 'New notifications appear right away.';
+        case 'connecting':
+            return 'Connecting to live updates.';
+        default:
+            return 'Notifications refresh automatically every minute.';
+    }
+});
+
+const notificationTimeFormatter = new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    month: 'short',
 });
 
 function formatTimestamp(timestamp: string | null): string {
@@ -125,12 +143,7 @@ function formatTimestamp(timestamp: string | null): string {
         return 'Just now';
     }
 
-    return new Intl.DateTimeFormat(undefined, {
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        month: 'short',
-    }).format(new Date(timestamp));
+    return notificationTimeFormatter.format(new Date(timestamp));
 }
 </script>
 
@@ -141,14 +154,14 @@ function formatTimestamp(timestamp: string | null): string {
                 type="button"
                 variant="outline"
                 size="icon"
-                class="relative rounded-lg border-dashed"
+                class="relative rounded-xl border-border/80 bg-background/75 text-muted-foreground shadow-2xs hover:border-primary/40 hover:bg-card hover:text-foreground dark:bg-surface-elevated/70"
                 aria-label="Open notifications"
             >
                 <Bell aria-hidden="true" class="h-4 w-4" />
                 <span
                     v-if="unreadCount > 0"
                     aria-live="polite"
-                    class="absolute -top-1.5 -right-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-primary-foreground shadow-sm"
+                    class="absolute -top-1.5 -right-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 font-mono text-[11px] leading-4 font-bold text-primary-foreground tabular-nums shadow-sm ring-2 ring-card"
                 >
                     <span class="sr-only">Unread notifications: </span>
                     {{ unreadCount > 99 ? '99+' : unreadCount }}
@@ -159,26 +172,27 @@ function formatTimestamp(timestamp: string | null): string {
         <DropdownMenuContent
             align="end"
             :side-offset="10"
-            class="w-[calc(100vw-2rem)] max-w-[24rem] rounded-2xl border border-border/70 p-0 shadow-2xl data-[state=closed]:animate-none!"
+            class="w-[calc(100vw-1.5rem)] max-w-96 rounded-xl border border-border p-0 shadow-elevated data-[state=closed]:animate-none!"
         >
-            <div class="flex items-center justify-between px-4 py-3">
-                <div>
+            <div class="flex flex-col gap-2 px-4 py-3">
+                <div class="min-w-0">
                     <DropdownMenuLabel class="px-0 text-sm font-semibold">
                         Notifications
                     </DropdownMenuLabel>
                     <p class="text-xs text-muted-foreground">
-                        Live updates for approvals, stock, and handovers
+                        Updates on approvals, stock, and handovers.
                     </p>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-muted/60 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                        class="prism-pill border-border bg-muted/60 text-muted-foreground"
+                        :title="connectionHint"
                     >
                         <Radio aria-hidden="true" class="h-3 w-3" />
                         <span
                             :class="connectionTone"
-                            class="h-2 w-2 rounded-full"
+                            class="h-2 w-2 shrink-0 rounded-full"
                         />
                         {{ connectionLabel }}
                     </span>
@@ -187,14 +201,11 @@ function formatTimestamp(timestamp: string | null): string {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="h-8 rounded-full px-3 text-xs"
+                        class="px-2.5 text-xs has-[>svg]:px-2.5"
                         :disabled="!hasUnread"
                         @click="markAllAsRead"
                     >
-                        <CheckCheck
-                            aria-hidden="true"
-                            class="mr-1.5 h-3.5 w-3.5"
-                        />
+                        <CheckCheck aria-hidden="true" class="size-3.5" />
                         Mark all as read
                     </Button>
                 </div>
@@ -202,12 +213,15 @@ function formatTimestamp(timestamp: string | null): string {
 
             <DropdownMenuSeparator />
 
-            <div v-if="hasNotifications" class="max-h-104 overflow-y-auto p-2">
+            <div
+                v-if="hasNotifications"
+                class="max-h-[min(26rem,50dvh)] overflow-y-auto overscroll-contain p-2"
+            >
                 <button
                     v-for="notification in notifications"
                     :key="notification.id"
                     type="button"
-                    class="flex w-full items-start gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-muted/70"
+                    class="flex w-full cursor-pointer items-start gap-3 rounded-lg px-3 py-3 text-left transition-colors hover:bg-muted/70"
                     data-testid="notification-menu-item"
                     @click="openNotificationAndClose(notification)"
                 >
@@ -219,20 +233,24 @@ function formatTimestamp(timestamp: string | null): string {
                     />
 
                     <span class="min-w-0 flex-1">
-                        <span class="flex items-center justify-between gap-3">
+                        <span
+                            class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"
+                        >
                             <span
-                                class="truncate text-sm font-semibold text-foreground"
+                                class="min-w-0 truncate text-sm font-semibold text-foreground"
+                                :title="notification.title"
                             >
                                 {{ notification.title }}
                             </span>
                             <span
-                                class="shrink-0 text-[11px] text-muted-foreground"
+                                class="shrink-0 text-xs text-muted-foreground tabular-nums"
                             >
                                 {{ formatTimestamp(notification.createdAt) }}
                             </span>
                         </span>
                         <span
-                            class="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground"
+                            class="mt-1 line-clamp-2 text-xs leading-5 wrap-break-word text-muted-foreground"
+                            :title="notification.message"
                         >
                             {{ notification.message }}
                         </span>
@@ -242,22 +260,17 @@ function formatTimestamp(timestamp: string | null): string {
 
             <div
                 v-else
-                class="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center"
+                class="flex flex-col items-center justify-center gap-3 px-6 py-8 text-center"
             >
-                <div
-                    class="rounded-full border border-dashed border-border/70 bg-muted/40 p-3"
-                >
-                    <Bell
-                        aria-hidden="true"
-                        class="h-5 w-5 text-muted-foreground"
-                    />
+                <div class="prism-icon-box text-muted-foreground">
+                    <Bell aria-hidden="true" class="h-5 w-5" />
                 </div>
                 <div>
                     <p class="text-sm font-medium text-foreground">
                         No notifications yet
                     </p>
                     <p class="mt-1 text-xs text-muted-foreground">
-                        New requests and workflow updates will appear here.
+                        New requests and other updates will appear here.
                     </p>
                 </div>
             </div>
@@ -265,27 +278,30 @@ function formatTimestamp(timestamp: string | null): string {
             <DropdownMenuSeparator />
 
             <div
-                class="flex items-center justify-between px-4 py-2.5 text-[11px] text-muted-foreground"
+                class="flex flex-wrap items-center justify-between gap-x-3 px-4 py-1.5 text-xs text-muted-foreground sm:py-2"
             >
-                <div class="flex items-center gap-3">
+                <div class="flex flex-wrap items-center gap-x-3">
                     <a
                         :href="notificationsIndex().url"
-                        class="font-medium text-primary hover:underline"
+                        class="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-8"
                         @click.prevent="openNotificationHistory"
                     >
-                        View notification history
+                        View all notifications
                     </a>
-                    <span>{{
-                        hasUnread ? `${unreadCount} unread` : 'All caught up'
+                    <span class="whitespace-nowrap tabular-nums">{{
+                        hasUnread ? `${unreadCount} unread` : 'All read'
                     }}</span>
                 </div>
-                <span class="inline-flex items-center gap-1.5">
+                <span
+                    v-if="isSyncing"
+                    class="inline-flex items-center gap-1.5 py-1"
+                >
                     <LoaderCircle
                         v-if="isSyncing"
                         aria-hidden="true"
                         class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                     />
-                    <span>{{ isSyncing ? 'Updating…' : 'Live updates' }}</span>
+                    <span>Updating…</span>
                 </span>
             </div>
         </DropdownMenuContent>

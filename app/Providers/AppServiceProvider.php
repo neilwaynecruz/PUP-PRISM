@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Booking;
 use App\Models\ForecastProfile;
 use App\Models\Product;
@@ -29,6 +30,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Notifications\Channels\MailChannel;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +66,11 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDefaults();
 
         Event::listen(JobQueued::class, fn (JobQueued $event) => app(EmailDeliveryService::class)->queued($event));
+        Event::listen(NotificationSent::class, function (NotificationSent $event): void {
+            if ($event->channel === 'database' && $event->notifiable instanceof User) {
+                HandleInertiaRequests::forgetNotificationCache((int) $event->notifiable->id);
+            }
+        });
         Mail::extend('resend', function (array $config): ResendTransport {
             $key = $config['key'] ?? config('services.resend.key');
             if (! is_string($key) || $key === '') {

@@ -57,19 +57,19 @@ class ReceiveStockRequest extends FormRequest
 
                 if ($product->type === ProductType::Consumable) {
                     if (! $this->filled('qty')) {
-                        $validator->errors()->add('qty', __('Quantity is required for consumables.'));
+                        $validator->errors()->add('qty', __('Enter a quantity for supplies.'));
                     }
                 }
 
                 if ($product->type === ProductType::Asset && ! $this->filled('tag_codes')) {
-                    $validator->errors()->add('tag_codes', __('At least one tag code is required for assets.'));
+                    $validator->errors()->add('tag_codes', __('Enter at least one asset tag.'));
                 }
 
                 $purchaseOrderId = $this->integer('purchase_order_id');
                 $purchaseOrderLineId = $this->integer('purchase_order_line_id');
 
                 if (($purchaseOrderId > 0 || $purchaseOrderLineId > 0) && ! ($purchaseOrderId > 0 && $purchaseOrderLineId > 0)) {
-                    $validator->errors()->add('purchase_order_line_id', __('Both purchase order and line are required when receiving against a purchase order.'));
+                    $validator->errors()->add('purchase_order_line_id', __('Select both the purchase order and the item you are receiving.'));
 
                     return;
                 }
@@ -87,13 +87,13 @@ class ReceiveStockRequest extends FormRequest
                 $purchaseOrder = PurchaseOrder::query()->find($purchaseOrderId);
 
                 if (! $purchaseOrderLine || ! $purchaseOrder || $purchaseOrderLine->purchase_order_id !== $purchaseOrder->id) {
-                    $validator->errors()->add('purchase_order_line_id', __('The selected purchase order line is invalid.'));
+                    $validator->errors()->add('purchase_order_line_id', __('The selected item is not part of this purchase order.'));
 
                     return;
                 }
 
                 if ((int) $purchaseOrderLine->product_id !== (int) $product->id) {
-                    $validator->errors()->add('sku', __('The selected SKU does not match the purchase order line.'));
+                    $validator->errors()->add('sku', __('This product code does not match the selected purchase order item.'));
                 }
 
                 if (! $purchaseOrder->canReceive()) {
@@ -105,7 +105,7 @@ class ReceiveStockRequest extends FormRequest
                     : count((array) $this->input('tag_codes', []));
 
                 if ($receivedQty > $purchaseOrderLine->remainingQty()) {
-                    $validator->errors()->add('qty', __('The receipt exceeds the remaining quantity for this purchase order line.'));
+                    $validator->errors()->add('qty', __('This is more than the remaining quantity for this item.'));
                 }
             },
         ];

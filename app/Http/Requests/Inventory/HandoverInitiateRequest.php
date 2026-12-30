@@ -38,7 +38,7 @@ class HandoverInitiateRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'asset_tag_code.exists' => __('No asset matches this tag code. Check the label or search by asset name.'),
+            'asset_tag_code.exists' => __('No asset matches this asset tag. Check the label or search by asset name.'),
             'to_user_id.required' => __('Choose who will receive this asset.'),
         ];
     }
@@ -71,13 +71,13 @@ class HandoverInitiateRequest extends FormRequest
                 }
 
                 if (! $recipient->is_active) {
-                    $validator->errors()->add('to_user_id', __('The selected recipient account is inactive.'));
+                    $validator->errors()->add('to_user_id', __('This recipient\'s account is inactive.'));
 
                     return;
                 }
 
                 if ($recipient->position_id === null) {
-                    $validator->errors()->add('to_user_id', __('The selected recipient must be assigned to a position.'));
+                    $validator->errors()->add('to_user_id', __('This recipient needs an assigned position.'));
 
                     return;
                 }
@@ -97,7 +97,7 @@ class HandoverInitiateRequest extends FormRequest
                     ->value('position_id');
 
                 if ($assetPositionId !== null && (int) $assetPositionId === (int) $recipient->position_id) {
-                    $validator->errors()->add('to_user_id', __('This asset is already accountable to the recipient\'s position.'));
+                    $validator->errors()->add('to_user_id', __('This asset is already assigned to the recipient\'s position.'));
                 }
             },
         ];

@@ -13,6 +13,7 @@ use App\Services\DashboardStatsService;
 use App\Services\Forecasting\DemandForecaster;
 use App\Services\Forecasting\ForecastBacktester;
 use App\Services\Forecasting\ForecastPresenter;
+use App\Services\Optimization\InventoryOptimizationCache;
 use App\Services\Optimization\InventoryOptimizationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,6 +29,7 @@ class ForecastController extends Controller
         private readonly ForecastPresenter $presenter,
         private readonly DashboardStatsService $dashboardStats,
         private readonly InventoryOptimizationService $optimizationService,
+        private readonly InventoryOptimizationCache $optimizationCache,
         private readonly ForecastBacktester $backtester,
     ) {}
 
@@ -81,43 +83,6 @@ class ForecastController extends Controller
             ->withQueryString()
             ->through(fn (Product $product) => $this->formatIndexRow($product));
 
-        $today = CarbonImmutable::now()->startOfDay();
-        /** @var Collection<int, StockLot> $expiringLotModels */
-        $expiringLotModels = StockLot::query()
-            ->where('qty_remaining', '>', 0)
-            ->whereNotNull('expires_at')
-            ->whereDate('expires_at', '<=', $today->addDays(60))
-            ->with('product:id,sku,name')
-            ->orderBy('expires_at')
-            ->limit(50)
-            ->get();
-
-        $expiringLots = $expiringLotModels
-            ->map(function (StockLot $lot) use ($today): array {
-                $expiresAt = CarbonImmutable::parse((string) $lot->expires_at)->startOfDay();
-                $diffDays = (int) $today->diffInDays($expiresAt, false);
-
-                return [
-                    'id' => $lot->id,
-                    'reference_no' => $lot->reference_no ?? "LOT-{$lot->id}",
-                    'product_id' => $lot->product_id,
-                    'sku' => $lot->product->sku ?? 'N/A',
-                    'product_name' => $lot->product->name ?? 'Unknown',
-                    'qty_remaining' => $lot->qty_remaining,
-                    'received_at' => CarbonImmutable::parse((string) $lot->received_at)->toDateString(),
-                    'expires_at' => $expiresAt->toDateString(),
-                    'days_until_expiry' => $diffDays,
-                    'status' => match (true) {
-                        $diffDays < 0 => 'expired',
-                        $diffDays <= 15 => 'critical',
-                        $diffDays <= 30 => 'warning',
-                        default => 'healthy',
-                    },
-                ];
-            })
-            ->values()
-            ->all();
-
         return Inertia::render('inventory/forecasting/Index', [
             'filters' => [
                 'search' => $search,
@@ -125,11 +90,48 @@ class ForecastController extends Controller
                 'method' => $method,
                 'min_confidence' => $minConfidence,
             ],
-            'forecastSummary' => $this->dashboardStats->getForecastSummary(),
-            'methodOptions' => $this->presenter->methodOptions(),
+            'forecastSummary' => fn (): array => $this->dashboardStats->getForecastSummary(),
+            'methodOptions' => fn (): array => $this->presenter->methodOptions(),
             'products' => $products,
-            'optimization' => $this->optimizationService->getAbcAnalysis(),
-            'expiringLots' => $expiringLots,
+            'optimization' => fn (): array => $this->optimizationService->getAbcAnalysis(),
+            'expiringLots' => function (): array {
+                $today = CarbonImmutable::now()->startOfDay();
+                /** @var Collection<int, StockLot> $expiringLotModels */
+                $expiringLotModels = StockLot::query()
+                    ->where('qty_remaining', '>', 0)
+                    ->whereNotNull('expires_at')
+                    ->where('expires_at', '<=', $today->addDays(60)->toDateString())
+                    ->with('product:id,sku,name')
+                    ->orderBy('expires_at')
+                    ->limit(50)
+                    ->get(['id', 'reference_no', 'product_id', 'qty_remaining', 'received_at', 'expires_at']);
+
+                return $expiringLotModels
+                    ->map(function (StockLot $lot) use ($today): array {
+                        $expiresAt = CarbonImmutable::parse((string) $lot->expires_at)->startOfDay();
+                        $diffDays = (int) $today->diffInDays($expiresAt, false);
+
+                        return [
+                            'id' => $lot->id,
+                            'reference_no' => $lot->reference_no ?? "LOT-{$lot->id}",
+                            'product_id' => $lot->product_id,
+                            'sku' => $lot->product->sku ?? 'N/A',
+                            'product_name' => $lot->product->name ?? 'Unknown',
+                            'qty_remaining' => $lot->qty_remaining,
+                            'received_at' => CarbonImmutable::parse((string) $lot->received_at)->toDateString(),
+                            'expires_at' => $expiresAt->toDateString(),
+                            'days_until_expiry' => $diffDays,
+                            'status' => match (true) {
+                                $diffDays < 0 => 'expired',
+                                $diffDays <= 15 => 'critical',
+                                $diffDays <= 30 => 'warning',
+                                default => 'healthy',
+                            },
+                        ];
+                    })
+                    ->values()
+                    ->all();
+            },
         ]);
     }
 
@@ -146,7 +148,10 @@ class ForecastController extends Controller
         $forecast = $this->resolveForecast($product);
         $profile = $this->resolveProfile($product);
         $optimization = $this->optimizationService->getProductOptimization($product);
-        $backtest = $this->backtester->evaluate($product);
+        $backtest = $this->optimizationCache->rememberBacktest(
+            (int) $product->id,
+            fn (): array => $this->backtester->evaluate($product),
+        );
 
         return Inertia::render('inventory/forecasting/Show', [
             'product' => [
@@ -177,7 +182,7 @@ class ForecastController extends Controller
             ],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Forecast profile updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Forecast settings updated.')]);
 
         return to_route('inventory.forecasting.show', $product);
     }

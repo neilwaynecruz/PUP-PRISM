@@ -15,7 +15,7 @@ defineOptions({
         breadcrumbs: [
             { title: 'Admin', href: index() },
             { title: 'Positions', href: index() },
-            { title: 'New', href: create() },
+            { title: 'Add', href: create() },
         ],
     },
 });
@@ -29,68 +29,66 @@ const form = useForm({
 </script>
 
 <template>
-    <Head title="New position" />
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
+    <Head title="Add position" />
+    <div class="prism-page">
         <Heading
             variant="small"
-            title="New position"
-            description="Create a position under an active department."
+            title="Add position"
+            description="Add a position under an active department."
         />
         <form
-            class="grid max-w-xl gap-4 rounded-xl border border-border/70 bg-card p-5 shadow-xs"
+            class="prism-panel prism-panel-body grid w-full max-w-xl grid-cols-1 gap-4"
             @submit.prevent="form.post(PositionController.store().url)"
         >
-            <div class="grid gap-2">
+            <div class="grid min-w-0 gap-2">
                 <Label for="department_id">Department</Label>
                 <select
                     id="department_id"
                     v-model="form.department_id"
-                    class="min-h-11 rounded-lg border border-input bg-background px-3 text-sm sm:min-h-10"
+                    class="prism-field"
                     required
                 >
-                    <option value="">Select department</option>
+                    <option value="">Select a department</option>
                     <option
                         v-for="dept in departments"
                         :key="dept.id"
                         :value="String(dept.id)"
                     >
                         {{ dept.name }}
-                    </option></select
-                ><InputError :message="form.errors.department_id" />
+                    </option>
+                </select>
+                <InputError :message="form.errors.department_id" />
             </div>
-            <div class="grid gap-2">
-                <Label for="title">Title</Label
-                ><Input
-                    id="title"
-                    v-model="form.title"
-                    required
-                    class="min-h-11 sm:min-h-9"
-                /><InputError :message="form.errors.title" />
+
+            <div class="grid min-w-0 gap-2">
+                <Label for="title">Title</Label>
+                <Input id="title" v-model="form.title" required />
+                <InputError :message="form.errors.title" />
             </div>
-            <div class="grid gap-2">
-                <Label for="code">Code</Label
-                ><Input
-                    id="code"
-                    v-model="form.code"
-                    required
-                    class="min-h-11 sm:min-h-9"
-                /><InputError :message="form.errors.code" />
+
+            <div class="grid min-w-0 gap-2">
+                <Label for="code">Code</Label>
+                <Input id="code" v-model="form.code" required />
+                <InputError :message="form.errors.code" />
             </div>
+
             <label
-                class="flex min-h-11 items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 text-sm font-medium sm:min-h-9"
-                ><input
+                class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border border-border bg-muted/30 px-3 text-sm font-medium sm:min-h-9"
+            >
+                <input
                     v-model="form.is_active"
                     type="checkbox"
-                    class="size-4 rounded border-input accent-primary"
+                    class="size-4 shrink-0 rounded border-input accent-primary"
                 />
-                Active</label
-            >
-            <div class="flex justify-end gap-2">
-                <Button variant="ghost" class="min-h-11 sm:min-h-9" as-child
+                Active
+            </label>
+            <div class="prism-actions pt-2 sm:justify-end">
+                <Button variant="ghost" as-child
                     ><Link :href="index()">Cancel</Link></Button
-                ><Button class="min-h-11 sm:min-h-9" :disabled="form.processing"
-                    >Create</Button
                 >
+                <Button :disabled="form.processing">{{
+                    form.processing ? 'Saving…' : 'Add position'
+                }}</Button>
             </div>
         </form>
     </div>

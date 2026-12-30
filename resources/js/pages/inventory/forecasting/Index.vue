@@ -6,7 +6,7 @@ import {
     CalendarClock,
     CheckCircle2,
     FileSpreadsheet,
-    Gauge,
+    FileText,
     PackageSearch,
     RotateCcw,
     Search,
@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDisplayDate } from '@/lib/dateFormatting';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as forecastingIndex,
     show as forecastingShow,
@@ -145,10 +146,7 @@ defineOptions({
     name: 'InventoryForecastingIndexPage',
     inheritAttrs: false,
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: forecastingIndex() },
-            { title: 'Forecasting & Optimization', href: forecastingIndex() },
-        ],
+        breadcrumbs: [{ title: 'Forecasting', href: forecastingIndex() }],
     },
 });
 
@@ -220,88 +218,162 @@ onBeforeUnmount(() => {
     window.clearTimeout(refreshTimer);
 });
 
+const methodLabels: Record<string, string> = {
+    moving_average: 'Simple average',
+    exponential_smoothing: 'Recent trend',
+    seasonal: 'Weekly pattern',
+};
+
+const priorityLabels: Record<string, string> = {
+    A: 'High priority',
+    B: 'Medium priority',
+    C: 'Low priority',
+};
+
+const expiryLabels: Record<string, string> = {
+    expired: 'Expired',
+    critical: 'Expiring soon',
+    warning: 'Use soon',
+    healthy: 'Not urgent',
+};
+
+const neutralTone = 'border-border bg-muted text-muted-foreground';
+const dangerTone =
+    'border-status-danger/30 bg-status-danger/10 text-status-danger';
+const warningTone =
+    'border-status-warning/30 bg-status-warning/10 text-status-warning';
+const successTone =
+    'border-status-success/30 bg-status-success/10 text-status-success';
+const infoTone = 'border-status-info/30 bg-status-info/10 text-status-info';
+
 function methodLabel(value: string | null | undefined): string {
+    if (!value) {
+        return 'Default';
+    }
+
     return (
+        methodLabels[value] ??
         props.methodOptions.find((option) => option.value === value)?.label ??
-        value ??
-        'Default'
+        statusLabel(value)
     );
+}
+
+function priorityLabel(classification: string): string {
+    return priorityLabels[classification] ?? classification;
+}
+
+function expiryLabel(status: string): string {
+    return expiryLabels[status] ?? statusLabel(status);
+}
+
+function daysLabel(days: number): string {
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
+function expiryCountdown(days: number): string {
+    if (days < 0) {
+        return `${daysLabel(Math.abs(days))} ago`;
+    }
+
+    return days === 0 ? 'Today' : daysLabel(days);
+}
+
+function confidenceLabel(score: number | null | undefined): string {
+    return score === null || score === undefined ? '—' : `${score.toFixed(0)}%`;
 }
 
 function riskClass(days: number | null): string {
     if (days === null) {
-        return 'border-slate-500/25 bg-slate-500/10 text-slate-600 dark:text-slate-300';
+        return neutralTone;
     }
 
     if (days <= 7) {
-        return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+        return dangerTone;
     }
 
     if (days <= 14) {
-        return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return warningTone;
     }
 
-    return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+    return successTone;
 }
 
 function riskRowClass(days: number | null): string {
     if (days === null) {
-        return 'hover:bg-slate-500/5';
+        return 'hover:bg-muted/40';
     }
 
     if (days <= 7) {
-        return 'hover:bg-rose-500/5';
+        return 'hover:bg-status-danger/5';
     }
 
     if (days <= 14) {
-        return 'hover:bg-amber-500/5';
+        return 'hover:bg-status-warning/5';
     }
 
-    return 'hover:bg-emerald-500/5';
+    return 'hover:bg-status-success/5';
 }
 
 function confidenceClass(score: number | null | undefined): string {
     if (score === null || score === undefined) {
-        return 'border-slate-500/25 bg-slate-500/10 text-slate-600 dark:text-slate-300';
+        return neutralTone;
     }
 
     if (score >= 80) {
-        return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        return successTone;
     }
 
     if (score >= 60) {
-        return 'border-blue-500/25 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+        return infoTone;
     }
 
-    return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+    return warningTone;
 }
 
 function abcBadgeClass(classification: string): string {
     if (classification === 'A') {
-        return 'border-primary/30 bg-primary/15 text-primary';
+        return 'border-primary/30 bg-primary/10 text-primary';
     }
 
     if (classification === 'B') {
-        return 'border-blue-500/30 bg-blue-500/15 text-blue-700 dark:text-blue-300';
+        return infoTone;
     }
 
-    return 'border-slate-500/30 bg-slate-500/15 text-slate-700 dark:text-slate-300';
+    return neutralTone;
 }
 
 function expiryTone(status: string): string {
     if (status === 'expired') {
-        return 'border-rose-600/30 bg-rose-500/20 text-rose-800 dark:text-rose-200';
+        return 'border-destructive bg-destructive text-destructive-foreground';
     }
 
     if (status === 'critical') {
-        return 'border-rose-500/25 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+        return dangerTone;
     }
 
     if (status === 'warning') {
-        return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return warningTone;
     }
 
-    return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+    return successTone;
+}
+
+const hasActiveOptimizationFilters = computed(
+    () => optimizationSearch.value !== '' || optimizationClass.value !== '',
+);
+
+const hasActiveExpiringFilters = computed(
+    () => expiringSearch.value !== '' || expiringStatus.value !== '',
+);
+
+function resetOptimizationFilters(): void {
+    optimizationSearch.value = '';
+    optimizationClass.value = '';
+}
+
+function resetExpiringFilters(): void {
+    expiringSearch.value = '';
+    expiringStatus.value = '';
 }
 
 const filteredOptimizationItems = computed(() => {
@@ -354,70 +426,77 @@ const filteredExpiringLots = computed(() => {
 </script>
 
 <template>
-    <Head title="Forecasting & Optimization" />
+    <Head title="Forecasting" />
 
-    <div
-        class="flex flex-col gap-6 bg-[radial-gradient(circle_at_top_right,rgba(139,92,246,0.11),transparent_32%),radial-gradient(circle_at_15%_0%,rgba(20,184,166,0.08),transparent_28%)] p-4 sm:p-6"
-    >
-        <!-- Header Command Deck -->
-        <div
-            class="flex flex-col gap-4 rounded-3xl border border-border/60 bg-card/80 p-5 shadow-sm backdrop-blur sm:flex-row sm:items-center sm:justify-between"
-        >
-            <div>
-                <div
-                    class="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-[11px] font-semibold tracking-[0.22em] text-primary uppercase"
-                >
-                    <Gauge class="h-3.5 w-3.5" />
-                    PRISM Intelligence Hub
-                </div>
-                <Heading
-                    variant="small"
-                    title="Forecasting & Inventory Optimization"
-                    description="Review the demand forecast, check which items may run out, and plan what to reorder. Use stock with the earliest expiry date first."
-                />
-            </div>
+    <div class="prism-page">
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Forecasting"
+                description="See which supplies may run out, decide what to restock first, and check stock that is about to expire."
+            />
 
-            <!-- Quick Export Dropdown / Actions -->
-            <div class="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-xl text-xs"
-                >
+            <div class="prism-actions">
+                <Button variant="outline" as-child>
                     <a :href="reportForecasting.url('csv')">
-                        <FileSpreadsheet class="h-3.5 w-3.5 text-emerald-600" />
+                        <FileSpreadsheet
+                            aria-hidden="true"
+                            class="size-4 text-muted-foreground"
+                        />
                         Forecast CSV
                     </a>
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-xl text-xs"
-                >
-                    <a :href="reportOptimization.url('csv')">
-                        <Boxes class="h-3.5 w-3.5 text-brand-gold" />
-                        Optimization CSV
+                <Button variant="outline" as-child>
+                    <a :href="reportForecasting.url('pdf')">
+                        <FileText
+                            aria-hidden="true"
+                            class="size-4 text-primary"
+                        />
+                        Forecast PDF
                     </a>
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-xl text-xs"
-                >
+                <Button variant="outline" as-child>
+                    <a :href="reportOptimization.url('csv')">
+                        <FileSpreadsheet
+                            aria-hidden="true"
+                            class="size-4 text-muted-foreground"
+                        />
+                        Priorities CSV
+                    </a>
+                </Button>
+                <Button variant="outline" as-child>
+                    <a :href="reportOptimization.url('pdf')">
+                        <FileText
+                            aria-hidden="true"
+                            class="size-4 text-primary"
+                        />
+                        Priorities PDF
+                    </a>
+                </Button>
+                <Button variant="outline" as-child>
                     <a :href="reportExpirations.url('csv')">
-                        <CalendarClock class="h-3.5 w-3.5 text-rose-600" />
-                        Expirations CSV
+                        <FileSpreadsheet
+                            aria-hidden="true"
+                            class="size-4 text-muted-foreground"
+                        />
+                        Expiry CSV
+                    </a>
+                </Button>
+                <Button variant="outline" as-child>
+                    <a :href="reportExpirations.url('pdf')">
+                        <FileText
+                            aria-hidden="true"
+                            class="size-4 text-primary"
+                        />
+                        Expiry PDF
                     </a>
                 </Button>
             </div>
         </div>
 
-        <!-- Navigation Tabs -->
+        <!-- Navigation tabs -->
         <div
-            class="grid grid-cols-1 gap-2 border-b border-border/40 pb-2 sm:grid-cols-3"
+            class="flex min-w-0 flex-col gap-2 border-b border-border pb-3 sm:flex-row sm:flex-wrap"
             role="tablist"
             aria-label="Forecasting views"
         >
@@ -428,20 +507,20 @@ const filteredExpiringLots = computed(() => {
                 :aria-selected="activeTab === 'forecast'"
                 aria-controls="forecast-panel"
                 @click="activeTab = 'forecast'"
-                class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors"
+                class="flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-2 text-center text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-1"
                 :class="
                     activeTab === 'forecast'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                 "
             >
-                <TrendingUp class="h-4 w-4" />
-                Demand Forecasting
+                <TrendingUp aria-hidden="true" class="size-4 shrink-0" />
+                Usage forecast
                 <span
-                    class="ml-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                    class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums"
                     :class="
                         activeTab === 'forecast'
-                            ? 'bg-white/20 text-white'
+                            ? 'bg-primary-foreground/15 text-primary-foreground'
                             : 'bg-muted text-muted-foreground'
                     "
                 >
@@ -456,25 +535,25 @@ const filteredExpiringLots = computed(() => {
                 :aria-selected="activeTab === 'optimization'"
                 aria-controls="optimization-panel"
                 @click="activeTab = 'optimization'"
-                class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors"
+                class="flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-2 text-center text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-1"
                 :class="
                     activeTab === 'optimization'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                 "
             >
-                <Boxes class="h-4 w-4" />
-                Optimization & ABC Analysis
+                <Boxes aria-hidden="true" class="size-4 shrink-0" />
+                Restocking priorities
                 <span
                     v-if="optimization?.summary"
-                    class="ml-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                    class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums"
                     :class="
                         activeTab === 'optimization'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-brand-gold/12 text-brand-gold'
+                            ? 'bg-primary-foreground/15 text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
                     "
                 >
-                    {{ optimization.summary.class_a_percentage }}% A-Value
+                    {{ optimization.summary.total_products }}
                 </span>
             </button>
 
@@ -485,22 +564,22 @@ const filteredExpiringLots = computed(() => {
                 :aria-selected="activeTab === 'expirations'"
                 aria-controls="expirations-panel"
                 @click="activeTab = 'expirations'"
-                class="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors"
+                class="flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border px-4 py-2 text-center text-sm font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:flex-1"
                 :class="
                     activeTab === 'expirations'
-                        ? 'bg-primary text-primary-foreground shadow-sm'
-                        : 'bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                        : 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground'
                 "
             >
-                <CalendarClock class="h-4 w-4" />
-                Expiration & FEFO Tracker
+                <CalendarClock aria-hidden="true" class="size-4 shrink-0" />
+                Expiring stock
                 <span
                     v-if="expiringLots"
-                    class="ml-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                    class="shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap tabular-nums"
                     :class="
                         activeTab === 'expirations'
-                            ? 'bg-white/20 text-white'
-                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-300'
+                            ? 'bg-primary-foreground/15 text-primary-foreground'
+                            : 'bg-muted text-muted-foreground'
                     "
                 >
                     {{ expiringLots.length }}
@@ -508,133 +587,132 @@ const filteredExpiringLots = computed(() => {
             </button>
         </div>
 
-        <!-- ================= TAB 1: DEMAND FORECASTING ================= -->
+        <!-- Usage forecast -->
         <div
             v-if="activeTab === 'forecast'"
             id="forecast-panel"
-            class="flex flex-col gap-6"
+            class="flex min-w-0 flex-col gap-5 sm:gap-6"
             role="tabpanel"
             aria-labelledby="forecast-tab"
         >
             <ForecastWidget :summary="forecastSummary" />
 
-            <section
-                class="overflow-hidden rounded-3xl border border-primary/20 bg-card/90 shadow-lg shadow-primary/5"
-            >
+            <section class="prism-panel overflow-hidden">
                 <div
-                    class="flex flex-col gap-4 border-b border-primary/15 bg-linear-to-r from-primary/10 via-brand-gold/5 to-transparent px-5 py-5 lg:flex-row lg:items-end lg:justify-between"
+                    class="prism-panel-body flex flex-col gap-4 border-b border-border"
                 >
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20"
-                        >
-                            <PackageSearch class="h-5 w-5" />
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <h2
-                                    class="text-base font-semibold tracking-tight"
-                                >
-                                    Consumable forecast registry
-                                </h2>
-                                <span
-                                    v-if="hasActiveForecastFilters"
-                                    class="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-bold text-primary"
-                                >
-                                    Filtered
-                                </span>
+                    <div
+                        class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="prism-icon-box">
+                                <PackageSearch
+                                    aria-hidden="true"
+                                    class="size-5"
+                                />
                             </div>
-                            <p class="mt-1 text-sm text-muted-foreground">
-                                Filter by urgency, confidence, or forecasting
-                                method.
-                            </p>
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h2 class="prism-section-title">
+                                        Supply forecasts
+                                    </h2>
+                                    <span
+                                        v-if="hasActiveForecastFilters"
+                                        class="prism-pill border-primary/25 bg-primary/10 text-primary"
+                                    >
+                                        Filtered
+                                    </span>
+                                </div>
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    Filter by urgency, forecast method, or
+                                    confidence.
+                                </p>
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="flex flex-col gap-2">
                         <div
                             v-if="hasActiveForecastFilters"
-                            class="flex justify-end"
+                            class="prism-actions shrink-0"
                         >
                             <Button
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
                                 @click="resetForecastFilters"
                             >
-                                <RotateCcw class="h-3 w-3" />
+                                <RotateCcw aria-hidden="true" class="size-4" />
                                 Clear filters
                             </Button>
                         </div>
-                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <div class="relative">
-                                <Search
-                                    class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                                />
-                                <Input
-                                    v-model="search"
-                                    placeholder="Search SKU or product name"
-                                    aria-label="Search forecasts by SKU or name"
-                                    class="h-11 rounded-xl border-border/70 bg-background/80 pl-9 shadow-inner shadow-black/5 focus-visible:ring-3 focus-visible:ring-ring/50"
-                                />
-                            </div>
-                            <select
-                                v-model="urgency"
-                                class="h-11 rounded-xl border border-border/70 bg-background/80 px-3 text-sm shadow-inner shadow-black/5 transition-colors hover:border-primary/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                                aria-label="Filter by stockout urgency"
-                            >
-                                <option value="">All urgency levels</option>
-                                <option value="urgent">
-                                    Urgent (≤ 7 days)
-                                </option>
-                                <option value="at_risk">
-                                    At risk (8–14 days)
-                                </option>
-                                <option value="stable">
-                                    Stable (> 14 days)
-                                </option>
-                                <option value="unknown">
-                                    No stockout date
-                                </option>
-                            </select>
-                            <select
-                                v-model="method"
-                                class="h-11 rounded-xl border border-border/70 bg-background/80 px-3 text-sm shadow-inner shadow-black/5 transition-colors hover:border-primary/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                                aria-label="Filter by forecasting method"
-                            >
-                                <option value="">All methods</option>
-                                <option
-                                    v-for="option in methodOptions"
-                                    :key="option.value"
-                                    :value="option.value"
-                                >
-                                    {{ option.label }}
-                                </option>
-                            </select>
+                    </div>
+
+                    <div
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))]"
+                    >
+                        <div class="relative min-w-0">
+                            <Search
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
                             <Input
-                                v-model="minConfidence"
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="1"
-                                placeholder="Min confidence %"
-                                aria-label="Minimum confidence percentage"
-                                class="h-11 rounded-xl border-border/70 bg-background/80 shadow-inner shadow-black/5 focus-visible:ring-3 focus-visible:ring-ring/50"
+                                v-model="search"
+                                placeholder="Name or product code"
+                                aria-label="Search forecasts"
+                                class="pl-9"
                             />
                         </div>
+                        <select
+                            v-model="urgency"
+                            class="prism-field rounded-xl"
+                            aria-label="Filter by urgency"
+                        >
+                            <option value="">All urgency levels</option>
+                            <option value="urgent">
+                                Urgent (7 days or less)
+                            </option>
+                            <option value="at_risk">At risk (8–14 days)</option>
+                            <option value="stable">
+                                Stable (over 14 days)
+                            </option>
+                            <option value="unknown">No estimate</option>
+                        </select>
+                        <select
+                            v-model="method"
+                            class="prism-field rounded-xl"
+                            aria-label="Filter by forecast method"
+                        >
+                            <option value="">All methods</option>
+                            <option
+                                v-for="option in methodOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ methodLabel(option.value) }}
+                            </option>
+                        </select>
+                        <Input
+                            v-model="minConfidence"
+                            type="number"
+                            min="0"
+                            max="100"
+                            step="1"
+                            placeholder="Minimum confidence (%)"
+                            aria-label="Minimum confidence (%)"
+                            title="Minimum confidence (%)"
+                            class="tabular-nums"
+                        />
                     </div>
                 </div>
 
-                <!-- Mobile Cards -->
+                <!-- Mobile cards -->
                 <div
                     v-if="products.data.length > 0"
-                    class="grid gap-3 p-4 md:hidden"
+                    class="grid grid-cols-1 gap-3 p-3 sm:p-4 md:hidden"
                     data-testid="forecast-mobile-cards"
                 >
                     <div
                         v-for="product in products.data"
                         :key="`mobile-${product.id}`"
-                        class="rounded-2xl border border-border/60 bg-linear-to-br from-background/80 via-card to-card p-4 shadow-sm transition-colors"
+                        class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-background/50 p-4 transition-colors"
                         :class="
                             riskRowClass(
                                 product.snapshot
@@ -642,29 +720,27 @@ const filteredExpiringLots = computed(() => {
                             )
                         "
                     >
-                        <div class="flex items-start justify-between gap-3">
-                            <div>
-                                <div class="font-medium">
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
+                        >
+                            <div class="min-w-0 flex-1 basis-32">
+                                <div class="font-medium wrap-break-word">
                                     {{ product.name }}
                                 </div>
-                                <div class="text-xs text-muted-foreground">
+                                <div
+                                    class="text-xs wrap-break-word text-muted-foreground"
+                                >
                                     {{ product.sku }}
                                 </div>
                             </div>
                             <span
-                                class="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                                class="prism-pill"
                                 :class="
-                                    product.snapshot
-                                        ?.predicted_days_until_stockout !==
-                                        null &&
-                                    product.snapshot
-                                        ?.predicted_days_until_stockout !==
-                                        undefined
-                                        ? riskClass(
-                                              product.snapshot
-                                                  .predicted_days_until_stockout,
-                                          )
-                                        : 'text-muted-foreground'
+                                    riskClass(
+                                        product.snapshot
+                                            ?.predicted_days_until_stockout ??
+                                            null,
+                                    )
                                 "
                             >
                                 {{
@@ -674,22 +750,22 @@ const filteredExpiringLots = computed(() => {
                                     product.snapshot
                                         ?.predicted_days_until_stockout !==
                                         undefined
-                                        ? `${product.snapshot.predicted_days_until_stockout} days`
-                                        : 'No stockout date'
+                                        ? `${daysLabel(product.snapshot.predicted_days_until_stockout)} left`
+                                        : 'No estimate'
                                 }}
                             </span>
                         </div>
 
-                        <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div class="grid grid-cols-2 gap-2 text-sm">
                             <div
-                                class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div
-                                    class="text-[11px] tracking-wider text-muted-foreground uppercase"
-                                >
-                                    On hand
+                                <div class="text-xs text-muted-foreground">
+                                    In stock
                                 </div>
-                                <div class="mt-1 font-semibold">
+                                <div
+                                    class="mt-1 font-semibold wrap-break-word tabular-nums"
+                                >
                                     {{
                                         product.snapshot?.current_on_hand_qty ??
                                         product.on_hand_qty
@@ -697,14 +773,14 @@ const filteredExpiringLots = computed(() => {
                                 </div>
                             </div>
                             <div
-                                class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div
-                                    class="text-[11px] tracking-wider text-muted-foreground uppercase"
-                                >
-                                    Reorder qty
+                                <div class="text-xs text-muted-foreground">
+                                    Quantity to order
                                 </div>
-                                <div class="mt-1 font-semibold">
+                                <div
+                                    class="mt-1 font-semibold wrap-break-word tabular-nums"
+                                >
                                     {{
                                         product.snapshot
                                             ?.recommended_reorder_qty ?? '—'
@@ -712,14 +788,14 @@ const filteredExpiringLots = computed(() => {
                                 </div>
                             </div>
                             <div
-                                class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div
-                                    class="text-[11px] tracking-wider text-muted-foreground uppercase"
-                                >
-                                    Daily demand
+                                <div class="text-xs text-muted-foreground">
+                                    Daily usage
                                 </div>
-                                <div class="mt-1 font-semibold">
+                                <div
+                                    class="mt-1 font-semibold wrap-break-word tabular-nums"
+                                >
                                     {{
                                         product.snapshot
                                             ? product.snapshot.predicted_daily_consumption.toFixed(
@@ -730,15 +806,13 @@ const filteredExpiringLots = computed(() => {
                                 </div>
                             </div>
                             <div
-                                class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div
-                                    class="text-[11px] tracking-wider text-muted-foreground uppercase"
-                                >
+                                <div class="text-xs text-muted-foreground">
                                     Confidence
                                 </div>
                                 <div
-                                    class="mt-1 inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold"
+                                    class="prism-pill mt-1"
                                     :class="
                                         confidenceClass(
                                             product.snapshot?.confidence_score,
@@ -746,18 +820,19 @@ const filteredExpiringLots = computed(() => {
                                     "
                                 >
                                     {{
-                                        product.snapshot?.confidence_score?.toFixed(
-                                            0,
-                                        ) ?? '—'
-                                    }}%
+                                        confidenceLabel(
+                                            product.snapshot?.confidence_score,
+                                        )
+                                    }}
                                 </div>
                             </div>
                         </div>
 
                         <div
-                            class="mt-4 flex items-center justify-between border-t border-border/40 pt-3"
+                            class="flex flex-col gap-3 border-t border-border pt-3"
                         >
                             <span class="text-xs text-muted-foreground">
+                                Method:
                                 {{
                                     methodLabel(
                                         product.snapshot?.forecast_method ??
@@ -765,7 +840,7 @@ const filteredExpiringLots = computed(() => {
                                     )
                                 }}
                             </span>
-                            <div class="flex items-center gap-2">
+                            <div class="prism-actions sm:justify-end">
                                 <Button
                                     v-if="
                                         product.snapshot &&
@@ -774,7 +849,6 @@ const filteredExpiringLots = computed(() => {
                                     "
                                     size="sm"
                                     as-child
-                                    class="h-8 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                                 >
                                     <Link
                                         :href="
@@ -787,14 +861,15 @@ const filteredExpiringLots = computed(() => {
                                             })
                                         "
                                     >
-                                        Create PO
+                                        New purchase order
                                     </Link>
                                 </Button>
-                                <Button variant="ghost" size="sm" as-child>
+                                <Button variant="outline" size="sm" as-child>
                                     <Link :href="forecastingShow(product.id)">
-                                        Details
+                                        View details
                                         <ArrowUpRight
-                                            class="ml-1 h-3.5 w-3.5"
+                                            aria-hidden="true"
+                                            class="size-3.5"
                                         />
                                     </Link>
                                 </Button>
@@ -802,25 +877,65 @@ const filteredExpiringLots = computed(() => {
                         </div>
                     </div>
                 </div>
+                <div
+                    v-else
+                    class="px-4 py-10 text-center text-sm text-muted-foreground md:hidden"
+                >
+                    <p class="font-semibold text-foreground">
+                        {{
+                            hasActiveForecastFilters
+                                ? 'No matching forecasts'
+                                : 'No forecasts yet'
+                        }}
+                    </p>
+                    <p class="mt-1">
+                        {{
+                            hasActiveForecastFilters
+                                ? 'Try a different search or clear your filters.'
+                                : 'Add a supply product to start seeing forecasts here.'
+                        }}
+                    </p>
+                </div>
 
-                <!-- Desktop Table -->
-                <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-border/60 bg-muted/30 text-xs text-muted-foreground uppercase"
-                        >
+                <!-- Desktop table -->
+                <div class="prism-table-scroll hidden md:block">
+                    <table
+                        class="w-full text-left text-sm"
+                        :class="{ 'min-w-[1000px]': products.data.length > 0 }"
+                    >
+                        <thead class="border-b border-border">
                             <tr>
-                                <th class="px-5 py-3">Product</th>
-                                <th class="px-5 py-3">On Hand</th>
-                                <th class="px-5 py-3">Daily Demand</th>
-                                <th class="px-5 py-3">Days Until Stockout</th>
-                                <th class="px-5 py-3">Reorder Qty</th>
-                                <th class="px-5 py-3">Confidence</th>
-                                <th class="px-5 py-3">Method</th>
-                                <th class="px-5 py-3 text-right">Actions</th>
+                                <th class="px-3 py-3">Product</th>
+                                <th
+                                    class="px-3 py-3 text-right whitespace-normal"
+                                >
+                                    In stock
+                                </th>
+                                <th
+                                    class="px-3 py-3 text-right whitespace-normal"
+                                >
+                                    Daily usage
+                                </th>
+                                <th
+                                    class="px-3 py-3 text-right whitespace-normal"
+                                >
+                                    Days of stock left
+                                </th>
+                                <th
+                                    class="px-3 py-3 text-right whitespace-normal"
+                                >
+                                    Quantity to order
+                                </th>
+                                <th
+                                    class="px-3 py-3 text-right whitespace-normal"
+                                >
+                                    Confidence
+                                </th>
+                                <th class="px-3 py-3">Method</th>
+                                <th class="px-3 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border/40">
+                        <tbody class="divide-y divide-border">
                             <tr
                                 v-for="product in products.data"
                                 :key="`desktop-${product.id}`"
@@ -833,21 +948,23 @@ const filteredExpiringLots = computed(() => {
                                     )
                                 "
                             >
-                                <td class="px-5 py-4">
-                                    <div class="font-medium text-foreground">
+                                <td class="min-w-40 px-3 py-3">
+                                    <div
+                                        class="font-medium wrap-break-word text-foreground"
+                                    >
                                         {{ product.name }}
                                     </div>
                                     <div class="text-xs text-muted-foreground">
                                         {{ product.sku }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-3 py-3 text-right tabular-nums">
                                     {{
                                         product.snapshot?.current_on_hand_qty ??
                                         product.on_hand_qty
                                     }}
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-3 py-3 text-right tabular-nums">
                                     {{
                                         product.snapshot
                                             ? product.snapshot.predicted_daily_consumption.toFixed(
@@ -856,9 +973,9 @@ const filteredExpiringLots = computed(() => {
                                             : '—'
                                     }}
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-3 py-3 text-right">
                                     <span
-                                        class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold"
+                                        class="prism-pill"
                                         :class="
                                             riskClass(
                                                 product.snapshot
@@ -874,19 +991,22 @@ const filteredExpiringLots = computed(() => {
                                             product.snapshot
                                                 ?.predicted_days_until_stockout !==
                                                 undefined
-                                                ? `${product.snapshot.predicted_days_until_stockout} days`
-                                                : 'No date'
+                                                ? daysLabel(
+                                                      product.snapshot
+                                                          .predicted_days_until_stockout,
+                                                  )
+                                                : 'No estimate'
                                         }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-3 py-3 text-right">
                                     <span
-                                        class="inline-flex rounded-full border px-2.5 py-1 font-mono text-xs font-semibold"
+                                        class="prism-pill"
                                         :class="
                                             product.snapshot
                                                 ?.recommended_reorder_qty
-                                                ? 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                                                : 'border-slate-500/25 bg-slate-500/10 text-slate-600 dark:text-slate-300'
+                                                ? warningTone
+                                                : neutralTone
                                         "
                                     >
                                         {{
@@ -895,9 +1015,9 @@ const filteredExpiringLots = computed(() => {
                                         }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-3 py-3 text-right">
                                     <span
-                                        class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold"
+                                        class="prism-pill"
                                         :class="
                                             confidenceClass(
                                                 product.snapshot
@@ -906,26 +1026,22 @@ const filteredExpiringLots = computed(() => {
                                         "
                                     >
                                         {{
-                                            product.snapshot?.confidence_score?.toFixed(
-                                                0,
-                                            ) ?? '—'
-                                        }}%
-                                    </span>
-                                </td>
-                                <td class="px-5 py-4">
-                                    <span
-                                        class="inline-flex rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary"
-                                    >
-                                        {{
-                                            methodLabel(
+                                            confidenceLabel(
                                                 product.snapshot
-                                                    ?.forecast_method ??
-                                                    product.profile_method,
+                                                    ?.confidence_score,
                                             )
                                         }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4 text-right">
+                                <td class="px-3 py-3 text-muted-foreground">
+                                    {{
+                                        methodLabel(
+                                            product.snapshot?.forecast_method ??
+                                                product.profile_method,
+                                        )
+                                    }}
+                                </td>
+                                <td class="px-3 py-3 text-right">
                                     <div
                                         class="flex items-center justify-end gap-2"
                                     >
@@ -937,7 +1053,6 @@ const filteredExpiringLots = computed(() => {
                                             "
                                             size="sm"
                                             as-child
-                                            class="h-8 rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
                                         >
                                             <Link
                                                 :href="
@@ -952,25 +1067,20 @@ const filteredExpiringLots = computed(() => {
                                                     })
                                                 "
                                             >
-                                                Create PO
+                                                New purchase order
                                             </Link>
                                         </Button>
                                         <Button
-                                            variant="ghost"
+                                            variant="outline"
                                             size="sm"
                                             as-child
-                                            class="h-8 rounded-xl border border-primary/20 bg-primary/10 text-primary hover:bg-primary/15"
                                         >
                                             <Link
                                                 :href="
                                                     forecastingShow(product.id)
                                                 "
-                                                class="gap-1"
                                             >
-                                                View
-                                                <ArrowUpRight
-                                                    class="h-3.5 w-3.5"
-                                                />
+                                                View details
                                             </Link>
                                         </Button>
                                     </div>
@@ -979,279 +1089,339 @@ const filteredExpiringLots = computed(() => {
                             <tr v-if="products.data.length === 0">
                                 <td
                                     colspan="8"
-                                    class="px-5 py-12 text-center text-muted-foreground"
+                                    class="px-4 py-12 text-center text-muted-foreground"
                                 >
                                     <SlidersHorizontal
-                                        class="mx-auto mb-3 h-8 w-8 text-muted-foreground/70"
+                                        aria-hidden="true"
+                                        class="mx-auto mb-3 size-8 text-muted-foreground"
                                     />
-                                    No consumable forecasts match the current
-                                    filters.
+                                    <p class="font-semibold text-foreground">
+                                        {{
+                                            hasActiveForecastFilters
+                                                ? 'No matching forecasts'
+                                                : 'No forecasts yet'
+                                        }}
+                                    </p>
+                                    <p class="mt-1">
+                                        {{
+                                            hasActiveForecastFilters
+                                                ? 'Try a different search or clear your filters.'
+                                                : 'Add a supply product to start seeing forecasts here.'
+                                        }}
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
 
-                <!-- Pagination -->
                 <div
                     v-if="products.links.length > 3"
-                    class="border-t border-border/50 px-5 py-4"
+                    class="min-w-0 border-t border-border px-4 py-4 sm:px-6"
                 >
                     <AdminPagination
                         :links="products.links"
-                        label="Forecast product pages"
+                        label="Forecast pages"
                     />
                 </div>
             </section>
         </div>
 
-        <!-- ================= TAB 2: INVENTORY OPTIMIZATION (ABC / EOQ) ================= -->
+        <!-- Restocking priorities -->
         <div
             v-else-if="activeTab === 'optimization'"
             id="optimization-panel"
-            class="flex flex-col gap-6"
+            class="flex min-w-0 flex-col gap-5 sm:gap-6"
             role="tabpanel"
             aria-labelledby="optimization-tab"
         >
-            <!-- ABC Overview Cards -->
             <div
                 v-if="optimization?.summary"
-                class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
             >
-                <div
-                    class="rounded-2xl border border-border/60 bg-card p-5 shadow-sm"
-                >
-                    <div
-                        class="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
-                    >
-                        Total Annual Consumption Spend
+                <div class="prism-panel prism-panel-body">
+                    <div class="text-sm font-medium text-muted-foreground">
+                        Total yearly usage value
                     </div>
-                    <div class="mt-2 font-display text-3xl font-bold">
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold wrap-break-word tabular-nums"
+                    >
                         ₱{{
                             optimization.summary.total_annual_value.toLocaleString()
                         }}
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        Across {{ optimization.summary.total_products }} active
-                        consumable items
+                        Across
+                        <span class="tabular-nums">{{
+                            optimization.summary.total_products
+                        }}</span>
+                        active
+                        {{
+                            optimization.summary.total_products === 1
+                                ? 'supply'
+                                : 'supplies'
+                        }}
                     </div>
                 </div>
 
-                <div
-                    class="rounded-2xl border border-primary/25 bg-linear-to-br from-primary/10 via-card to-card p-5 shadow-sm"
-                >
-                    <div class="flex items-center justify-between">
+                <div class="prism-panel prism-panel-body">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
                         <span
-                            class="text-[11px] font-semibold tracking-wider text-primary uppercase"
+                            class="text-sm font-medium text-primary"
+                            title="ABC analysis, class A"
                         >
-                            Class A (High Value)
+                            High priority
                         </span>
-                        <span
-                            class="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-bold text-primary"
-                        >
-                            {{ optimization.summary.class_a_percentage }}% Spend
+                        <span class="prism-pill" :class="abcBadgeClass('A')">
+                            {{ optimization.summary.class_a_percentage }}% of
+                            value
                         </span>
                     </div>
                     <div
-                        class="mt-2 font-display text-3xl font-bold text-primary"
+                        class="mt-2 font-display text-3xl font-semibold text-primary tabular-nums"
                     >
                         {{ optimization.summary.class_a_count }}
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >items</span
+                        <span
+                            class="font-sans text-xs font-normal text-muted-foreground"
+                            >{{
+                                optimization.summary.class_a_count === 1
+                                    ? 'supply'
+                                    : 'supplies'
+                            }}</span
                         >
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        ₱{{
-                            optimization.summary.class_a_value.toLocaleString()
-                        }}
-                        · Strict daily/weekly review
+                        <span class="tabular-nums"
+                            >₱{{
+                                optimization.summary.class_a_value.toLocaleString()
+                            }}</span
+                        >
+                        · Review daily or weekly
                     </div>
                 </div>
 
-                <div
-                    class="rounded-2xl border border-blue-500/25 bg-linear-to-br from-blue-500/10 via-card to-card p-5 shadow-sm"
-                >
-                    <div class="flex items-center justify-between">
+                <div class="prism-panel prism-panel-body">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
                         <span
-                            class="text-[11px] font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-300"
+                            class="text-sm font-medium text-status-info"
+                            title="ABC analysis, class B"
                         >
-                            Class B (Moderate)
+                            Medium priority
                         </span>
-                        <span
-                            class="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs font-bold text-blue-700 dark:text-blue-300"
-                        >
-                            {{ optimization.summary.class_b_percentage }}% Spend
+                        <span class="prism-pill" :class="abcBadgeClass('B')">
+                            {{ optimization.summary.class_b_percentage }}% of
+                            value
                         </span>
                     </div>
                     <div
-                        class="mt-2 font-display text-3xl font-bold text-blue-700 dark:text-blue-300"
+                        class="mt-2 font-display text-3xl font-semibold text-status-info tabular-nums"
                     >
                         {{ optimization.summary.class_b_count }}
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >items</span
+                        <span
+                            class="font-sans text-xs font-normal text-muted-foreground"
+                            >{{
+                                optimization.summary.class_b_count === 1
+                                    ? 'supply'
+                                    : 'supplies'
+                            }}</span
                         >
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        ₱{{
-                            optimization.summary.class_b_value.toLocaleString()
-                        }}
-                        · Bi-weekly reorder check
+                        <span class="tabular-nums"
+                            >₱{{
+                                optimization.summary.class_b_value.toLocaleString()
+                            }}</span
+                        >
+                        · Review every two weeks
                     </div>
                 </div>
 
-                <div
-                    class="rounded-2xl border border-slate-500/25 bg-linear-to-br from-slate-500/10 via-card to-card p-5 shadow-sm"
-                >
-                    <div class="flex items-center justify-between">
+                <div class="prism-panel prism-panel-body">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
                         <span
-                            class="text-[11px] font-semibold tracking-wider text-slate-700 uppercase dark:text-slate-300"
+                            class="text-sm font-medium text-muted-foreground"
+                            title="ABC analysis, class C"
                         >
-                            Class C (Bulk / Low)
+                            Low priority
                         </span>
-                        <span
-                            class="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs font-bold text-slate-700 dark:text-slate-300"
-                        >
-                            {{ optimization.summary.class_c_percentage }}% Spend
+                        <span class="prism-pill" :class="abcBadgeClass('C')">
+                            {{ optimization.summary.class_c_percentage }}% of
+                            value
                         </span>
                     </div>
-                    <div class="mt-2 font-display text-3xl font-bold">
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold tabular-nums"
+                    >
                         {{ optimization.summary.class_c_count }}
-                        <span class="text-xs font-normal text-muted-foreground"
-                            >items</span
+                        <span
+                            class="font-sans text-xs font-normal text-muted-foreground"
+                            >{{
+                                optimization.summary.class_c_count === 1
+                                    ? 'supply'
+                                    : 'supplies'
+                            }}</span
                         >
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        ₱{{
-                            optimization.summary.class_c_value.toLocaleString()
-                        }}
-                        · Periodic bulk replenishment
+                        <span class="tabular-nums"
+                            >₱{{
+                                optimization.summary.class_c_value.toLocaleString()
+                            }}</span
+                        >
+                        · Restock in bulk from time to time
                     </div>
                 </div>
             </div>
 
-            <!-- Optimization Table -->
-            <section
-                class="overflow-hidden rounded-3xl border border-primary/20 bg-card/90 shadow-lg shadow-primary/5"
-            >
+            <section class="prism-panel overflow-hidden">
                 <div
-                    class="flex flex-col gap-4 border-b border-primary/15 bg-linear-to-r from-primary/10 via-brand-gold/5 to-transparent px-5 py-5 sm:flex-row sm:items-center sm:justify-between"
+                    class="prism-panel-body flex flex-col gap-4 border-b border-border xl:flex-row xl:items-center xl:justify-between"
                 >
-                    <div>
-                        <h2 class="text-base font-semibold tracking-tight">
-                            ABC Classification & Spend Ranking
+                    <div class="min-w-0">
+                        <h2 class="prism-section-title" title="ABC analysis">
+                            Supplies ranked by value
                         </h2>
-                        <p class="text-xs text-muted-foreground">
-                            Ranked by annual issued consumption value to
-                            optimize capital and storage.
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Supplies with the highest yearly usage value need
+                            the closest attention.
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="relative w-full sm:w-64">
+                    <div class="prism-toolbar xl:shrink-0">
+                        <div class="relative w-full min-w-0 sm:w-72">
                             <Search
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 v-model="optimizationSearch"
-                                placeholder="Filter SKU or name"
-                                aria-label="Filter optimization items by SKU or name"
-                                class="h-10 pl-9"
+                                placeholder="Name or product code"
+                                aria-label="Search restocking priorities"
+                                class="pl-9"
                             />
                         </div>
                         <select
                             v-model="optimizationClass"
-                            aria-label="Filter optimization items by ABC class"
-                            class="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            aria-label="Filter by priority"
+                            class="prism-field rounded-xl sm:w-44"
                         >
-                            <option value="">All ABC classes</option>
-                            <option value="A">Class A only</option>
-                            <option value="B">Class B only</option>
-                            <option value="C">Class C only</option>
+                            <option value="">All priorities</option>
+                            <option value="A">High priority</option>
+                            <option value="B">Medium priority</option>
+                            <option value="C">Low priority</option>
                         </select>
+                        <Button
+                            v-if="hasActiveOptimizationFilters"
+                            variant="outline"
+                            @click="resetOptimizationFilters"
+                        >
+                            Clear filters
+                        </Button>
                     </div>
                 </div>
 
-                <!-- Mobile Cards -->
-                <div class="space-y-3 p-4 md:hidden">
+                <!-- Mobile cards -->
+                <div class="flex flex-col gap-3 p-3 sm:p-4 md:hidden">
                     <div
                         v-for="item in filteredOptimizationItems"
                         :key="`abc-mobile-${item.product_id}`"
-                        class="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+                        class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background/50 p-4"
                     >
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <div class="font-medium text-foreground">
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
+                        >
+                            <div class="min-w-0 flex-1 basis-32">
+                                <div
+                                    class="font-medium wrap-break-word text-foreground"
+                                >
                                     {{ item.product_name }}
                                 </div>
-                                <div class="text-xs text-muted-foreground">
+                                <div
+                                    class="text-xs wrap-break-word text-muted-foreground"
+                                >
                                     {{ item.sku }}
                                 </div>
                             </div>
                             <span
-                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold"
+                                class="prism-pill"
                                 :class="abcBadgeClass(item.classification)"
+                                :title="`ABC analysis, class ${item.classification}`"
                             >
-                                Class {{ item.classification }}
+                                {{ priorityLabel(item.classification) }}
                             </span>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="grid grid-cols-2 gap-2 text-sm">
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Unit Price
+                                <div class="text-xs text-muted-foreground">
+                                    Unit price
                                 </div>
                                 <div
-                                    class="mt-0.5 font-semibold text-foreground"
+                                    class="mt-1 font-semibold wrap-break-word text-foreground tabular-nums"
                                 >
                                     ₱{{ item.unit_price.toFixed(2) }}
                                 </div>
                             </div>
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Annual Spend
+                                <div class="text-xs text-muted-foreground">
+                                    Yearly value
                                 </div>
                                 <div
-                                    class="mt-0.5 font-semibold text-foreground"
+                                    class="mt-1 font-semibold wrap-break-word text-foreground tabular-nums"
                                 >
                                     ₱{{ item.annual_value.toLocaleString() }}
                                 </div>
                             </div>
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Annual Usage
+                                <div class="text-xs text-muted-foreground">
+                                    Yearly usage
                                 </div>
                                 <div
-                                    class="mt-0.5 font-mono font-medium text-foreground"
+                                    class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
                                 >
-                                    {{ item.annual_consumption }} units
+                                    {{ item.annual_consumption }}
+                                    {{
+                                        item.annual_consumption === 1
+                                            ? 'unit'
+                                            : 'units'
+                                    }}
                                 </div>
                             </div>
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Cumulative %
+                                <div
+                                    class="text-xs text-muted-foreground"
+                                    title="Share of total value covered by this supply and all supplies ranked above it (cumulative %)"
+                                >
+                                    Running total
                                 </div>
-                                <div class="mt-0.5 font-medium text-foreground">
+                                <div
+                                    class="mt-1 font-medium text-foreground tabular-nums"
+                                >
                                     {{ item.cumulative_percentage }}%
                                 </div>
                             </div>
                         </div>
-                        <div class="flex items-center justify-end pt-1">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                as-child
-                                class="h-8 rounded-xl border-border/80 text-xs"
-                            >
+                        <div class="prism-actions sm:justify-end">
+                            <Button variant="outline" size="sm" as-child>
                                 <Link :href="forecastingShow(item.product_id)">
-                                    Optimize
-                                    <ArrowUpRight class="ml-1 h-3.5 w-3.5" />
+                                    View details
+                                    <ArrowUpRight
+                                        aria-hidden="true"
+                                        class="size-3.5"
+                                    />
                                 </Link>
                             </Button>
                         </div>
@@ -1260,79 +1430,119 @@ const filteredExpiringLots = computed(() => {
                         v-if="filteredOptimizationItems.length === 0"
                         class="py-8 text-center text-sm text-muted-foreground"
                     >
-                        No items match the optimization criteria.
+                        <p class="font-semibold text-foreground">
+                            {{
+                                hasActiveOptimizationFilters
+                                    ? 'No matching supplies'
+                                    : 'No restocking priorities yet'
+                            }}
+                        </p>
+                        <p class="mt-1">
+                            {{
+                                hasActiveOptimizationFilters
+                                    ? 'Try a different search or clear your filters.'
+                                    : 'Add a supply product to see its priority here.'
+                            }}
+                        </p>
                     </div>
                 </div>
 
-                <!-- Desktop Table -->
-                <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-border/60 bg-muted/30 text-xs text-muted-foreground uppercase"
-                        >
+                <!-- Desktop table -->
+                <div class="prism-table-scroll hidden md:block">
+                    <table
+                        class="w-full text-left text-sm"
+                        :class="{
+                            'min-w-[960px]':
+                                filteredOptimizationItems.length > 0,
+                        }"
+                    >
+                        <thead class="border-b border-border">
                             <tr>
-                                <th class="px-5 py-3">Product</th>
-                                <th class="px-5 py-3">Class</th>
-                                <th class="px-5 py-3">Unit Price</th>
-                                <th class="px-5 py-3">Annual Usage</th>
-                                <th class="px-5 py-3">Annual Spend</th>
-                                <th class="px-5 py-3">Cumulative %</th>
-                                <th class="px-5 py-3 text-right">Actions</th>
+                                <th class="px-4 py-3">Product</th>
+                                <th class="px-4 py-3" title="ABC class">
+                                    Priority
+                                </th>
+                                <th class="px-4 py-3 text-right">Unit price</th>
+                                <th class="px-4 py-3 text-right">
+                                    Yearly usage
+                                </th>
+                                <th class="px-4 py-3 text-right">
+                                    Yearly value
+                                </th>
+                                <th
+                                    class="px-4 py-3 text-right"
+                                    title="Share of total value covered by this supply and all supplies ranked above it (cumulative %)"
+                                >
+                                    Running total
+                                </th>
+                                <th class="px-4 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border/40">
+                        <tbody class="divide-y divide-border">
                             <tr
                                 v-for="item in filteredOptimizationItems"
                                 :key="`abc-${item.product_id}`"
-                                class="hover:bg-muted/20"
+                                class="hover:bg-muted/40"
                             >
-                                <td class="px-5 py-4">
-                                    <div class="font-medium text-foreground">
+                                <td class="min-w-40 px-4 py-3">
+                                    <div
+                                        class="font-medium wrap-break-word text-foreground"
+                                    >
                                         {{ item.product_name }}
                                     </div>
                                     <div class="text-xs text-muted-foreground">
                                         {{ item.sku }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3">
                                     <span
-                                        class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold"
+                                        class="prism-pill"
                                         :class="
                                             abcBadgeClass(item.classification)
                                         "
+                                        :title="`ABC analysis, class ${item.classification}`"
                                     >
-                                        Class {{ item.classification }}
+                                        {{ priorityLabel(item.classification) }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3 text-right tabular-nums">
                                     ₱{{ item.unit_price.toFixed(2) }}
                                 </td>
-                                <td class="px-5 py-4 font-mono">
-                                    {{ item.annual_consumption }} units
+                                <td
+                                    class="px-4 py-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ item.annual_consumption }}
+                                    {{
+                                        item.annual_consumption === 1
+                                            ? 'unit'
+                                            : 'units'
+                                    }}
                                 </td>
-                                <td class="px-5 py-4 font-semibold">
+                                <td
+                                    class="px-4 py-3 text-right font-semibold tabular-nums"
+                                >
                                     ₱{{ item.annual_value.toLocaleString() }}
                                 </td>
                                 <td
-                                    class="px-5 py-4 text-xs text-muted-foreground"
+                                    class="px-4 py-3 text-right text-muted-foreground tabular-nums"
                                 >
                                     {{ item.cumulative_percentage }}%
                                 </td>
-                                <td class="px-5 py-4 text-right">
+                                <td class="px-4 py-3 text-right">
                                     <Button
-                                        variant="ghost"
+                                        variant="outline"
                                         size="sm"
                                         as-child
-                                        class="h-8 rounded-xl border border-border/70 hover:bg-muted"
                                     >
                                         <Link
                                             :href="
                                                 forecastingShow(item.product_id)
                                             "
                                         >
-                                            Optimize
+                                            View details
                                             <ArrowUpRight
-                                                class="ml-1 h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                                class="size-3.5"
                                             />
                                         </Link>
                                     </Button>
@@ -1341,9 +1551,22 @@ const filteredExpiringLots = computed(() => {
                             <tr v-if="filteredOptimizationItems.length === 0">
                                 <td
                                     colspan="7"
-                                    class="px-5 py-10 text-center text-muted-foreground"
+                                    class="px-4 py-10 text-center text-muted-foreground"
                                 >
-                                    No items match the optimization criteria.
+                                    <p class="font-semibold text-foreground">
+                                        {{
+                                            hasActiveOptimizationFilters
+                                                ? 'No matching supplies'
+                                                : 'No restocking priorities yet'
+                                        }}
+                                    </p>
+                                    <p class="mt-1">
+                                        {{
+                                            hasActiveOptimizationFilters
+                                                ? 'Try a different search or clear your filters.'
+                                                : 'Add a supply product to see its priority here.'
+                                        }}
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>
@@ -1352,177 +1575,191 @@ const filteredExpiringLots = computed(() => {
             </section>
         </div>
 
-        <!-- ================= TAB 3: EXPIRATION & FEFO TRACKER ================= -->
+        <!-- Expiring stock -->
         <div
             v-else-if="activeTab === 'expirations'"
             id="expirations-panel"
-            class="flex flex-col gap-6"
+            class="flex min-w-0 flex-col gap-5 sm:gap-6"
             role="tabpanel"
             aria-labelledby="expirations-tab"
         >
-            <!-- FEFO Compliance Banner -->
             <div
-                class="flex items-start gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/10 p-4 text-sm text-blue-900 dark:text-blue-100"
+                class="flex min-w-0 items-start gap-3 rounded-xl border border-status-info/25 bg-status-info/10 p-4 text-sm text-foreground"
             >
                 <CheckCircle2
-                    class="mt-0.5 h-5 w-5 shrink-0 text-blue-600 dark:text-blue-400"
+                    aria-hidden="true"
+                    class="mt-0.5 size-5 shrink-0 text-status-info"
                 />
-                <div>
-                    <div class="font-semibold">
-                        FEFO (First Expired, First Out) Enforcement Active
-                    </div>
+                <div class="min-w-0">
                     <div
-                        class="mt-1 text-xs text-blue-800/80 dark:text-blue-200/80"
+                        class="font-semibold"
+                        title="First expired, first out (FEFO)"
                     >
-                        PRISM automatically allocates lots with earliest valid
-                        expiration dates during requisition issuance. Expired
-                        lots are automatically quarantined and prevented from
-                        being issued.
+                        Stock that expires first is released first
+                    </div>
+                    <div class="mt-1 text-muted-foreground">
+                        When you release supplies for a request, PRISM uses the
+                        batch with the earliest expiry date. Expired batches
+                        cannot be released.
                     </div>
                 </div>
             </div>
 
-            <section
-                class="overflow-hidden rounded-3xl border border-rose-500/20 bg-card/90 shadow-xl shadow-rose-950/10"
-            >
+            <section class="prism-panel overflow-hidden">
                 <div
-                    class="flex flex-col gap-4 border-b border-rose-500/15 bg-linear-to-r from-rose-500/10 via-amber-500/5 to-transparent px-5 py-5 sm:flex-row sm:items-center sm:justify-between"
+                    class="prism-panel-body flex flex-col gap-4 border-b border-border xl:flex-row xl:items-center xl:justify-between"
                 >
-                    <div>
-                        <h2 class="text-base font-semibold tracking-tight">
-                            Stock Lot Expiration Tracker
+                    <div class="min-w-0">
+                        <h2 class="prism-section-title">
+                            Batches by expiry date
                         </h2>
-                        <p class="text-xs text-muted-foreground">
-                            Active consumable lots approaching expiry. Monitor
-                            aging and avoid supply waste.
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Batches that have expired or will expire within 60
+                            days.
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3">
-                        <div class="relative w-full sm:w-64">
+                    <div class="prism-toolbar xl:shrink-0">
+                        <div class="relative w-full min-w-0 sm:w-80">
                             <Search
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 v-model="expiringSearch"
-                                placeholder="Search lot or SKU"
-                                aria-label="Search expiring stock lots"
-                                class="h-10 pl-9"
+                                placeholder="Search by product or batch number"
+                                aria-label="Search expiring stock"
+                                title="Search by name, product code, or batch number"
+                                class="pl-9"
                             />
                         </div>
                         <select
                             v-model="expiringStatus"
-                            aria-label="Filter expiring lots by status"
-                            class="h-10 rounded-xl border border-border/70 bg-background px-3 text-sm focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                            aria-label="Filter by status"
+                            class="prism-field rounded-xl sm:w-60"
                         >
                             <option value="">All statuses</option>
-                            <option value="expired">Expired only</option>
+                            <option value="expired">Expired</option>
                             <option value="critical">
-                                Critical (≤ 15 days)
+                                Expiring soon (15 days or less)
                             </option>
                             <option value="warning">
-                                Warning (16–30 days)
+                                Use soon (16–30 days)
                             </option>
-                            <option value="healthy">Healthy (> 30 days)</option>
+                            <option value="healthy">
+                                Not urgent (over 30 days)
+                            </option>
                         </select>
+                        <Button
+                            v-if="hasActiveExpiringFilters"
+                            variant="outline"
+                            @click="resetExpiringFilters"
+                        >
+                            Clear filters
+                        </Button>
                     </div>
                 </div>
 
-                <!-- Mobile Cards -->
-                <div class="space-y-3 p-4 md:hidden">
+                <!-- Mobile cards -->
+                <div class="flex flex-col gap-3 p-3 sm:p-4 md:hidden">
                     <div
                         v-for="lot in filteredExpiringLots"
                         :key="`lot-mobile-${lot.id}`"
-                        class="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+                        class="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-background/50 p-4"
                     >
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
+                        >
+                            <div class="min-w-0 flex-1 basis-32">
                                 <div
-                                    class="font-mono text-xs font-semibold text-foreground"
+                                    class="font-mono text-xs font-semibold wrap-break-word text-foreground"
                                 >
                                     {{ lot.reference_no }}
                                 </div>
                                 <div
-                                    class="text-sm font-medium text-foreground"
+                                    class="text-sm font-medium wrap-break-word text-foreground"
                                 >
                                     {{ lot.product_name }}
                                 </div>
-                                <div class="text-xs text-muted-foreground">
+                                <div
+                                    class="text-xs wrap-break-word text-muted-foreground"
+                                >
                                     {{ lot.sku }}
                                 </div>
                             </div>
                             <span
-                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase"
+                                class="prism-pill"
                                 :class="expiryTone(lot.status)"
                             >
-                                {{ lot.status }}
+                                {{ expiryLabel(lot.status) }}
                             </span>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="grid grid-cols-2 gap-2 text-sm">
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Remaining Qty
+                                <div class="text-xs text-muted-foreground">
+                                    Quantity left
                                 </div>
                                 <div
-                                    class="mt-0.5 font-semibold text-foreground"
+                                    class="mt-1 font-semibold wrap-break-word text-foreground tabular-nums"
                                 >
-                                    {{ lot.qty_remaining }} units
-                                </div>
-                            </div>
-                            <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
-                            >
-                                <div class="text-muted-foreground">
-                                    Days Left
-                                </div>
-                                <div
-                                    class="mt-0.5 font-mono font-semibold"
-                                    :class="
-                                        lot.days_until_expiry < 0
-                                            ? 'text-rose-600 dark:text-rose-400'
-                                            : 'text-foreground'
-                                    "
-                                >
+                                    {{ lot.qty_remaining }}
                                     {{
-                                        lot.days_until_expiry < 0
-                                            ? `Expired (${Math.abs(lot.days_until_expiry)}d ago)`
-                                            : `${lot.days_until_expiry}d`
+                                        lot.qty_remaining === 1
+                                            ? 'unit'
+                                            : 'units'
                                     }}
                                 </div>
                             </div>
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Received Date
+                                <div class="text-xs text-muted-foreground">
+                                    Time left
                                 </div>
-                                <div class="mt-0.5 text-foreground">
+                                <div
+                                    class="mt-1 font-semibold tabular-nums"
+                                    :class="
+                                        lot.days_until_expiry < 0
+                                            ? 'text-status-danger'
+                                            : 'text-foreground'
+                                    "
+                                >
+                                    {{ expiryCountdown(lot.days_until_expiry) }}
+                                </div>
+                            </div>
+                            <div
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
+                            >
+                                <div class="text-xs text-muted-foreground">
+                                    Date received
+                                </div>
+                                <div class="mt-1 text-foreground tabular-nums">
                                     {{ formatDisplayDate(lot.received_at) }}
                                 </div>
                             </div>
                             <div
-                                class="rounded-xl border border-border/40 bg-muted/20 p-2.5"
+                                class="min-w-0 rounded-lg border border-border bg-card p-3"
                             >
-                                <div class="text-muted-foreground">
-                                    Expiration Date
+                                <div class="text-xs text-muted-foreground">
+                                    Expiry date
                                 </div>
-                                <div class="mt-0.5 font-medium text-foreground">
+                                <div
+                                    class="mt-1 font-medium text-foreground tabular-nums"
+                                >
                                     {{ formatDisplayDate(lot.expires_at) }}
                                 </div>
                             </div>
                         </div>
-                        <div class="flex items-center justify-end pt-1">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                as-child
-                                class="h-8 rounded-xl border-border/80 text-xs"
-                            >
+                        <div class="prism-actions sm:justify-end">
+                            <Button variant="outline" size="sm" as-child>
                                 <Link :href="forecastingShow(lot.product_id)">
-                                    View Forecast
-                                    <ArrowUpRight class="ml-1 h-3.5 w-3.5" />
+                                    View details
+                                    <ArrowUpRight
+                                        aria-hidden="true"
+                                        class="size-3.5"
+                                    />
                                 </Link>
                             </Button>
                         </div>
@@ -1531,89 +1768,118 @@ const filteredExpiringLots = computed(() => {
                         v-if="filteredExpiringLots.length === 0"
                         class="py-8 text-center text-sm text-muted-foreground"
                     >
-                        No expiring lots match the filter criteria.
+                        <p class="font-semibold text-foreground">
+                            {{
+                                hasActiveExpiringFilters
+                                    ? 'No matching batches'
+                                    : 'No expiring stock'
+                            }}
+                        </p>
+                        <p class="mt-1">
+                            {{
+                                hasActiveExpiringFilters
+                                    ? 'Try a different search or clear your filters.'
+                                    : 'Batches with an expiry date in the next 60 days will appear here.'
+                            }}
+                        </p>
                     </div>
                 </div>
 
-                <!-- Desktop Table -->
-                <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-border/60 bg-muted/30 text-xs text-muted-foreground uppercase"
-                        >
+                <!-- Desktop table -->
+                <div class="prism-table-scroll hidden md:block">
+                    <table
+                        class="w-full text-left text-sm"
+                        :class="{
+                            'min-w-[1080px]': filteredExpiringLots.length > 0,
+                        }"
+                    >
+                        <thead class="border-b border-border">
                             <tr>
-                                <th class="px-5 py-3">Lot Reference</th>
-                                <th class="px-5 py-3">Product</th>
-                                <th class="px-5 py-3">Remaining Qty</th>
-                                <th class="px-5 py-3">Received Date</th>
-                                <th class="px-5 py-3">Expiration Date</th>
-                                <th class="px-5 py-3">Days Left</th>
-                                <th class="px-5 py-3">Status</th>
-                                <th class="px-5 py-3 text-right">Actions</th>
+                                <th class="px-4 py-3">Batch number</th>
+                                <th class="px-4 py-3">Product</th>
+                                <th class="px-4 py-3 text-right">
+                                    Quantity left
+                                </th>
+                                <th class="px-4 py-3">Date received</th>
+                                <th class="px-4 py-3">Expiry date</th>
+                                <th class="px-4 py-3 text-right">Time left</th>
+                                <th class="px-4 py-3">Status</th>
+                                <th class="px-4 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border/40">
+                        <tbody class="divide-y divide-border">
                             <tr
                                 v-for="lot in filteredExpiringLots"
                                 :key="`lot-${lot.id}`"
-                                class="hover:bg-muted/20"
+                                class="hover:bg-muted/40"
                             >
-                                <td class="px-5 py-4 font-mono font-medium">
+                                <td
+                                    class="px-4 py-3 font-mono font-medium whitespace-nowrap"
+                                >
                                     {{ lot.reference_no }}
                                 </td>
-                                <td class="px-5 py-4">
-                                    <div class="font-medium text-foreground">
+                                <td class="min-w-40 px-4 py-3">
+                                    <div
+                                        class="font-medium wrap-break-word text-foreground"
+                                    >
                                         {{ lot.product_name }}
                                     </div>
                                     <div class="text-xs text-muted-foreground">
                                         {{ lot.sku }}
                                     </div>
                                 </td>
-                                <td class="px-5 py-4 font-semibold">
-                                    {{ lot.qty_remaining }} units
+                                <td
+                                    class="px-4 py-3 text-right font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    {{ lot.qty_remaining }}
+                                    {{
+                                        lot.qty_remaining === 1
+                                            ? 'unit'
+                                            : 'units'
+                                    }}
                                 </td>
                                 <td
-                                    class="px-5 py-4 text-xs text-muted-foreground"
+                                    class="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
                                 >
                                     {{ formatDisplayDate(lot.received_at) }}
                                 </td>
-                                <td class="px-5 py-4 font-medium">
+                                <td
+                                    class="px-4 py-3 font-medium whitespace-nowrap tabular-nums"
+                                >
                                     {{ formatDisplayDate(lot.expires_at) }}
                                 </td>
-                                <td class="px-5 py-4">
-                                    <span
-                                        class="font-mono text-xs font-semibold"
-                                    >
-                                        {{
-                                            lot.days_until_expiry < 0
-                                                ? `Passed (${Math.abs(lot.days_until_expiry)}d ago)`
-                                                : `${lot.days_until_expiry} days`
-                                        }}
-                                    </span>
+                                <td
+                                    class="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums"
+                                    :class="{
+                                        'text-status-danger':
+                                            lot.days_until_expiry < 0,
+                                    }"
+                                >
+                                    {{ expiryCountdown(lot.days_until_expiry) }}
                                 </td>
-                                <td class="px-5 py-4">
+                                <td class="px-4 py-3">
                                     <span
-                                        class="inline-flex rounded-full border px-2.5 py-1 text-xs font-bold uppercase"
+                                        class="prism-pill"
                                         :class="expiryTone(lot.status)"
                                     >
-                                        {{ lot.status }}
+                                        {{ expiryLabel(lot.status) }}
                                     </span>
                                 </td>
-                                <td class="px-5 py-4 text-right">
+                                <td class="px-4 py-3 text-right">
                                     <Button
-                                        variant="ghost"
+                                        variant="outline"
                                         size="sm"
                                         as-child
-                                        class="h-8 rounded-xl border border-border/70 hover:bg-muted"
                                     >
                                         <Link
                                             :href="
                                                 forecastingShow(lot.product_id)
                                             "
                                         >
-                                            View
+                                            View details
                                             <ArrowUpRight
-                                                class="ml-1 h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                                class="size-3.5"
                                             />
                                         </Link>
                                     </Button>
@@ -1622,10 +1888,22 @@ const filteredExpiringLots = computed(() => {
                             <tr v-if="filteredExpiringLots.length === 0">
                                 <td
                                     colspan="8"
-                                    class="px-5 py-10 text-center text-muted-foreground"
+                                    class="px-4 py-10 text-center text-muted-foreground"
                                 >
-                                    No stock lots currently match the expiration
-                                    filter.
+                                    <p class="font-semibold text-foreground">
+                                        {{
+                                            hasActiveExpiringFilters
+                                                ? 'No matching batches'
+                                                : 'No expiring stock'
+                                        }}
+                                    </p>
+                                    <p class="mt-1">
+                                        {{
+                                            hasActiveExpiringFilters
+                                                ? 'Try a different search or clear your filters.'
+                                                : 'Batches with an expiry date in the next 60 days will appear here.'
+                                        }}
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>

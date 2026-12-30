@@ -105,9 +105,9 @@ test('audit log entries use readable action labels and can be filtered by actor'
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('logs.data', 1)
-            ->where('logs.data.0.action_label', 'Handover initiated')
+            ->where('logs.data.0.action_label', 'Handover started')
             ->where('logs.data.0.model_label', 'Handover')
-            ->where('filterOptions.actions', fn ($actions) => collect($actions)->contains(fn ($option) => $option['value'] === 'handover_initiate' && $option['label'] === 'Handover initiated'))
+            ->where('filterOptions.actions', fn ($actions) => collect($actions)->contains(fn ($option) => $option['value'] === 'handover_initiate' && $option['label'] === 'Handover started'))
             ->has('filterOptions.users', 2));
 });
 

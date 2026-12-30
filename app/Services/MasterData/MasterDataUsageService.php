@@ -25,11 +25,12 @@ class MasterDataUsageService
     }
 
     /**
+     * @param  array<string, int>|null  $counts
      * @return array<int, string>
      */
-    public function departmentWarnings(Department $department): array
+    public function departmentWarnings(Department $department, ?array $counts = null): array
     {
-        $counts = $this->departmentCounts($department);
+        $counts ??= $this->departmentCounts($department);
         $warnings = [];
 
         if ($counts['positions'] > 0) {
@@ -43,9 +44,12 @@ class MasterDataUsageService
         return $warnings;
     }
 
-    public function canDeleteDepartment(Department $department): bool
+    /**
+     * @param  array<string, int>|null  $counts
+     */
+    public function canDeleteDepartment(Department $department, ?array $counts = null): bool
     {
-        return $department->positions()->count() === 0;
+        return ($counts['positions'] ?? $department->positions()->count()) === 0;
     }
 
     /**
@@ -85,11 +89,12 @@ class MasterDataUsageService
     }
 
     /**
+     * @param  array<string, int>|null  $counts
      * @return array<int, string>
      */
-    public function positionWarnings(Position $position): array
+    public function positionWarnings(Position $position, ?array $counts = null): array
     {
-        $counts = $this->positionCounts($position);
+        $counts ??= $this->positionCounts($position);
         $warnings = [];
 
         if ($counts['users'] > 0) {
@@ -97,33 +102,38 @@ class MasterDataUsageService
         }
 
         if ($counts['assets'] > 0) {
-            $warnings[] = __(':count asset(s) are accountable to this position.', ['count' => $counts['assets']]);
+            $warnings[] = __(':count asset(s) are assigned to this position.', ['count' => $counts['assets']]);
         }
 
         if ($counts['bookings'] > 0) {
-            $warnings[] = __(':count booking(s) reference this position.', ['count' => $counts['bookings']]);
+            $warnings[] = __(':count booking(s) are linked to this position.', ['count' => $counts['bookings']]);
         }
 
         if ($counts['requisitions'] > 0) {
-            $warnings[] = __(':count requisition(s) reference this position.', ['count' => $counts['requisitions']]);
+            $warnings[] = __(':count request(s) are linked to this position.', ['count' => $counts['requisitions']]);
         }
 
         if ($counts['handovers'] > 0) {
-            $warnings[] = __(':count handover record(s) reference this position.', ['count' => $counts['handovers']]);
+            $warnings[] = __(':count handover(s) are linked to this position.', ['count' => $counts['handovers']]);
         }
 
         if ($counts['stock_movements'] > 0) {
-            $warnings[] = __(':count stock movement(s) reference this position.', ['count' => $counts['stock_movements']]);
+            $warnings[] = __(':count stock change(s) are linked to this position.', ['count' => $counts['stock_movements']]);
         }
 
         return $warnings;
     }
 
-    public function canDeletePosition(Position $position): bool
+    /**
+     * @param  array<string, int>|null  $counts
+     */
+    public function canDeletePosition(Position $position, ?array $counts = null): bool
     {
-        $counts = $this->positionCounts($position);
+        if ($counts !== null) {
+            return $counts['users'] === 0 && $counts['assets'] === 0;
+        }
 
-        return $counts['users'] === 0 && $counts['assets'] === 0;
+        return ! $position->users()->exists() && ! $position->assets()->exists();
     }
 
     public function canDeactivatePosition(Position $position): bool
@@ -142,24 +152,28 @@ class MasterDataUsageService
     }
 
     /**
+     * @param  array<string, int>|null  $counts
      * @return array<int, string>
      */
-    public function referenceWarnings(Category|Origin $reference): array
+    public function referenceWarnings(Category|Origin $reference, ?array $counts = null): array
     {
-        $products = $reference->products()->count();
+        $products = $counts['products'] ?? $reference->products()->count();
 
         if ($products === 0) {
             return [];
         }
 
         return [
-            __(':count product(s) use this reference value.', ['count' => $products]),
+            __(':count product(s) use this record.', ['count' => $products]),
         ];
     }
 
-    public function canDeleteReference(Category|Origin $reference): bool
+    /**
+     * @param  array<string, int>|null  $counts
+     */
+    public function canDeleteReference(Category|Origin $reference, ?array $counts = null): bool
     {
-        return $reference->products()->count() === 0;
+        return ($counts['products'] ?? $reference->products()->count()) === 0;
     }
 
     /**

@@ -128,9 +128,9 @@ class ForecastPresenter
     public function methodOptions(): array
     {
         return [
-            ['value' => 'moving_average', 'label' => __('Moving average')],
-            ['value' => 'exponential_smoothing', 'label' => __('Exponential smoothing')],
-            ['value' => 'seasonal', 'label' => __('Seasonal pattern')],
+            ['value' => 'moving_average', 'label' => __('Simple average')],
+            ['value' => 'exponential_smoothing', 'label' => __('Recent trend')],
+            ['value' => 'seasonal', 'label' => __('Weekly pattern')],
         ];
     }
 }

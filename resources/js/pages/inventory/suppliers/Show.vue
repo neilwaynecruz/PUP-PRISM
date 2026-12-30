@@ -20,7 +20,9 @@ import {
 } from 'lucide-vue-next';
 import AdminCodeBadge from '@/components/admin/AdminCodeBadge.vue';
 import AdminStatusBadge from '@/components/admin/AdminStatusBadge.vue';
+import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import { formatPhilippinePeso } from '@/lib/utils';
 import { show as productsShow } from '@/routes/inventory/products';
 import { show as purchaseOrdersShow } from '@/routes/inventory/purchase-orders';
@@ -79,9 +81,8 @@ defineOptions({
     name: 'InventorySupplierShowPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: suppliersIndex() },
             { title: 'Suppliers', href: suppliersIndex() },
-            { title: 'View', href: suppliersIndex() },
+            { title: 'Details', href: suppliersIndex() },
         ],
     },
 });
@@ -89,8 +90,8 @@ defineOptions({
 function stockPill(product: ProductRow): { label: string; tone: string } {
     if (product.type !== 'consumable') {
         return {
-            label: 'Asset tracked',
-            tone: 'border-slate-500/20 bg-slate-500/10 text-slate-700 dark:text-slate-300',
+            label: statusLabel(product.type),
+            tone: 'border-border bg-muted text-muted-foreground',
         };
     }
 
@@ -100,20 +101,20 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
     if (onHand <= 0) {
         return {
             label: 'Out of stock',
-            tone: 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300',
+            tone: 'border-status-danger/25 bg-status-danger/10 text-status-danger',
         };
     }
 
     if (onHand <= threshold) {
         return {
             label: 'Low stock',
-            tone: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+            tone: 'border-status-warning/25 bg-status-warning/10 text-status-warning',
         };
     }
 
     return {
         label: 'In stock',
-        tone: 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+        tone: 'border-status-success/25 bg-status-success/10 text-status-success',
     };
 }
 </script>
@@ -121,73 +122,60 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
 <template>
     <Head :title="supplier.name" />
 
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="supplier-show-page"
-    >
+    <div class="prism-page" data-testid="supplier-show-page">
         <!-- Top Navigation & Action Header -->
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1">
+        <div class="prism-page-header">
+            <div class="min-w-0 space-y-2">
                 <div class="flex items-center gap-2">
                     <Button
                         variant="ghost"
                         size="sm"
                         as-child
-                        class="-ml-2 h-8 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        class="-ml-3 text-muted-foreground hover:text-foreground"
                     >
                         <Link :href="suppliersIndex()">
-                            <ArrowLeft class="h-3.5 w-3.5" />
+                            <ArrowLeft class="size-4" />
                             Back to suppliers
                         </Link>
                     </Button>
                 </div>
-                <div class="flex items-center gap-2.5">
-                    <h1
-                        class="text-xl font-bold tracking-tight text-foreground sm:text-2xl"
-                    >
-                        {{ supplier.name }}
-                    </h1>
+                <div class="flex flex-wrap items-center gap-3">
+                    <Heading
+                        variant="small"
+                        :title="supplier.name"
+                        class="min-w-0 wrap-break-word"
+                    />
                     <AdminStatusBadge :active="supplier.is_active" />
                 </div>
                 <p
                     v-if="supplier.contact_person"
-                    class="flex items-center gap-1.5 text-xs text-muted-foreground"
+                    class="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground"
                 >
-                    <User class="h-3.5 w-3.5 text-muted-foreground/70" />
-                    Contact:
-                    <span class="font-medium text-foreground">{{
-                        supplier.contact_person
-                    }}</span>
+                    <User class="size-4 shrink-0" />
+                    Contact person:
+                    <span
+                        class="min-w-0 font-medium wrap-break-word text-foreground"
+                        >{{ supplier.contact_person }}</span
+                    >
                 </p>
             </div>
 
-            <div class="flex items-center gap-2">
-                <Button
-                    v-if="can.edit"
-                    as-child
-                    size="sm"
-                    class="h-9 gap-1.5 rounded-lg px-3 text-xs"
-                >
+            <div class="prism-actions">
+                <Button v-if="can.edit" as-child>
                     <Link :href="suppliersEdit(supplier.id)">
-                        <Pencil class="h-3.5 w-3.5" />
-                        Edit supplier
+                        <Pencil class="size-4" />
+                        Edit
                     </Link>
                 </Button>
             </div>
         </div>
 
         <!-- Metric Stat Cards -->
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <!-- Email -->
-            <div
-                class="flex items-start gap-3.5 rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
-                <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-blue-500/20 bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                >
-                    <Mail class="h-5 w-5" />
+            <div class="prism-panel prism-panel-body flex items-start gap-3">
+                <div class="prism-icon-box">
+                    <Mail class="size-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="text-xs font-medium text-muted-foreground">
@@ -195,6 +183,7 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                     </div>
                     <div
                         class="mt-0.5 truncate text-sm font-semibold text-foreground"
+                        :title="supplier.email ?? undefined"
                     >
                         <a
                             v-if="supplier.email"
@@ -203,26 +192,23 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                         >
                             {{ supplier.email }}
                         </a>
-                        <span v-else class="text-muted-foreground/60">—</span>
+                        <span v-else class="text-muted-foreground">—</span>
                     </div>
                 </div>
             </div>
 
             <!-- Phone -->
-            <div
-                class="flex items-start gap-3.5 rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
-                <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                >
-                    <Phone class="h-5 w-5" />
+            <div class="prism-panel prism-panel-body flex items-start gap-3">
+                <div class="prism-icon-box">
+                    <Phone class="size-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="text-xs font-medium text-muted-foreground">
                         Phone number
                     </div>
                     <div
-                        class="mt-0.5 truncate text-sm font-semibold text-foreground"
+                        class="mt-0.5 truncate text-sm font-semibold text-foreground tabular-nums"
+                        :title="supplier.phone ?? undefined"
                     >
                         <a
                             v-if="supplier.phone"
@@ -231,25 +217,23 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                         >
                             {{ supplier.phone }}
                         </a>
-                        <span v-else class="text-muted-foreground/60">—</span>
+                        <span v-else class="text-muted-foreground">—</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Lead Time -->
-            <div
-                class="flex items-start gap-3.5 rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
-                <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400"
-                >
-                    <Clock class="h-5 w-5" />
+            <!-- Delivery Time -->
+            <div class="prism-panel prism-panel-body flex items-start gap-3">
+                <div class="prism-icon-box">
+                    <Clock class="size-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="text-xs font-medium text-muted-foreground">
-                        Lead time
+                        Delivery time
                     </div>
-                    <div class="mt-0.5 text-sm font-semibold text-foreground">
+                    <div
+                        class="mt-0.5 text-sm font-semibold text-foreground tabular-nums"
+                    >
                         {{
                             supplier.lead_time_days !== null
                                 ? `${supplier.lead_time_days} ${supplier.lead_time_days === 1 ? 'day' : 'days'}`
@@ -260,17 +244,13 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
             </div>
 
             <!-- Status / Activity -->
-            <div
-                class="flex items-start gap-3.5 rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
-                <div
-                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                >
-                    <Activity class="h-5 w-5" />
+            <div class="prism-panel prism-panel-body flex items-start gap-3">
+                <div class="prism-icon-box">
+                    <Activity class="size-5" />
                 </div>
                 <div class="min-w-0 flex-1">
                     <div class="text-xs font-medium text-muted-foreground">
-                        Record status
+                        Status
                     </div>
                     <div class="mt-1 flex items-center">
                         <AdminStatusBadge :active="supplier.is_active" />
@@ -279,57 +259,60 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
             </div>
         </div>
 
-        <!-- 2 Column Layout: Assigned Products & Recent Purchase Orders -->
-        <div class="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-            <!-- Assigned Products -->
-            <div
-                class="flex flex-col rounded-xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <Package class="h-4 w-4 text-primary" />
-                        <h2
-                            class="text-sm font-bold tracking-tight text-foreground uppercase"
-                        >
-                            Assigned products
-                        </h2>
-                        <span
-                            class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-                        >
-                            {{ products.length }}
-                        </span>
-                    </div>
+        <!-- 2 Column Layout: Products & Recent Purchase Orders -->
+        <div
+            class="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
+        >
+            <!-- Products -->
+            <div class="prism-panel prism-panel-body flex flex-col">
+                <div class="mb-4 flex items-center gap-2">
+                    <Package class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title min-w-0">Products</h2>
+                    <span
+                        class="prism-pill border-primary/20 bg-primary/10 text-primary"
+                    >
+                        {{ products.length }}
+                    </span>
                 </div>
 
                 <div
                     v-if="products.length === 0"
-                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/70 py-10 text-center"
+                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-4 py-10 text-center"
                 >
-                    <Package class="h-8 w-8 text-muted-foreground/40" />
-                    <p class="mt-2 text-xs font-medium text-muted-foreground">
-                        No products are assigned to this supplier yet.
+                    <Package class="size-8 text-muted-foreground" />
+                    <p class="mt-3 text-sm font-semibold text-foreground">
+                        No products yet
+                    </p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Select this supplier when you add or edit a product to
+                        see it here.
                     </p>
                 </div>
 
-                <div v-else class="grid gap-3">
+                <div v-else class="grid grid-cols-1 gap-3">
                     <div
                         v-for="product in products"
                         :key="product.id"
-                        class="group flex flex-col justify-between rounded-lg border border-border/60 bg-muted/20 p-3.5 transition duration-150 hover:border-primary/40 hover:bg-muted/40"
+                        class="group flex min-w-0 flex-col justify-between rounded-lg border border-border bg-muted/20 p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
                     >
-                        <div class="flex items-start justify-between gap-3">
+                        <div
+                            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                        >
                             <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2">
-                                    <AdminCodeBadge :value="product.sku" />
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <AdminCodeBadge
+                                        :value="product.sku"
+                                        :title="`Product code: ${product.sku}`"
+                                    />
                                     <span
-                                        class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[0.7rem] font-semibold"
+                                        class="prism-pill"
                                         :class="stockPill(product).tone"
                                     >
                                         {{ stockPill(product).label }}
                                     </span>
                                 </div>
                                 <h3
-                                    class="mt-2 truncate font-semibold text-foreground transition-colors group-hover:text-primary"
+                                    class="mt-2 font-semibold wrap-break-word text-foreground transition-colors group-hover:text-primary"
                                 >
                                     {{ product.name }}
                                 </h3>
@@ -338,19 +321,19 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                                 variant="ghost"
                                 size="sm"
                                 as-child
-                                class="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                class="text-muted-foreground hover:text-foreground max-sm:border max-sm:border-border"
                             >
                                 <Link :href="productsShow(product.id)">
-                                    <Eye class="h-3.5 w-3.5" />
-                                    <span>View</span>
+                                    <Eye class="size-4" />
+                                    <span>View details</span>
                                 </Link>
                             </Button>
                         </div>
 
                         <div
-                            class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/40 pt-2 text-xs text-muted-foreground"
+                            class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground"
                         >
-                            <span
+                            <span class="min-w-0 wrap-break-word"
                                 >Category:
                                 <strong class="text-foreground">{{
                                     product.category ?? '—'
@@ -358,20 +341,26 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                             >
                             <span
                                 >Default price:
-                                <strong class="font-mono text-foreground">{{
-                                    product.unit_price !== null
-                                        ? formatPhilippinePeso(
-                                              product.unit_price,
-                                          )
-                                        : '—'
-                                }}</strong></span
+                                <strong
+                                    class="font-mono text-foreground tabular-nums"
+                                    >{{
+                                        product.unit_price !== null
+                                            ? formatPhilippinePeso(
+                                                  product.unit_price,
+                                              )
+                                            : '—'
+                                    }}</strong
+                                ></span
                             >
-                            <span v-if="product.type === 'consumable'">
-                                On hand:
+                            <span
+                                v-if="product.type === 'consumable'"
+                                class="tabular-nums"
+                            >
+                                In stock:
                                 <strong class="text-foreground">{{
                                     product.on_hand_qty ?? 0
                                 }}</strong>
-                                / reorder at
+                                · Reorder level:
                                 {{ product.reorder_threshold ?? 0 }}
                             </span>
                         </div>
@@ -380,55 +369,63 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
             </div>
 
             <!-- Recent Purchase Orders -->
-            <div
-                class="flex flex-col rounded-xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-2">
-                        <ShoppingCart class="h-4 w-4 text-primary" />
-                        <h2
-                            class="text-sm font-bold tracking-tight text-foreground uppercase"
-                        >
-                            Recent purchase orders
-                        </h2>
-                        <span
-                            class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-                        >
-                            {{ recentPurchaseOrders.length }}
-                        </span>
-                    </div>
+            <div class="prism-panel prism-panel-body flex flex-col">
+                <div class="mb-4 flex items-center gap-2">
+                    <ShoppingCart class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title min-w-0">
+                        Recent purchase orders
+                    </h2>
+                    <span
+                        class="prism-pill border-primary/20 bg-primary/10 text-primary"
+                    >
+                        {{ recentPurchaseOrders.length }}
+                    </span>
                 </div>
 
                 <div
                     v-if="recentPurchaseOrders.length === 0"
-                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/70 py-10 text-center"
+                    class="flex flex-col items-center justify-center rounded-lg border border-dashed border-border px-4 py-10 text-center"
                 >
-                    <ShoppingCart class="h-8 w-8 text-muted-foreground/40" />
-                    <p class="mt-2 text-xs font-medium text-muted-foreground">
-                        No purchase orders recorded yet.
+                    <ShoppingCart class="size-8 text-muted-foreground" />
+                    <p class="mt-3 text-sm font-semibold text-foreground">
+                        No purchase orders yet
+                    </p>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        {{
+                            can.createPurchaseOrder
+                                ? 'Go to Purchase orders to create one for this supplier.'
+                                : 'Purchase orders for this supplier will appear here.'
+                        }}
                     </p>
                 </div>
 
-                <div v-else class="grid gap-3">
+                <div v-else class="grid grid-cols-1 gap-3">
                     <div
                         v-for="purchaseOrder in recentPurchaseOrders"
                         :key="purchaseOrder.id"
-                        class="group flex flex-col justify-between rounded-lg border border-border/60 bg-muted/20 p-3.5 transition duration-150 hover:border-primary/40 hover:bg-muted/40"
+                        class="group flex min-w-0 flex-col justify-between rounded-lg border border-border bg-muted/20 p-4 transition-colors hover:border-primary/40 hover:bg-muted/40"
                     >
-                        <div class="flex items-start justify-between gap-3">
+                        <div
+                            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                        >
                             <div class="min-w-0 flex-1">
-                                <div class="flex items-center gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <AdminCodeBadge
                                         :value="purchaseOrder.po_number"
+                                        :title="`Order number: ${purchaseOrder.po_number}`"
                                     />
                                     <span
-                                        class="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 text-[0.7rem] font-semibold text-foreground"
+                                        class="prism-pill border-border bg-muted text-foreground"
                                     >
-                                        {{ purchaseOrder.status_label }}
+                                        {{
+                                            statusLabel(
+                                                purchaseOrder.status_label,
+                                            )
+                                        }}
                                     </span>
                                 </div>
                                 <div
-                                    class="mt-2 text-sm font-semibold text-foreground"
+                                    class="mt-2 text-sm font-semibold text-foreground tabular-nums"
                                 >
                                     {{
                                         formatPhilippinePeso(
@@ -441,24 +438,25 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                                 variant="ghost"
                                 size="sm"
                                 as-child
-                                class="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                class="text-muted-foreground hover:text-foreground max-sm:border max-sm:border-border"
                             >
                                 <Link
                                     :href="purchaseOrdersShow(purchaseOrder.id)"
                                 >
-                                    <span>Open</span>
-                                    <ArrowUpRight class="h-3.5 w-3.5" />
+                                    <span>View details</span>
+                                    <ArrowUpRight class="size-4" />
                                 </Link>
                             </Button>
                         </div>
 
                         <!-- Progress Bar -->
-                        <div class="mt-3 space-y-1">
+                        <div class="mt-3 space-y-1.5">
                             <div
-                                class="flex justify-between text-[0.7rem] text-muted-foreground"
+                                class="flex justify-between gap-2 text-xs text-muted-foreground"
                             >
-                                <span>Fulfilled:</span>
-                                <span class="font-semibold text-foreground"
+                                <span>Received</span>
+                                <span
+                                    class="font-semibold text-foreground tabular-nums"
                                     >{{ purchaseOrder.progress_pct }}%</span
                                 >
                             </div>
@@ -486,40 +484,45 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                 supplier.payment_terms ||
                 supplier.notes
             "
-            class="rounded-xl border border-border/70 bg-card p-5 shadow-xs"
+            class="prism-panel prism-panel-body"
         >
-            <div
-                class="mb-4 flex items-center gap-2 text-xs font-bold tracking-tight text-foreground uppercase"
-            >
-                <Building2 class="h-4 w-4 text-primary" />
-                Additional vendor details
+            <div class="prism-section-title mb-4 flex items-center gap-2">
+                <Building2 class="size-4 shrink-0 text-primary" />
+                More details
             </div>
-            <div class="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+            <div
+                class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 xl:grid-cols-4"
+            >
                 <div
                     v-if="supplier.address"
-                    class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                    class="min-w-0 rounded-lg border border-border bg-muted/20 p-4"
                 >
                     <div
-                        class="flex items-center gap-1.5 font-medium text-muted-foreground"
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     >
-                        <MapPin class="h-3.5 w-3.5 text-primary" />
-                        Office address
+                        <MapPin class="size-4 shrink-0 text-primary" />
+                        Address
                     </div>
-                    <div class="mt-1 font-semibold text-foreground">
+                    <div
+                        class="mt-1 font-medium wrap-break-word whitespace-pre-line text-foreground"
+                    >
                         {{ supplier.address }}
                     </div>
                 </div>
                 <div
                     v-if="supplier.website"
-                    class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                    class="min-w-0 rounded-lg border border-border bg-muted/20 p-4"
                 >
                     <div
-                        class="flex items-center gap-1.5 font-medium text-muted-foreground"
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     >
-                        <Globe class="h-3.5 w-3.5 text-primary" />
+                        <Globe class="size-4 shrink-0 text-primary" />
                         Website
                     </div>
-                    <div class="mt-1 truncate font-semibold text-foreground">
+                    <div
+                        class="mt-1 truncate font-medium text-foreground"
+                        :title="supplier.website"
+                    >
                         <a
                             :href="supplier.website"
                             target="_blank"
@@ -532,29 +535,33 @@ function stockPill(product: ProductRow): { label: string; tone: string } {
                 </div>
                 <div
                     v-if="supplier.payment_terms"
-                    class="rounded-lg border border-border/50 bg-muted/20 p-3"
+                    class="min-w-0 rounded-lg border border-border bg-muted/20 p-4"
                 >
                     <div
-                        class="flex items-center gap-1.5 font-medium text-muted-foreground"
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     >
-                        <CreditCard class="h-3.5 w-3.5 text-primary" />
+                        <CreditCard class="size-4 shrink-0 text-primary" />
                         Payment terms
                     </div>
-                    <div class="mt-1 font-semibold text-foreground">
+                    <div
+                        class="mt-1 font-medium wrap-break-word text-foreground"
+                    >
                         {{ supplier.payment_terms }}
                     </div>
                 </div>
                 <div
                     v-if="supplier.notes"
-                    class="rounded-lg border border-border/50 bg-muted/20 p-3 sm:col-span-2 lg:col-span-1"
+                    class="min-w-0 rounded-lg border border-border bg-muted/20 p-4 sm:col-span-2 xl:col-span-1"
                 >
                     <div
-                        class="flex items-center gap-1.5 font-medium text-muted-foreground"
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
                     >
-                        <FileText class="h-3.5 w-3.5 text-primary" />
-                        Remarks / Notes
+                        <FileText class="size-4 shrink-0 text-primary" />
+                        Notes
                     </div>
-                    <div class="mt-1 font-semibold text-foreground">
+                    <div
+                        class="mt-1 font-medium wrap-break-word whitespace-pre-line text-foreground"
+                    >
                         {{ supplier.notes }}
                     </div>
                 </div>

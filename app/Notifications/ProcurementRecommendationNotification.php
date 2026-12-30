@@ -33,22 +33,52 @@ class ProcurementRecommendationNotification extends Notification implements Shou
         return NotificationEventType::ProcurementRecommendation->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Supply Officer');
         $url = route('inventory.forecasting.show', $this->product);
+        $daysLabel = trans_choice(
+            '{1} 1 day|[2,*] :count days',
+            $this->predictedDaysUntilStockout,
+            ['count' => $this->predictedDaysUntilStockout],
+        );
+        $qtyLabel = trans_choice(
+            '{1} 1 unit|[2,*] :count units',
+            $this->recommendedReorderQty,
+            ['count' => $this->recommendedReorderQty],
+        );
 
         return (new MailMessage)
-            ->subject(__('Procurement recommendation: :sku forecast stockout', ['sku' => $this->product->sku]))
-            ->line(__('Product :name (:sku) is forecast to stock out in :days day(s) while still above its reorder threshold.', [
+            ->subject(__('Restocking suggestion: :name (:sku)', [
                 'name' => $this->product->name,
                 'sku' => $this->product->sku,
-                'days' => $this->predictedDaysUntilStockout,
             ]))
-            ->line(__('Recommended reorder quantity: :qty unit(s).', [
-                'qty' => $this->recommendedReorderQty,
-            ]))
-            ->action(__('Review forecast'), $url)
-            ->line(__('Consider generating draft purchase orders before stock drops below the reorder threshold.'));
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('Review Demand Forecast'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Demand Forecast'),
+                'tone' => $this->predictedDaysUntilStockout <= 7 ? 'danger' : 'warning',
+                'preheader' => __(':name (:sku) is projected to run out in :days.', ['name' => $this->product->name, 'sku' => $this->product->sku, 'days' => $daysLabel]),
+                'headline' => __('Early restocking recommended'),
+                'introLines' => [
+                    __('Based on recent campus usage trends, :name (:sku) is still above its reorder threshold but is projected to run out of stock in :days.', [
+                        'name' => $this->product->name,
+                        'sku' => $this->product->sku,
+                        'days' => $daysLabel,
+                    ]),
+                    __('Consider creating a draft purchase order now so replacement stock arrives before current supplies are depleted.'),
+                ],
+                'detailsHeading' => __('Forecast Summary'),
+                'details' => [
+                    __('Item Name') => $this->product->name,
+                    __('Product Code (SKU)') => $this->product->sku,
+                    __('Projected Days Until Stockout') => $daysLabel,
+                    __('Recommended Order Quantity') => $qtyLabel,
+                ],
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -63,8 +93,8 @@ class ProcurementRecommendationNotification extends Notification implements Shou
             'type' => 'inventory.procurement-recommendation',
             'category' => 'inventory',
             'severity' => 'warning',
-            'title' => __('Forecast procurement recommendation'),
-            'message' => __(':sku may stock out in :days day(s). Reorder :qty unit(s).', [
+            'title' => __('Restocking suggestion'),
+            'message' => __(':sku may run out of stock in :days day(s). Reorder :qty unit(s).', [
                 'sku' => $this->product->sku,
                 'days' => $this->predictedDaysUntilStockout,
                 'qty' => $this->recommendedReorderQty,

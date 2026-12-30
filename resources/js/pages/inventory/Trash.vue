@@ -1,8 +1,6 @@
 <script setup lang="ts">
-defineOptions({ name: 'InventoryTrashPage' });
-
 import { Head, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -16,7 +14,15 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { statusLabel } from '@/lib/statusLabels';
 import { trash as inventoryTrash } from '@/routes/inventory';
+
+defineOptions({
+    name: 'InventoryTrashPage',
+    layout: {
+        breadcrumbs: [{ title: 'Trash', href: inventoryTrash() }],
+    },
+});
 
 type PaginationLink = { url: string | null; label: string; active: boolean };
 
@@ -43,40 +49,85 @@ const props = defineProps<{
     items: Paginated<TrashItem>;
 }>();
 
-const search = ref(props.filters.search ?? '');
-const type = ref(props.filters.type ?? '');
+const search = shallowRef(props.filters.search ?? '');
+const type = shallowRef(props.filters.type ?? '');
+
+const dateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+});
 
 function formatDateTime(iso: string | null): string {
     if (!iso) {
         return '—';
     }
 
-    const d = new Date(iso);
-
-    return d.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-    });
+    return dateTimeFormatter.format(new Date(iso));
 }
 
 const hasActiveFilters = computed(
     () => search.value !== '' || type.value !== '',
 );
 
-watch([search, type], () => {
+const isFiltered = computed(() =>
+    Boolean(props.filters.search || props.filters.type),
+);
+const emptyTitle = computed(() =>
+    isFiltered.value ? 'No matching records' : 'Trash is empty',
+);
+const emptyDescription = computed(() =>
+    isFiltered.value
+        ? 'Try a different search or clear your filters.'
+        : 'Products, bookings, and requests you move to trash will appear here.',
+);
+
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function submitTrashFilters(): void {
     router.get(
         inventoryTrash.url(),
         { search: search.value, type: type.value },
-        { preserveState: true, preserveScroll: true, replace: true },
+        {
+            only: ['items', 'filters'],
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+        },
     );
+}
+
+watch(search, () => {
+    if (searchDebounceTimer !== null) {
+        clearTimeout(searchDebounceTimer);
+    }
+
+    searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        submitTrashFilters();
+    }, 250);
 });
 
-const selectedItem = ref<TrashItem | null>(null);
-const dialogOpen = ref(false);
+watch(type, () => {
+    if (searchDebounceTimer !== null) {
+        clearTimeout(searchDebounceTimer);
+        searchDebounceTimer = null;
+    }
+
+    submitTrashFilters();
+});
+
+onBeforeUnmount(() => {
+    if (searchDebounceTimer !== null) {
+        clearTimeout(searchDebounceTimer);
+    }
+});
+
+const selectedItem = shallowRef<TrashItem | null>(null);
+const dialogOpen = shallowRef(false);
 
 function openRestoreDialog(item: TrashItem): void {
     selectedItem.value = item;
@@ -100,16 +151,44 @@ function confirmRestore(): void {
     );
 }
 
+function typeLabel(itemType: string): string {
+    return itemType === 'requisition' ? 'Request' : statusLabel(itemType);
+}
+
+function itemLabel(item: TrashItem): string {
+    if (item.type === 'requisition') {
+        return item.label.replace(/^Requisition #/, 'Request #');
+    }
+
+    if (item.type === 'booking') {
+        const separator = item.label.lastIndexOf(' — ');
+
+        if (separator !== -1) {
+            return `${item.label.slice(0, separator)} — ${statusLabel(item.label.slice(separator + 3))}`;
+        }
+    }
+
+    return item.label;
+}
+
+function itemDetails(item: TrashItem): string {
+    if (!item.meta) {
+        return '—';
+    }
+
+    return item.type === 'booking' ? item.meta : statusLabel(item.meta);
+}
+
 function typeBadgeClass(itemType: string): string {
     switch (itemType) {
         case 'product':
-            return 'bg-sky-500/10 text-sky-700 dark:text-sky-400';
+            return 'border-status-info/25 bg-status-info/10 text-status-info';
         case 'booking':
-            return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
+            return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
         case 'requisition':
-            return 'bg-amber-500/10 text-amber-700 dark:text-amber-400';
+            return 'border-primary/25 bg-primary/10 text-primary';
         default:
-            return 'bg-muted text-muted-foreground';
+            return 'border-border bg-muted text-muted-foreground';
     }
 }
 </script>
@@ -117,53 +196,45 @@ function typeBadgeClass(itemType: string): string {
 <template>
     <Head title="Trash" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
-        <div class="flex items-center justify-between">
+    <div class="prism-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
                 title="Trash"
-                description="All deleted items across inventory."
+                description="Find deleted products, bookings, and requests, and restore the ones you still need."
             />
         </div>
 
-        <fieldset
-            class="grid gap-3 rounded-xl border border-border/60 bg-card p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-3"
-        >
-            <legend class="sr-only">Filter deleted items</legend>
+        <fieldset class="prism-panel prism-toolbar p-4 sm:items-end sm:px-6">
+            <legend class="sr-only">Filter trash</legend>
             <label
-                class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+                class="grid min-w-0 gap-1.5 text-sm font-medium text-foreground sm:flex-1 sm:basis-64"
             >
-                Search deleted items
+                Search trash
                 <Input
                     v-model="search"
                     name="trash_search"
                     autocomplete="off"
-                    placeholder="Search deleted items..."
-                    class="min-h-11 rounded-lg text-sm sm:min-h-9"
+                    placeholder="Name or product code"
+                    class="rounded-lg"
                 />
             </label>
             <label
-                class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+                class="grid min-w-0 gap-1.5 text-sm font-medium text-foreground sm:w-52"
             >
-                Item type
-                <select
-                    v-model="type"
-                    name="trash_type"
-                    class="min-h-11 rounded-lg border border-input bg-background px-3 text-sm sm:min-h-9"
-                >
+                Record type
+                <select v-model="type" name="trash_type" class="prism-field">
                     <option value="">All types</option>
                     <option value="product">Products</option>
                     <option value="booking">Bookings</option>
-                    <option value="requisition">Requisitions</option>
+                    <option value="requisition">Requests</option>
                 </select>
             </label>
 
-            <div class="flex items-end">
+            <div v-if="hasActiveFilters" class="prism-actions">
                 <Button
-                    v-if="hasActiveFilters"
                     variant="ghost"
-                    size="sm"
-                    class="min-h-11 rounded-lg text-xs sm:min-h-9"
+                    class="sm:h-9"
                     @click="
                         search = '';
                         type = '';
@@ -177,60 +248,64 @@ function typeBadgeClass(itemType: string): string {
         <!-- Mobile Record Cards -->
         <div
             v-if="items.data.length"
-            class="grid gap-3 md:hidden"
+            class="grid grid-cols-1 gap-3 md:hidden"
             data-testid="trash-mobile-list"
         >
             <article
                 v-for="item in items.data"
                 :key="`mobile-${item.type}-${item.id}`"
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                class="prism-panel p-4"
             >
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="font-semibold break-words text-foreground">
-                            {{ item.label }}
+                        <h2
+                            class="font-semibold wrap-break-word text-foreground"
+                        >
+                            {{ itemLabel(item) }}
                         </h2>
                         <p
                             v-if="item.meta"
-                            class="mt-0.5 font-mono text-xs text-muted-foreground"
+                            class="mt-0.5 text-xs wrap-break-word text-muted-foreground"
+                            :class="{ 'font-mono': item.type === 'booking' }"
                         >
-                            {{ item.meta }}
+                            {{ itemDetails(item) }}
                         </p>
                     </div>
-                    <span
-                        class="inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase"
-                        :class="typeBadgeClass(item.type)"
-                    >
-                        {{ item.type }}
+                    <span class="prism-pill" :class="typeBadgeClass(item.type)">
+                        {{ typeLabel(item.type) }}
                     </span>
                 </div>
                 <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
-                    <div>
+                    <div class="min-w-0">
                         <dt class="text-xs text-muted-foreground">
-                            Deleted at
+                            Date deleted
                         </dt>
-                        <dd class="mt-0.5 text-xs text-foreground">
+                        <dd class="mt-0.5 text-sm text-foreground tabular-nums">
                             {{ formatDateTime(item.deleted_at) }}
                         </dd>
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <dt class="text-xs text-muted-foreground">
                             Deleted by
                         </dt>
-                        <dd class="mt-0.5 text-xs text-foreground">
+                        <dd
+                            class="mt-0.5 text-sm wrap-break-word text-foreground"
+                        >
                             {{ item.deleted_by?.name ?? '—' }}
                         </dd>
                     </div>
-                    <div class="col-span-2">
+                    <div class="col-span-2 min-w-0">
                         <dt class="text-xs text-muted-foreground">Reason</dt>
-                        <dd class="mt-0.5 text-xs text-foreground">
+                        <dd
+                            class="mt-0.5 text-sm wrap-break-word text-foreground"
+                        >
                             {{ item.deletion_reason ?? '—' }}
                         </dd>
                     </div>
                 </dl>
                 <Button
                     variant="outline"
-                    class="mt-4 min-h-11 w-full"
+                    class="mt-4 w-full"
                     @click="openRestoreDialog(item)"
                 >
                     Restore
@@ -239,89 +314,108 @@ function typeBadgeClass(itemType: string): string {
         </div>
         <div
             v-else
-            class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground md:hidden"
+            class="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted-foreground md:hidden"
         >
-            Trash is empty.
+            <p class="font-medium text-foreground">{{ emptyTitle }}</p>
+            <p class="mt-1">{{ emptyDescription }}</p>
         </div>
 
-        <div
-            class="hidden overflow-x-auto rounded-xl border border-border/60 bg-card shadow-sm md:block"
-        >
-            <table class="min-w-full text-sm">
-                <thead class="bg-muted/40 text-left">
-                    <tr
-                        class="text-xs font-semibold tracking-wider text-muted-foreground/80 uppercase [&>th]:px-4 [&>th]:py-3"
-                    >
-                        <th>Type</th>
-                        <th>Label</th>
-                        <th>Meta</th>
-                        <th>Deleted at</th>
-                        <th>Deleted by</th>
-                        <th>Reason</th>
-                        <th class="text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border/60">
-                    <tr v-if="items.data.length === 0">
-                        <td
-                            class="px-4 py-8 text-center text-sm text-muted-foreground"
-                            colspan="7"
-                        >
-                            Trash is empty.
-                        </td>
-                    </tr>
-                    <tr
-                        v-for="item in items.data"
-                        :key="item.type + '-' + item.id"
-                        class="[&>td]:px-4 [&>td]:py-3"
-                    >
-                        <td>
-                            <span
-                                class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase"
-                                :class="typeBadgeClass(item.type)"
+        <div class="prism-panel hidden overflow-hidden md:block">
+            <div class="prism-table-scroll">
+                <table :class="{ 'min-w-[880px]': items.data.length > 0 }">
+                    <thead class="text-left">
+                        <tr class="[&>th]:px-4 [&>th]:py-3">
+                            <th>Type</th>
+                            <th>Name</th>
+                            <th>Details</th>
+                            <th>Date deleted</th>
+                            <th>Deleted by</th>
+                            <th>Reason</th>
+                            <th class="text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        <tr v-if="items.data.length === 0">
+                            <td
+                                class="px-4 py-10 text-center text-sm text-muted-foreground"
+                                colspan="7"
                             >
-                                {{ item.type }}
-                            </span>
-                        </td>
-                        <td class="font-medium">{{ item.label }}</td>
-                        <td class="font-mono text-[11px] text-muted-foreground">
-                            {{ item.meta ?? '—' }}
-                        </td>
-                        <td class="text-muted-foreground">
-                            {{ formatDateTime(item.deleted_at) }}
-                        </td>
-                        <td class="text-muted-foreground">
-                            {{ item.deleted_by?.name ?? '—' }}
-                        </td>
-                        <td
-                            class="max-w-[200px] truncate text-muted-foreground"
-                            :title="item.deletion_reason ?? undefined"
+                                <p class="font-medium text-foreground">
+                                    {{ emptyTitle }}
+                                </p>
+                                <p class="mt-1">{{ emptyDescription }}</p>
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="item in items.data"
+                            :key="item.type + '-' + item.id"
+                            class="[&>td]:px-4 [&>td]:py-3"
                         >
-                            {{ item.deletion_reason ?? '—' }}
-                        </td>
-                        <td class="text-right">
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                class="h-8 rounded-lg text-xs"
-                                @click="openRestoreDialog(item)"
+                            <td>
+                                <span
+                                    class="prism-pill"
+                                    :class="typeBadgeClass(item.type)"
+                                >
+                                    {{ typeLabel(item.type) }}
+                                </span>
+                            </td>
+                            <td class="min-w-48 font-medium wrap-break-word">
+                                {{ itemLabel(item) }}
+                            </td>
+                            <td
+                                class="whitespace-nowrap text-muted-foreground"
+                                :class="{
+                                    'font-mono text-xs':
+                                        item.type === 'booking',
+                                }"
                             >
-                                Restore
-                            </Button>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                                {{ itemDetails(item) }}
+                            </td>
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
+                                {{ formatDateTime(item.deleted_at) }}
+                            </td>
+                            <td class="text-muted-foreground">
+                                {{ item.deleted_by?.name ?? '—' }}
+                            </td>
+                            <td
+                                class="max-w-[240px] truncate text-muted-foreground"
+                                :title="item.deletion_reason ?? undefined"
+                            >
+                                {{ item.deletion_reason ?? '—' }}
+                            </td>
+                            <td class="text-right">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    @click="openRestoreDialog(item)"
+                                >
+                                    Restore
+                                </Button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <Dialog v-model:open="dialogOpen">
             <DialogContent>
                 <DialogHeader class="space-y-3">
-                    <DialogTitle>Restore {{ selectedItem?.type }}?</DialogTitle>
-                    <DialogDescription>
-                        This will restore
-                        <strong>{{ selectedItem?.label }}</strong> back to the
-                        active list.
+                    <DialogTitle
+                        >Restore this
+                        {{
+                            selectedItem
+                                ? typeLabel(selectedItem.type).toLowerCase()
+                                : 'record'
+                        }}?</DialogTitle
+                    >
+                    <DialogDescription class="wrap-break-word">
+                        <strong>{{
+                            selectedItem ? itemLabel(selectedItem) : ''
+                        }}</strong>
+                        will leave the trash and return to its original list.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">

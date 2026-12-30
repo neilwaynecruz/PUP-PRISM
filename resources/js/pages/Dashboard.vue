@@ -18,6 +18,7 @@ import SystemAlertsPanel from '@/components/dashboard/SystemAlertsPanel.vue';
 import Heading from '@/components/Heading.vue';
 import ForecastWidget from '@/components/inventory/ForecastWidget.vue';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import { dashboard } from '@/routes';
 
 type Alert = { id: number; type: string; message: string; detected_at: string };
@@ -145,15 +146,21 @@ const canViewProcurement = computed(() => isAdmin.value || isSupplyHead.value);
 const canUseDateRange = computed(() => isAdmin.value || isSupplyHead.value);
 const dashboardDescription = computed(() => {
     if (isAdmin.value) {
-        return 'Review inventory activity, pending work, and items that may need attention.';
+        return 'See stock activity, pending approvals, and items that need your attention.';
     }
 
     if (isSupplyHead.value) {
-        return 'Track stock activity, requisitions, bookings, and open purchase orders.';
+        return 'Track stock levels, pending requests, and purchase orders.';
     }
 
-    return 'Review your requisitions, bookings, assigned assets, and pending handovers.';
+    return 'Check your requests, upcoming bookings, assigned assets, and handovers.';
 });
+
+const custodianPeriodLabel = computed(() =>
+    props.dateRange.from || props.dateRange.to
+        ? 'Grouped by status for the selected dates'
+        : 'Grouped by status for this month',
+);
 
 const pendingRequisitionsCount = computed(
     () =>
@@ -249,16 +256,9 @@ function formatDayCount(value: number | null): string {
     return `${value} ${value === 1 ? 'day' : 'days'}`;
 }
 
-function formatStatusLabel(value: string): string {
-    return value
-        .replace(/_/g, ' ')
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function chartAriaLabel(trend: TrendData, metric: string): string {
     if (trend.labels.length === 0 || trend.data.every((value) => value === 0)) {
-        return `${metric}: no activity in the selected date range.`;
+        return `${metric}: no activity in this date range.`;
     }
 
     return `${metric}: ${trend.labels
@@ -268,13 +268,13 @@ function chartAriaLabel(trend: TrendData, metric: string): string {
 
 function assetConditionChartLabel(): string {
     if (props.assetStatusCounts.labels.length === 0) {
-        return 'Asset conditions: no asset condition data is available.';
+        return 'Assets that need attention: no data available.';
     }
 
-    return `Asset conditions: ${props.assetStatusCounts.labels
+    return `Assets that need attention: ${props.assetStatusCounts.labels
         .map(
             (label, index) =>
-                `${formatStatusLabel(label)}, ${props.assetStatusCounts.data[index] ?? 0}`,
+                `${statusLabel(label)}, ${props.assetStatusCounts.data[index] ?? 0}`,
         )
         .join('; ')}.`;
 }
@@ -287,34 +287,61 @@ const assetStatusCanvas = ref<HTMLCanvasElement | null>(null);
 const receivingCanvas = ref<HTMLCanvasElement | null>(null);
 const issuingCanvas = ref<HTMLCanvasElement | null>(null);
 
-const chartColors = [
-    'hsl(222 65% 52%)',
-    'hsl(38 95% 55%)',
-    'hsl(152 65% 45%)',
-    'hsl(205 90% 55%)',
-    'hsl(260 70% 60%)',
-    'hsl(345 80% 58%)',
-    'hsl(43 90% 55%)',
-    'hsl(170 65% 45%)',
-];
-
-const chartHoverColors = [
-    'hsl(222 65% 62%)',
-    'hsl(38 95% 65%)',
-    'hsl(152 65% 55%)',
-    'hsl(205 90% 65%)',
-    'hsl(260 70% 70%)',
-    'hsl(345 80% 68%)',
-    'hsl(43 90% 65%)',
-    'hsl(170 65% 55%)',
-];
+function getThemeChartPalette(): string[] {
+    return [
+        getCssVar('--chart-1'),
+        getCssVar('--chart-2'),
+        getCssVar('--chart-3'),
+        getCssVar('--chart-4'),
+        getCssVar('--chart-5'),
+        getCssVar('--status-danger'),
+        getCssVar('--brand-gold'),
+        getCssVar('--status-info'),
+    ];
+}
 
 function getCssVar(name: string): string {
     return (
         getComputedStyle(document.documentElement)
             .getPropertyValue(name)
-            .trim() || '#000'
+            .trim() || '#7d1438'
     );
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+    const clean = hex.replace('#', '').trim();
+
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+        return hex;
+    }
+
+    const r = Number.parseInt(clean.slice(0, 2), 16);
+    const g = Number.parseInt(clean.slice(2, 4), 16);
+    const b = Number.parseInt(clean.slice(4, 6), 16);
+
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function createAreaGradient(
+    canvas: HTMLCanvasElement,
+    color: string,
+): CanvasGradient | string {
+    const context = canvas.getContext('2d');
+
+    if (!context) {
+        return hexToRgba(color, 0.14);
+    }
+
+    const gradient = context.createLinearGradient(
+        0,
+        0,
+        0,
+        canvas.height || 200,
+    );
+    gradient.addColorStop(0, hexToRgba(color, 0.14));
+    gradient.addColorStop(1, hexToRgba(color, 0.01));
+
+    return gradient;
 }
 
 function renderBarChart(
@@ -327,10 +354,8 @@ function renderBarChart(
     const textColor = getCssVar('--foreground');
     const gridColor = getCssVar('--border');
     const mutedColor = getCssVar('--muted-foreground');
-    const barColors = labels.map((_, i) => chartColors[i % chartColors.length]);
-    const barHoverColors = labels.map(
-        (_, i) => chartHoverColors[i % chartHoverColors.length],
-    );
+    const palette = getThemeChartPalette();
+    const barColors = labels.map((_, i) => palette[i % palette.length]);
 
     return new Chart(canvas, {
         type: 'bar',
@@ -341,11 +366,11 @@ function renderBarChart(
                     label,
                     data,
                     backgroundColor: barColors,
-                    hoverBackgroundColor: barHoverColors,
-                    borderRadius: 8,
+                    hoverBackgroundColor: barColors,
+                    borderRadius: 10,
                     borderSkipped: false,
-                    barPercentage: 0.6,
-                    categoryPercentage: 0.8,
+                    barPercentage: 0.58,
+                    categoryPercentage: 0.78,
                 },
             ],
         },
@@ -355,12 +380,12 @@ function renderBarChart(
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: getCssVar('--card'),
+                    backgroundColor: getCssVar('--popover'),
                     titleColor: textColor,
                     bodyColor: textColor,
                     borderColor: gridColor,
                     borderWidth: 1,
-                    cornerRadius: 8,
+                    cornerRadius: 10,
                     padding: 12,
                 },
             },
@@ -383,6 +408,7 @@ function renderBarChart(
                         color: mutedColor,
                         font: { family: "'Inter', sans-serif", size: 11 },
                         padding: 8,
+                        precision: 0,
                     },
                     grid: { color: gridColor, lineWidth: 1 },
                     border: { display: false },
@@ -420,11 +446,15 @@ function renderLineChart(
                     label,
                     data,
                     borderColor: color,
-                    backgroundColor: color.replace(')', ' / 0.1)'),
+                    borderWidth: 2.5,
+                    backgroundColor: createAreaGradient(canvas, color),
                     fill: true,
-                    tension: 0.4,
+                    tension: 0.38,
                     pointRadius: 3,
-                    pointHoverRadius: 5,
+                    pointHoverRadius: 6,
+                    pointBackgroundColor: getCssVar('--card'),
+                    pointBorderColor: color,
+                    pointBorderWidth: 2,
                 },
             ],
         },
@@ -434,12 +464,12 @@ function renderLineChart(
             plugins: {
                 legend: { display: false },
                 tooltip: {
-                    backgroundColor: getCssVar('--card'),
+                    backgroundColor: getCssVar('--popover'),
                     titleColor: textColor,
                     bodyColor: textColor,
                     borderColor: gridColor,
                     borderWidth: 1,
-                    cornerRadius: 8,
+                    cornerRadius: 10,
                     padding: 12,
                 },
             },
@@ -447,8 +477,9 @@ function renderLineChart(
                 x: {
                     ticks: {
                         color: mutedColor,
-                        font: { family: "'Inter', sans-serif", size: 10 },
+                        font: { family: "'Inter', sans-serif", size: 11 },
                         maxRotation: 45,
+                        maxTicksLimit: 10,
                     },
                     grid: { display: false },
                     border: { display: false },
@@ -459,6 +490,7 @@ function renderLineChart(
                         color: mutedColor,
                         font: { family: "'Inter', sans-serif", size: 11 },
                         padding: 8,
+                        precision: 0,
                     },
                     grid: { color: gridColor, lineWidth: 1 },
                     border: { display: false },
@@ -540,7 +572,9 @@ watch(
                 renderBarChart(
                     Chart,
                     assetStatusCanvas.value,
-                    props.assetStatusCounts.labels,
+                    props.assetStatusCounts.labels.map((label) =>
+                        statusLabel(label),
+                    ),
                     props.assetStatusCounts.data,
                     'Assets',
                 ),
@@ -555,7 +589,7 @@ watch(
                     props.receivingTrends.labels,
                     props.receivingTrends.data,
                     'Received',
-                    'hsl(152 65% 45%)',
+                    getCssVar('--chart-2'),
                 ),
             );
         }
@@ -567,13 +601,13 @@ watch(
                     issuingCanvas.value,
                     props.issuingTrends.labels,
                     props.issuingTrends.data,
-                    'Issued',
-                    'hsl(205 90% 55%)',
+                    'Released',
+                    getCssVar('--chart-1'),
                 ),
             );
         }
     },
-    { flush: 'post', deep: true },
+    { flush: 'post' },
 );
 
 function summaryEntries(
@@ -618,36 +652,40 @@ function isPresetActive(preset: 'today' | 'week' | 'month'): boolean {
 
 function presetButtonClass(preset: 'today' | 'week' | 'month'): string {
     return isPresetActive(preset)
-        ? 'border-primary/50 bg-primary/15 text-primary shadow-sm shadow-primary/10'
-        : 'border-border/70 bg-background/70 text-muted-foreground hover:border-primary/40 hover:bg-primary/10 hover:text-foreground';
+        ? 'border-foreground/30 bg-secondary text-foreground font-semibold dark:border-foreground/40 dark:bg-secondary'
+        : 'border-border bg-transparent text-muted-foreground hover:border-foreground/20 hover:bg-muted/60 hover:text-foreground';
 }
 
 function kpiCardClass(
     tone: 'blue' | 'amber' | 'rose' | 'purple' | 'cyan',
+    staggerIndex?: number,
 ): string {
     const tones = {
-        blue: 'border-border/70 border-t-blue-500/65 hover:border-blue-500/35',
-        amber: 'border-border/70 border-t-amber-500/65 hover:border-amber-500/35',
-        rose: 'border-border/70 border-t-rose-500/65 hover:border-rose-500/35',
-        purple: 'border-border/70 border-t-primary/70 hover:border-primary/35',
-        cyan: 'border-border/70 border-t-cyan-500/65 hover:border-cyan-500/35',
+        blue: 'border-border hover:border-foreground/25',
+        amber: 'border-border hover:border-foreground/25',
+        rose: 'border-border hover:border-foreground/25',
+        purple: 'border-border hover:border-foreground/25',
+        cyan: 'border-border hover:border-foreground/25',
     };
+    const staggerClass = staggerIndex
+        ? `prism-enter prism-stagger-${staggerIndex}`
+        : '';
 
-    return `group relative overflow-hidden rounded-2xl border border-t-2 bg-card p-4 shadow-xs transition-[border-color,box-shadow] duration-200 hover:shadow-sm ${tones[tone]}`;
+    return `group prism-surface-interactive flex min-w-0 flex-col justify-between rounded-xl border p-4 sm:p-5 ${staggerClass} ${tones[tone]}`;
 }
 
 function iconBubbleClass(
     tone: 'blue' | 'amber' | 'rose' | 'purple' | 'cyan',
 ): string {
     const tones = {
-        blue: 'bg-blue-500/15 text-blue-600 ring-blue-500/20 dark:text-blue-300',
-        amber: 'bg-amber-500/15 text-amber-600 ring-amber-500/20 dark:text-amber-300',
-        rose: 'bg-rose-500/15 text-rose-600 ring-rose-500/20 dark:text-rose-300',
-        purple: 'bg-primary/15 text-primary ring-primary/20',
-        cyan: 'bg-cyan-500/15 text-cyan-600 ring-cyan-500/20 dark:text-cyan-300',
+        blue: 'bg-muted/70 text-status-info',
+        amber: 'bg-muted/70 text-status-warning',
+        rose: 'bg-muted/70 text-status-danger',
+        purple: 'bg-muted/70 text-primary',
+        cyan: 'bg-muted/70 text-chart-2',
     };
 
-    return `flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${tones[tone]}`;
+    return `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/70 ${tones[tone]}`;
 }
 
 function summaryToneClass(key: string): string {
@@ -658,7 +696,7 @@ function summaryToneClass(key: string): string {
         value.includes('completed') ||
         value.includes('received')
     ) {
-        return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        return 'border-status-success/25 bg-status-success/10 text-status-success';
     }
 
     if (
@@ -667,7 +705,7 @@ function summaryToneClass(key: string): string {
         value.includes('requested') ||
         value.includes('draft')
     ) {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
     }
 
     if (
@@ -676,7 +714,7 @@ function summaryToneClass(key: string): string {
         value.includes('condemned') ||
         value.includes('unserviceable')
     ) {
-        return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
     }
 
     if (
@@ -684,29 +722,27 @@ function summaryToneClass(key: string): string {
         value.includes('partial') ||
         value.includes('issued')
     ) {
-        return 'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+        return 'border-status-info/25 bg-status-info/10 text-status-info';
     }
 
-    return 'border-slate-500/20 bg-slate-500/10 text-slate-700 dark:text-slate-300';
+    return 'border-border bg-muted/60 text-muted-foreground';
 }
 </script>
 
 <template>
     <Head title="Dashboard" />
 
-    <div
-        data-testid="dashboard-page"
-        class="mx-auto flex h-full w-full max-w-400 flex-1 flex-col gap-5 overflow-x-hidden bg-muted/15 p-4 sm:gap-6 sm:p-6 dark:bg-background"
-    >
+    <div data-testid="dashboard-page" class="prism-page flex-1">
+        <!-- Editorial Masthead -->
         <div
-            class="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:flex-row sm:items-start sm:justify-between"
+            class="prism-enter prism-page-header border-b border-border pb-5 sm:pb-6"
         >
-            <div>
-                <div
-                    class="mb-2 text-xs font-medium tracking-wide text-muted-foreground"
+            <div class="min-w-0">
+                <p
+                    class="mb-1.5 text-xs font-semibold tracking-wide text-brand-gold"
                 >
-                    Operational overview
-                </div>
+                    PUP San Juan Campus
+                </p>
                 <Heading
                     variant="small"
                     title="Dashboard"
@@ -714,33 +750,23 @@ function summaryToneClass(key: string): string {
                 />
             </div>
 
-            <div v-if="props.exportUrls" class="flex flex-wrap gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="rounded-xl border-primary/25 bg-primary/8 text-primary shadow-xs transition-colors hover:border-primary/45 hover:bg-primary/12"
-                >
+            <div v-if="props.exportUrls" class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
                     <a
                         :href="props.exportUrls.assetConditionsCsv"
                         class="gap-2"
                     >
                         <Download aria-hidden="true" class="h-3.5 w-3.5" />
-                        Download Asset Report (CSV)
+                        Export asset report (CSV)
                     </a>
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="rounded-xl border-brand-gold/30 bg-brand-gold/8 text-brand-gold shadow-xs transition-colors hover:border-brand-gold/50 hover:bg-brand-gold/12"
-                >
+                <Button variant="outline" size="sm" as-child>
                     <a
                         :href="props.exportUrls.assetConditionsPdf"
                         class="gap-2"
                     >
                         <Download aria-hidden="true" class="h-3.5 w-3.5" />
-                        Download Asset Report (PDF)
+                        Export asset report (PDF)
                     </a>
                 </Button>
             </div>
@@ -749,15 +775,19 @@ function summaryToneClass(key: string): string {
         <!-- Date Range Filter -->
         <fieldset
             v-if="canUseDateRange"
-            class="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between"
+            class="prism-panel flex flex-col gap-4 p-4 sm:px-6 xl:flex-row xl:flex-wrap xl:items-end xl:justify-between"
         >
             <legend class="sr-only">Dashboard date range</legend>
-            <div class="flex flex-wrap gap-2">
+            <div class="flex min-w-0 flex-wrap items-center gap-2">
+                <span
+                    class="w-full text-xs font-medium text-muted-foreground sm:mr-1 sm:w-auto"
+                    >Date range</span
+                >
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="rounded-xl px-3 text-xs transition-colors"
+                    class="flex-1 px-3 transition-colors sm:flex-none sm:text-xs"
                     :class="presetButtonClass('today')"
                     :aria-pressed="isPresetActive('today')"
                     @click="setPreset('today')"
@@ -767,7 +797,7 @@ function summaryToneClass(key: string): string {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="rounded-xl px-3 text-xs transition-colors"
+                    class="flex-1 px-3 transition-colors sm:flex-none sm:text-xs"
                     :class="presetButtonClass('week')"
                     :aria-pressed="isPresetActive('week')"
                     @click="setPreset('week')"
@@ -777,16 +807,18 @@ function summaryToneClass(key: string): string {
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="rounded-xl px-3 text-xs transition-colors"
+                    class="flex-1 px-3 transition-colors sm:flex-none sm:text-xs"
                     :class="presetButtonClass('month')"
                     :aria-pressed="isPresetActive('month')"
                     @click="setPreset('month')"
                     >This month</Button
                 >
             </div>
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div
+                class="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end"
+            >
                 <label
-                    class="grid gap-1 text-xs font-medium text-muted-foreground"
+                    class="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground sm:min-w-40 sm:flex-1 xl:flex-none"
                 >
                     From
                     <input
@@ -799,11 +831,11 @@ function summaryToneClass(key: string): string {
                                 ? 'dashboard-date-range-error'
                                 : undefined
                         "
-                        class="h-11 rounded-xl border border-border/70 bg-background/80 px-3 text-sm text-foreground shadow-inner shadow-black/5 transition-colors hover:border-primary/40 focus:border-primary focus:ring-2 focus:ring-ring/30 focus:outline-none sm:h-10 sm:text-xs"
+                        class="prism-field tabular-nums"
                     />
                 </label>
                 <label
-                    class="grid gap-1 text-xs font-medium text-muted-foreground"
+                    class="grid min-w-0 gap-1 text-xs font-medium text-muted-foreground sm:min-w-40 sm:flex-1 xl:flex-none"
                 >
                     To
                     <input
@@ -816,7 +848,7 @@ function summaryToneClass(key: string): string {
                                 ? 'dashboard-date-range-error'
                                 : undefined
                         "
-                        class="h-11 rounded-xl border border-border/70 bg-background/80 px-3 text-sm text-foreground shadow-inner shadow-black/5 transition-colors hover:border-primary/40 focus:border-primary focus:ring-2 focus:ring-ring/30 focus:outline-none sm:h-10 sm:text-xs"
+                        class="prism-field tabular-nums"
                     />
                 </label>
                 <Button
@@ -824,9 +856,9 @@ function summaryToneClass(key: string): string {
                     variant="default"
                     size="sm"
                     :disabled="Boolean(dateRangeError)"
-                    class="h-10 rounded-xl px-5 text-xs font-semibold shadow-lg shadow-primary/20"
+                    class="px-4 font-semibold sm:h-9"
                     @click="applyDateRange"
-                    >Apply Date Range</Button
+                    >Apply date range</Button
                 >
             </div>
             <p
@@ -842,136 +874,149 @@ function summaryToneClass(key: string): string {
         <!-- KPI Stats Row -->
         <div
             v-if="isAdmin"
-            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-6"
+            class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 2xl:grid-cols-6"
         >
-            <!-- 1. Issued Today -->
-            <div :class="kpiCardClass('blue')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('blue', 1)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-300"
-                        >Issued Today</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Released today</span
                     >
                     <div :class="iconBubbleClass('blue')">
-                        <PackageCheck class="h-4.5 w-4.5" />
+                        <PackageCheck aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ kpiSummary.issued_today_count ?? 0 }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Issue movements recorded today
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ kpiSummary.issued_today_count ?? 0 }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        Stock releases recorded
+                    </div>
                 </div>
             </div>
-
-            <!-- 2. Low Stock -->
-            <div :class="kpiCardClass('amber')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('amber', 2)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-300"
-                        >Low Stock</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Low stock</span
                     >
                     <div :class="iconBubbleClass('amber')">
-                        <AlertTriangle class="h-4.5 w-4.5" />
+                        <AlertTriangle aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ lowStock.length }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Consumables low
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ lowStock.length }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        At or below reorder level
+                    </div>
                 </div>
             </div>
-
-            <!-- 3. Near Expiry -->
-            <div :class="kpiCardClass('rose')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('rose', 3)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-rose-700 uppercase dark:text-rose-300"
-                        >Near Expiry</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Expiring soon</span
                     >
                     <div :class="iconBubbleClass('rose')">
-                        <Calendar class="h-4.5 w-4.5" />
+                        <Calendar aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ kpiSummary.near_expiry_batch_count ?? 0 }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Batches expiring within 30 days
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ kpiSummary.near_expiry_batch_count ?? 0 }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        Batches expiring in 30 days
+                    </div>
                 </div>
             </div>
-
-            <!-- 4. Pending Requisitions -->
-            <div :class="kpiCardClass('purple')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('purple', 4)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-primary uppercase"
-                        >Pending Requisitions</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Pending requests</span
                     >
                     <div :class="iconBubbleClass('purple')">
-                        <FileText class="h-4.5 w-4.5" />
+                        <FileText aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ pendingRequisitionsCount }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Awaiting approval
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ pendingRequisitionsCount }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        Waiting for approval
+                    </div>
                 </div>
             </div>
-
-            <!-- 5. Pending Bookings -->
-            <div :class="kpiCardClass('cyan')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('cyan', 5)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-cyan-700 uppercase dark:text-cyan-300"
-                        >Pending Bookings</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Pending bookings</span
                     >
                     <div :class="iconBubbleClass('cyan')">
-                        <Calendar class="h-4.5 w-4.5" />
+                        <Calendar aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ pendingBookingsCount }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Awaiting review
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ pendingBookingsCount }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        Waiting for review
+                    </div>
                 </div>
             </div>
-
-            <!-- 6. Critical Alerts -->
-            <div :class="kpiCardClass('rose')">
-                <div class="flex items-center justify-between">
+            <div :class="kpiCardClass('rose', 6)">
+                <div
+                    class="flex flex-col-reverse items-start gap-2 lg:flex-row lg:justify-between 2xl:flex-col-reverse 2xl:justify-start"
+                >
                     <span
-                        class="text-xs font-semibold tracking-wider text-rose-700 uppercase dark:text-rose-300"
-                        >Active Alerts</span
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
+                        >Active alerts</span
                     >
                     <div :class="iconBubbleClass('rose')">
-                        <AlertOctagon class="h-4.5 w-4.5" />
+                        <AlertOctagon aria-hidden="true" class="h-4 w-4" />
                     </div>
                 </div>
-                <div
-                    class="mt-4 font-display text-3xl font-bold text-foreground"
-                >
-                    {{ alerts.length }}
-                </div>
-                <div class="mt-1 text-xs text-muted-foreground">
-                    Operational warnings to review
+                <div class="mt-4">
+                    <div
+                        class="font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                    >
+                        {{ alerts.length }}
+                    </div>
+                    <div class="mt-2 text-xs text-muted-foreground">
+                        Need your attention
+                    </div>
                 </div>
             </div>
         </div>
 
-        <!-- PRISM Intelligence Panel -->
+        <!-- Recommended Actions -->
         <RecommendedActionsPanel
             v-if="isAdmin"
             :low-stock-count="lowStock.length"
@@ -983,56 +1028,56 @@ function summaryToneClass(key: string): string {
 
         <div
             v-if="isSupplyHead"
-            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
         >
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('blue', 1)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Open POs
+                    Open purchase orders
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{
                         kpiSummary.open_purchase_orders_count ??
                         openPurchaseOrdersCount
                     }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('amber', 2)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Low Stock
+                    Low stock
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ lowStock.length }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('purple', 3)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Pending Requisitions
+                    Pending requests
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ pendingRequisitionsCount }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('rose', 4)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Forecast Urgent
+                    Running out within 7 days
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ forecastSummary.urgent_count }}
                 </div>
             </div>
@@ -1040,138 +1085,170 @@ function summaryToneClass(key: string): string {
 
         <div
             v-if="isCustodian && custodianSummary"
-            class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"
         >
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('purple', 1)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    My Open Requisitions
+                    My open requests
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ custodianSummary.my_open_requisitions }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('cyan', 2)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Upcoming Bookings
+                    Upcoming bookings
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ custodianSummary.my_upcoming_bookings }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('blue', 3)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Assigned Assets
+                    Assets assigned to me
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ custodianSummary.assigned_assets }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-xs"
-            >
+            <div :class="kpiCardClass('amber', 4)">
                 <div
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                 >
-                    Pending Handovers
+                    Pending handovers
                 </div>
-                <div class="mt-3 font-display text-2xl font-bold">
+                <div
+                    class="mt-4 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
+                >
                     {{ custodianSummary.pending_handovers }}
                 </div>
             </div>
         </div>
 
-        <div v-if="isCustodian" class="grid gap-6 lg:grid-cols-2">
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="mb-4 text-sm font-semibold tracking-tight">
-                    My requisition activity
+        <div
+            v-if="isCustodian"
+            class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2"
+        >
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box">
+                            <FileText aria-hidden="true" class="h-4 w-4" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="prism-section-title">My requests</div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ custodianPeriodLabel }}
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <ul
                     v-if="summaryEntries(requisitionSummary).length"
-                    class="space-y-2 text-sm"
+                    class="scrollbar-thin max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
                 >
                     <li
                         v-for="entry in summaryEntries(requisitionSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-lg border border-border/40 p-2"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="text-muted-foreground capitalize">{{
-                            formatStatusLabel(entry.key)
-                        }}</span>
-                        <span class="font-mono text-xs font-semibold">{{
-                            entry.value
-                        }}</span>
+                        <span
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
+                        >
+                        <span
+                            class="prism-pill font-mono font-semibold"
+                            :class="summaryToneClass(entry.key)"
+                            >{{ entry.value }}</span
+                        >
                     </li>
                 </ul>
-                <div v-else class="text-sm text-muted-foreground">
-                    No requisition activity in the selected range.
+                <div
+                    v-else
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
+                >
+                    You have no requests for this period. New requests you
+                    submit will appear here.
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="mb-4 text-sm font-semibold tracking-tight">
-                    My booking activity
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-brand-gold">
+                            <Calendar aria-hidden="true" class="h-4 w-4" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="prism-section-title">My bookings</div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ custodianPeriodLabel }}
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 <ul
                     v-if="summaryEntries(bookingSummary).length"
-                    class="space-y-2 text-sm"
+                    class="scrollbar-thin max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
                 >
                     <li
                         v-for="entry in summaryEntries(bookingSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-lg border border-border/40 p-2"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="text-muted-foreground capitalize">{{
-                            formatStatusLabel(entry.key)
-                        }}</span>
-                        <span class="font-mono text-xs font-semibold">{{
-                            entry.value
-                        }}</span>
+                        <span
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
+                        >
+                        <span
+                            class="prism-pill font-mono font-semibold"
+                            :class="summaryToneClass(entry.key)"
+                            >{{ entry.value }}</span
+                        >
                     </li>
                 </ul>
-                <div v-else class="text-sm text-muted-foreground">
-                    No booking activity in the selected range.
+                <div
+                    v-else
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
+                >
+                    You have no bookings for this period. New bookings you make
+                    will appear here.
                 </div>
             </div>
         </div>
 
         <!-- Trends -->
-        <div v-if="isAdmin" class="grid gap-6 lg:grid-cols-2">
-            <div
-                class="overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs transition-[border-color,box-shadow] hover:border-emerald-500/30 hover:shadow-sm"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-300"
-                        >
-                            <Truck class="h-4.5 w-4.5" />
+        <div
+            v-if="isAdmin"
+            class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2"
+        >
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-chart-2">
+                            <Truck aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Receiving trends
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Stock received
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Inbound stock movement velocity
+                                Number of deliveries recorded each day
                             </div>
                         </div>
                     </div>
                     <div
-                        class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"
+                        class="prism-pill hidden bg-muted/50 text-muted-foreground sm:inline-flex"
                     >
                         Received
                     </div>
@@ -1181,44 +1258,43 @@ function summaryToneClass(key: string): string {
                         receivingTrends.data.length === 0 ||
                         receivingTrends.data.every((v) => v === 0)
                     "
-                    class="rounded-2xl border border-dashed border-emerald-500/20 bg-emerald-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No receiving activity was recorded in this date range.
+                    No stock was received in this date range. Try choosing a
+                    different range.
                 </div>
-                <div v-else class="h-48">
+                <div v-else class="relative h-48 w-full min-w-0 sm:h-56">
                     <canvas
                         ref="receivingCanvas"
                         role="img"
                         :aria-label="
-                            chartAriaLabel(receivingTrends, 'Units received')
+                            chartAriaLabel(
+                                receivingTrends,
+                                'Deliveries received',
+                            )
                         "
                     />
                 </div>
             </div>
-
-            <div
-                class="overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs transition-[border-color,box-shadow] hover:border-blue-500/30 hover:shadow-sm"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-300"
-                        >
-                            <PackageCheck class="h-4.5 w-4.5" />
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box">
+                            <PackageCheck aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Issuing trends
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Stock released
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Outbound issuance over the selected range
+                                Number of releases recorded each day
                             </div>
                         </div>
                     </div>
                     <div
-                        class="rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1 text-[11px] font-semibold text-blue-700 dark:text-blue-300"
+                        class="prism-pill hidden bg-muted/50 text-muted-foreground sm:inline-flex"
                     >
-                        Issued
+                        Released
                     </div>
                 </div>
                 <div
@@ -1226,16 +1302,17 @@ function summaryToneClass(key: string): string {
                         issuingTrends.data.length === 0 ||
                         issuingTrends.data.every((v) => v === 0)
                     "
-                    class="rounded-2xl border border-dashed border-blue-500/20 bg-blue-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No issuance activity was recorded in this date range.
+                    No stock was released in this date range. Try choosing a
+                    different range.
                 </div>
-                <div v-else class="h-48">
+                <div v-else class="relative h-48 w-full min-w-0 sm:h-56">
                     <canvas
                         ref="issuingCanvas"
                         role="img"
                         :aria-label="
-                            chartAriaLabel(issuingTrends, 'Units issued')
+                            chartAriaLabel(issuingTrends, 'Stock releases')
                         "
                     />
                 </div>
@@ -1243,132 +1320,135 @@ function summaryToneClass(key: string): string {
         </div>
 
         <!-- Summaries -->
-        <div v-if="isAdmin" class="grid gap-6 lg:grid-cols-3">
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/20"
-                        >
-                            <FileText class="h-4 w-4" />
+        <div
+            v-if="isAdmin"
+            class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3"
+        >
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box">
+                            <FileText aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Requisition status
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Requests by status
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Approval pipeline
+                                Requests created in this date range
                             </div>
                         </div>
                     </div>
                 </div>
                 <div
                     v-if="summaryEntries(requisitionSummary).length === 0"
-                    class="rounded-2xl border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No requisitions were recorded in this date range.
+                    No requests in this date range.
                 </div>
-                <ul v-else class="space-y-2 text-sm">
+                <ul
+                    v-else
+                    class="scrollbar-thin max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+                >
                     <li
                         v-for="entry in summaryEntries(requisitionSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-xl border border-border/40 bg-background/50 p-3 transition-colors hover:border-primary/25 hover:bg-primary/5"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="font-medium text-foreground capitalize">{{
-                            formatStatusLabel(entry.key)
-                        }}</span>
                         <span
-                            class="rounded-full border px-2.5 py-1 font-mono text-xs font-semibold"
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
+                        >
+                        <span
+                            class="prism-pill font-mono font-semibold"
                             :class="summaryToneClass(entry.key)"
                             >{{ entry.value }}</span
                         >
                     </li>
                 </ul>
             </div>
-
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300"
-                        >
-                            <Calendar class="h-4 w-4" />
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-brand-gold">
+                            <Calendar aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Booking status
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Bookings by status
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Reservation lifecycle
+                                Bookings created in this date range
                             </div>
                         </div>
                     </div>
                 </div>
                 <div
                     v-if="summaryEntries(bookingSummary).length === 0"
-                    class="rounded-2xl border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No bookings were recorded in this date range.
+                    No bookings in this date range.
                 </div>
-                <ul v-else class="space-y-2 text-sm">
+                <ul
+                    v-else
+                    class="scrollbar-thin max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+                >
                     <li
                         v-for="entry in summaryEntries(bookingSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-xl border border-border/40 bg-background/50 p-3 transition-colors hover:border-amber-500/25 hover:bg-amber-500/5"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="font-medium text-foreground capitalize">{{
-                            formatStatusLabel(entry.key)
-                        }}</span>
                         <span
-                            class="rounded-full border px-2.5 py-1 font-mono text-xs font-semibold"
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
+                        >
+                        <span
+                            class="prism-pill font-mono font-semibold"
                             :class="summaryToneClass(entry.key)"
                             >{{ entry.value }}</span
                         >
                     </li>
                 </ul>
             </div>
-
             <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
+                class="prism-panel prism-panel-body lg:col-span-2 xl:col-span-1"
             >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/20 dark:text-rose-300"
-                        >
-                            <AlertOctagon class="h-4 w-4" />
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-destructive">
+                            <AlertOctagon aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Asset conditions
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Assets by status
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Serviceability mix
+                                Current status of all assets
                             </div>
                         </div>
                     </div>
                 </div>
                 <div
                     v-if="summaryEntries(assetConditionSummary).length === 0"
-                    class="rounded-2xl border border-dashed border-border/60 bg-muted/20 px-4 py-6 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No asset condition records are available.
+                    No assets yet.
                 </div>
-                <ul v-else class="space-y-2 text-sm">
+                <ul
+                    v-else
+                    class="scrollbar-thin max-h-60 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+                >
                     <li
                         v-for="entry in summaryEntries(assetConditionSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-xl border border-border/40 bg-background/50 p-3 transition-colors hover:border-rose-500/25 hover:bg-rose-500/5"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="font-medium text-foreground capitalize">{{
-                            formatStatusLabel(entry.key)
-                        }}</span>
                         <span
-                            class="rounded-full border px-2.5 py-1 font-mono text-xs font-semibold"
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
+                        >
+                        <span
+                            class="prism-pill font-mono font-semibold"
                             :class="summaryToneClass(entry.key)"
                             >{{ entry.value }}</span
                         >
@@ -1379,103 +1459,111 @@ function summaryToneClass(key: string): string {
 
         <div
             v-if="canViewProcurement"
-            class="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]"
+            class="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-12"
         >
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-300"
-                        >
-                            <ShoppingCart class="h-4 w-4" />
+            <div class="prism-panel prism-panel-body xl:col-span-5">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box">
+                            <ShoppingCart aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Purchase order status
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Purchase orders by status
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Procurement queue health
+                                Orders created in this date range
                             </div>
                         </div>
                     </div>
                 </div>
                 <div
-                    class="mb-4 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4"
+                    class="mb-4 rounded-lg border border-border bg-muted/40 p-4"
                 >
                     <div
-                        class="text-xs font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-300"
+                        class="min-w-0 text-sm leading-snug font-medium wrap-break-word text-muted-foreground"
                     >
                         Open purchase orders
                     </div>
                     <div
-                        class="mt-2 font-display text-3xl font-bold text-foreground"
+                        class="mt-2 font-display text-[1.75rem] leading-none font-normal tracking-tight text-foreground tabular-nums sm:text-[2rem]"
                     >
                         {{ openPurchaseOrdersCount }}
                     </div>
                 </div>
                 <ul
                     v-if="summaryEntries(purchaseOrderSummary).length > 0"
-                    class="space-y-2 text-sm"
+                    class="scrollbar-thin max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
                 >
                     <li
                         v-for="entry in summaryEntries(purchaseOrderSummary)"
                         :key="entry.key"
-                        class="flex items-center justify-between rounded-xl border border-border/40 bg-background/50 p-3 transition-colors hover:border-blue-500/25 hover:bg-blue-500/5"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
                     >
-                        <span class="font-medium text-foreground capitalize">
-                            {{ entry.key }}
-                        </span>
                         <span
-                            class="rounded-full border px-2.5 py-1 font-mono text-xs font-semibold"
-                            :class="summaryToneClass(entry.key)"
+                            class="min-w-0 font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(entry.key) }}</span
                         >
-                            {{ entry.value }}
-                        </span>
+                        <span
+                            class="prism-pill font-mono font-semibold"
+                            :class="summaryToneClass(entry.key)"
+                            >{{ entry.value }}</span
+                        >
                     </li>
                 </ul>
-                <div v-else class="text-sm text-muted-foreground">
-                    No purchase order activity for the selected range.
+                <div
+                    v-else
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
+                >
+                    No purchase orders in this date range.
                 </div>
             </div>
 
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/20 dark:text-emerald-300"
-                        >
-                            <Truck class="h-4 w-4" />
+            <div class="prism-panel prism-panel-body xl:col-span-7">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-chart-2">
+                            <Truck aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
                                 Supplier performance
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Lead time and open PO load
+                                Open orders and average delivery time
                             </div>
                         </div>
                     </div>
+                    <span
+                        v-if="supplierPerformance.length > 0"
+                        class="prism-pill bg-muted/60 font-mono font-semibold text-muted-foreground"
+                        >{{ supplierPerformance.length }}</span
+                    >
                 </div>
                 <div
                     v-if="supplierPerformance.length === 0"
-                    class="rounded-2xl border border-dashed border-emerald-500/20 bg-emerald-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No supplier procurement history yet.
+                    No suppliers yet. Add a supplier to start tracking orders
+                    and delivery times.
                 </div>
-                <div v-else class="grid gap-3">
+                <div
+                    v-else
+                    class="scrollbar-thin grid max-h-[25rem] grid-cols-1 gap-3 overflow-y-auto overscroll-contain pr-1.5"
+                >
                     <div
                         v-for="supplier in supplierPerformance"
                         :key="supplier.id"
-                        class="rounded-2xl border border-border/40 bg-background/50 p-4 transition-colors hover:border-emerald-500/25 hover:bg-emerald-500/5"
+                        class="min-w-0 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 sm:p-4"
                     >
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="font-medium">{{ supplier.name }}</div>
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <div class="min-w-0 font-medium wrap-break-word">
+                                {{ supplier.name }}
+                            </div>
                             <div
-                                class="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                                class="prism-pill border-status-success/25 bg-status-success/10 font-semibold text-status-success"
                             >
                                 {{
                                     pluralize(
@@ -1487,19 +1575,25 @@ function summaryToneClass(key: string): string {
                             </div>
                         </div>
                         <div
-                            class="mt-3 grid gap-2 text-sm text-muted-foreground md:grid-cols-2"
+                            class="mt-3 grid grid-cols-1 gap-2 text-sm text-muted-foreground sm:grid-cols-2"
                         >
-                            <div class="rounded-xl bg-muted/30 p-3">
-                                Open:
-                                <span class="font-semibold text-foreground">{{
-                                    supplier.open_pos
-                                }}</span>
+                            <div class="rounded-lg bg-muted/40 px-3 py-2.5">
+                                Open orders:
+                                <span
+                                    class="font-semibold text-foreground tabular-nums"
+                                    >{{ supplier.open_pos }}</span
+                                >
                             </div>
-                            <div class="rounded-xl bg-muted/30 p-3">
-                                Avg lead time:
-                                <span class="font-semibold text-foreground">{{
-                                    formatDayCount(supplier.avg_lead_time_days)
-                                }}</span>
+                            <div class="rounded-lg bg-muted/40 px-3 py-2.5">
+                                Average delivery time:
+                                <span
+                                    class="font-semibold whitespace-nowrap text-foreground tabular-nums"
+                                    >{{
+                                        formatDayCount(
+                                            supplier.avg_lead_time_days,
+                                        )
+                                    }}</span
+                                >
                             </div>
                         </div>
                     </div>
@@ -1508,28 +1602,27 @@ function summaryToneClass(key: string): string {
         </div>
 
         <!-- Existing widgets -->
-        <div v-if="isAdmin" class="grid gap-6 lg:grid-cols-2">
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
-                <div class="mb-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/20 dark:text-rose-300"
-                        >
-                            <AlertOctagon class="h-4 w-4" />
+        <div
+            v-if="isAdmin"
+            class="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-12"
+        >
+            <div class="prism-panel prism-panel-body xl:col-span-7">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-destructive">
+                            <AlertOctagon aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Unserviceable / Condemned assets
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Assets that need attention
                             </div>
                             <div class="text-xs text-muted-foreground">
-                                Condition distribution
+                                Number of assets marked unusable or for disposal
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="h-64">
+                <div class="relative h-64 w-full min-w-0">
                     <canvas
                         ref="assetStatusCanvas"
                         role="img"
@@ -1538,68 +1631,77 @@ function summaryToneClass(key: string): string {
                 </div>
             </div>
 
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
-            >
-                <div class="mb-3 flex items-center justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <div
-                            class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300"
-                        >
-                            <AlertTriangle class="h-4 w-4" />
+            <div class="prism-panel prism-panel-body xl:col-span-5">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-brand-gold">
+                            <AlertTriangle aria-hidden="true" class="h-4 w-4" />
                         </div>
-                        <div>
-                            <div
-                                class="text-sm leading-tight font-semibold tracking-tight"
-                            >
-                                Low-stock consumables
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Low-stock supplies
                             </div>
-                            <div class="mt-0.5 text-xs text-muted-foreground">
-                                Items below reorder threshold
+                            <div class="text-xs text-muted-foreground">
+                                Supplies at or below their reorder level
                             </div>
                         </div>
                     </div>
+                    <span
+                        v-if="lowStock.length > 0"
+                        class="prism-pill bg-muted/60 font-mono font-semibold text-muted-foreground"
+                        >{{ lowStock.length }}</span
+                    >
                 </div>
                 <div
                     v-if="lowStock.length === 0"
-                    class="rounded-2xl border border-dashed border-emerald-500/20 bg-emerald-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
+                    class="rounded-lg border border-dashed border-status-success/30 bg-status-success/5 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No low-stock items found.
+                    All supplies are above their reorder level.
                 </div>
-                <ul v-else class="space-y-2 text-sm">
+                <ul
+                    v-else
+                    class="scrollbar-thin max-h-64 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+                >
                     <li
                         v-for="p in lowStock"
                         :key="p.id"
-                        class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border border-amber-500/15 bg-background/50 px-3 py-2.5 transition-colors hover:border-amber-500/30 hover:bg-amber-500/5"
+                        class="flex flex-col gap-2 rounded-lg border border-border bg-background/50 px-3 py-2.5 transition-colors hover:border-status-warning/40 min-[400px]:flex-row min-[400px]:items-center min-[400px]:justify-between min-[400px]:gap-3"
                     >
                         <div class="min-w-0">
-                            <div class="truncate leading-tight font-medium">
+                            <div
+                                class="truncate leading-tight font-medium"
+                                :title="p.name"
+                            >
                                 {{ p.name }}
                             </div>
                             <div
                                 class="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground"
                             >
-                                {{ p.category ?? '—' }} &middot;
-                                <span class="truncate font-mono text-[11px]">{{
-                                    p.sku
-                                }}</span>
+                                <span
+                                    class="min-w-0 truncate"
+                                    :title="p.category ?? undefined"
+                                    >{{ p.category ?? 'No category' }}</span
+                                >
+                                <span aria-hidden="true">&middot;</span>
+                                <span
+                                    class="min-w-0 truncate font-mono text-[11px]"
+                                    :title="`Product code: ${p.sku}`"
+                                    >{{ p.sku }}</span
+                                >
                             </div>
                         </div>
-                        <div class="flex min-w-29 flex-col items-end gap-1">
+                        <div
+                            class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 min-[400px]:flex-col min-[400px]:items-end"
+                        >
                             <div
-                                class="inline-flex min-w-18 items-center justify-center rounded-full border border-amber-500/25 bg-amber-500/10 px-2.5 py-0.5 font-mono text-xs leading-5 font-semibold text-amber-700 dark:text-amber-300"
+                                class="prism-pill border-status-warning/30 bg-status-warning/10 font-semibold text-status-warning"
                             >
-                                {{ p.on_hand_qty ?? 0 }}
-                                <span
-                                    class="mx-1 font-sans font-normal text-amber-700/55 dark:text-amber-300/55"
-                                    >/</span
-                                >
-                                {{ p.reorder_threshold ?? 0 }}
+                                {{ p.on_hand_qty ?? 0 }} in stock
                             </div>
                             <div
-                                class="text-[9px] font-semibold tracking-[0.16em] whitespace-nowrap text-muted-foreground/70 uppercase"
+                                class="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
                             >
-                                on hand / threshold
+                                Reorder level: {{ p.reorder_threshold ?? 0 }}
                             </div>
                         </div>
                     </li>
@@ -1607,63 +1709,81 @@ function summaryToneClass(key: string): string {
             </div>
         </div>
 
+        <ForecastWidget v-if="canViewForecasting" :summary="forecastSummary" />
+
+        <!-- Unusable Assets & Active Alerts -->
         <div
             v-if="isAdmin"
-            class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
+            class="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-2"
         >
-            <div class="mb-4 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/20 dark:text-rose-300"
+            <div class="prism-panel prism-panel-body">
+                <div class="mb-4 flex items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box text-destructive">
+                            <AlertOctagon aria-hidden="true" class="h-4 w-4" />
+                        </div>
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Assets to review
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                Assets that need repair, disposal, or review
+                            </div>
+                        </div>
+                    </div>
+                    <span
+                        v-if="unserviceableAssets.length > 0"
+                        class="prism-pill bg-muted/60 font-mono font-semibold text-muted-foreground"
+                        >{{ unserviceableAssets.length }}</span
                     >
-                        <AlertOctagon class="h-4 w-4" />
-                    </div>
-                    <div>
-                        <div class="text-sm font-semibold tracking-tight">
-                            Unserviceable / Condemned assets
-                        </div>
-                        <div class="text-xs text-muted-foreground">
-                            Assets needing repair, disposal, or review
-                        </div>
-                    </div>
                 </div>
-            </div>
-            <div
-                v-if="unserviceableAssets.length === 0"
-                class="rounded-2xl border border-dashed border-emerald-500/20 bg-emerald-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
-            >
-                No assets in these statuses.
-            </div>
-            <ul v-else class="space-y-2 text-sm">
-                <li
-                    v-for="a in unserviceableAssets"
-                    :key="a.id"
-                    class="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/15 bg-background/50 p-3 transition-colors hover:border-rose-500/30 hover:bg-rose-500/5"
+                <div
+                    v-if="unserviceableAssets.length === 0"
+                    class="rounded-lg border border-dashed border-status-success/30 bg-status-success/5 px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    <span class="font-medium">{{ a.name ?? 'Asset' }}</span>
-                    <div class="flex items-center gap-2">
+                    No assets are marked unusable or for disposal.
+                </div>
+                <ul
+                    v-else
+                    class="scrollbar-thin max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+                >
+                    <li
+                        v-for="a in unserviceableAssets"
+                        :key="a.id"
+                        class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 hover:bg-muted/40"
+                    >
+                        <div class="min-w-0">
+                            <div
+                                class="truncate font-medium"
+                                :title="a.name ?? 'Asset'"
+                            >
+                                {{ a.name ?? 'Asset' }}
+                            </div>
+                            <div
+                                class="mt-0.5 truncate font-mono text-[11px] text-muted-foreground"
+                                :title="`Asset tag: ${a.tag_code}`"
+                            >
+                                {{ a.tag_code }}
+                            </div>
+                        </div>
                         <span
-                            class="rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+                            class="prism-pill font-semibold"
                             :class="summaryToneClass(a.status)"
-                            >{{ a.status }}</span
+                            >{{ statusLabel(a.status) }}</span
                         >
-                        <span
-                            class="font-mono text-[11px] text-muted-foreground"
-                            >{{ a.tag_code }}</span
-                        >
-                    </div>
-                </li>
-            </ul>
-        </div>
+                    </li>
+                </ul>
+            </div>
 
-        <ForecastWidget v-if="canViewForecasting" :summary="forecastSummary" />
+            <div class="min-w-0">
+                <SystemAlertsPanel :alerts="alerts" />
+            </div>
+        </div>
 
         <!-- Recently Deleted Widget -->
         <RecentlyDeletedPanel
             v-if="isAdmin && recentlyDeleted.length > 0"
             :items="recentlyDeleted"
         />
-
-        <SystemAlertsPanel v-if="isAdmin" :alerts="alerts" />
     </div>
 </template>

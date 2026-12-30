@@ -74,7 +74,7 @@ class SupplierController extends Controller
         AuditLogService::logCreated($supplier);
         app(InventoryRealtimeService::class)->supplierUpdated($supplier, 'created');
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier added.')]);
 
         return to_route('inventory.suppliers.show', $supplier);
     }
@@ -164,7 +164,7 @@ class SupplierController extends Controller
         if ($supplier->products()->exists() || $supplier->purchaseOrders()->exists()) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('This supplier is already referenced by products or purchase orders. Deactivate it instead.'),
+                'message' => __('Products or purchase orders use this supplier, so you cannot delete it. Deactivate it instead.'),
             ]);
 
             return back();
@@ -179,7 +179,7 @@ class SupplierController extends Controller
 
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Unable to delete this supplier because it is still referenced elsewhere.'),
+                'message' => __('You cannot delete this supplier because other records still use it.'),
             ]);
 
             return back();

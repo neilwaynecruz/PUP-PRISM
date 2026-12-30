@@ -62,29 +62,51 @@ export function useQrScanner(options: UseQrScannerOptions) {
                   : '';
 
         if (['NotAllowedError', 'PermissionDeniedError'].includes(errorName)) {
-            return 'Camera access was blocked. Allow camera permission or enter the code manually.';
+            return 'Camera access is blocked. Allow camera access in your browser settings, or enter the code yourself.';
         }
 
         if (['NotFoundError', 'DevicesNotFoundError'].includes(errorName)) {
-            return 'No camera was found on this device. Enter the code manually.';
+            return "We couldn't find a camera on this device. Please enter the code yourself.";
         }
 
         if (['NotReadableError', 'TrackStartError'].includes(errorName)) {
-            return 'The camera is unavailable or already in use by another app. Close the other app and retry, or enter the code manually.';
+            return "We couldn't use the camera. Close any other app that may be using it and try again, or enter the code yourself.";
         }
 
         if (errorName === 'OverconstrainedError') {
-            return 'No compatible camera is available. Enter the code manually.';
+            return "We couldn't find a camera that works with the scanner. Please enter the code yourself.";
         }
 
         if (['SecurityError', 'TypeError'].includes(errorName)) {
-            return 'Camera scanning requires a secure HTTPS connection. Enter the code manually.';
+            return 'Scanning with the camera needs a secure (HTTPS) connection. Please enter the code yourself.';
         }
 
-        return 'The camera could not start. Retry the camera, or enter the code manually.';
+        return "We couldn't start the camera. Please try again, or enter the code yourself.";
+    }
+
+    function handleVisibilityChange(): void {
+        if (typeof document === 'undefined' || !isRunning.value) {
+            return;
+        }
+
+        if (document.hidden) {
+            if (frameRequestId !== null) {
+                window.cancelAnimationFrame(frameRequestId);
+                frameRequestId = null;
+            }
+        } else if (frameRequestId === null) {
+            frameRequestId = window.requestAnimationFrame(scanFrame);
+        }
     }
 
     function stop(): void {
+        if (typeof document !== 'undefined') {
+            document.removeEventListener(
+                'visibilitychange',
+                handleVisibilityChange,
+            );
+        }
+
         cameraSession += 1;
         isDecoding = false;
         lastFrameDecodedAt = 0;
@@ -134,8 +156,13 @@ export function useQrScanner(options: UseQrScannerOptions) {
             return;
         }
 
+        if (typeof document !== 'undefined' && document.hidden) {
+            frameRequestId = null;
+
+            return;
+        }
+
         if (
-            (typeof document !== 'undefined' && document.hidden) ||
             isDecoding ||
             (lastFrameDecodedAt > 0 &&
                 timestamp - lastFrameDecodedAt < SCAN_INTERVAL_MS)
@@ -151,7 +178,7 @@ export function useQrScanner(options: UseQrScannerOptions) {
 
         if (!context) {
             error.value =
-                'The scanner could not read the camera image. Retry the camera, or enter the code manually.';
+                "We couldn't read the camera image. Please try again, or enter the code yourself.";
             stop();
 
             return;
@@ -237,7 +264,7 @@ export function useQrScanner(options: UseQrScannerOptions) {
 
                 if (shouldIgnoreDetection(nextValue)) {
                     status.value =
-                        'This code was already captured. Move to another label or wait before scanning it again.';
+                        'You just scanned this code. Move to another label, or wait a moment to scan it again.';
                     frameRequestId = window.requestAnimationFrame(scanFrame);
 
                     return;
@@ -250,13 +277,13 @@ export function useQrScanner(options: UseQrScannerOptions) {
                 options.onDetected(nextValue);
 
                 if (isContinuous()) {
-                    status.value = `Captured ${nextValue}. Keep scanning…`;
+                    status.value = `Scanned ${nextValue}. You can scan the next code.`;
                     frameRequestId = window.requestAnimationFrame(scanFrame);
 
                     return;
                 }
 
-                status.value = 'QR code detected.';
+                status.value = 'QR code scanned.';
                 stop();
 
                 return;
@@ -271,7 +298,7 @@ export function useQrScanner(options: UseQrScannerOptions) {
     async function start(): Promise<void> {
         if (!isSecureContext) {
             error.value =
-                'Camera scanning requires a secure HTTPS connection. Enter the code manually.';
+                'Scanning with the camera needs a secure (HTTPS) connection. Please enter the code yourself.';
             status.value = 'Scanner unavailable.';
 
             return;
@@ -279,7 +306,7 @@ export function useQrScanner(options: UseQrScannerOptions) {
 
         if (!hasCameraSupport) {
             error.value =
-                'This browser does not support camera scanning. Enter the code manually.';
+                "This browser can't scan with the camera. Please enter the code yourself.";
             status.value = 'Scanner unavailable.';
 
             return;
@@ -293,7 +320,7 @@ export function useQrScanner(options: UseQrScannerOptions) {
         error.value = null;
         lastDetectedValue.value = null;
         totalDetections.value = 0;
-        status.value = 'Requesting camera access…';
+        status.value = 'Waiting for camera access…';
 
         try {
             const [decoder, requestedStream] = await Promise.all([
@@ -329,8 +356,16 @@ export function useQrScanner(options: UseQrScannerOptions) {
             isRunning.value = true;
             isStarting.value = false;
             status.value = isContinuous()
-                ? 'Camera ready. Keep the camera open to capture multiple QR codes.'
+                ? 'Camera ready. Scan each QR code one after another.'
                 : 'Camera ready. Point it at a QR code.';
+
+            if (typeof document !== 'undefined') {
+                document.addEventListener(
+                    'visibilitychange',
+                    handleVisibilityChange,
+                );
+            }
+
             scanFrame();
         } catch (caughtError) {
             if (session !== cameraSession) {

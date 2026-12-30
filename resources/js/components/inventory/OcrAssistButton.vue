@@ -53,7 +53,7 @@ async function start(): Promise<void> {
     } catch {
         if (mounted) {
             error.value =
-                'The text reader could not load. Reload to retry, or use the manual fields and search.';
+                "We couldn't open the text scanner. Reload the page to try again, or type the details yourself.";
         }
     } finally {
         loading.value = false;
@@ -66,12 +66,12 @@ function restoreFocus(): void {
 </script>
 
 <template>
-    <div class="min-w-0">
+    <div class="max-w-full min-w-0">
         <Button
             ref="trigger"
             type="button"
             variant="outline"
-            class="group inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-lg border-input bg-background/80 px-4 py-2 text-sm font-medium whitespace-normal shadow-xs backdrop-blur-xs transition-all hover:border-primary/40 hover:bg-muted/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            class="group h-auto w-full max-w-full whitespace-normal sm:w-auto"
             :disabled="disabled || loading"
             :aria-busy="loading"
             @click="start"
@@ -91,7 +91,9 @@ function restoreFocus(): void {
                 aria-hidden="true"
                 class="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary"
             />
-            <span>{{ loading ? 'Loading text reader…' : label }}</span>
+            <span class="min-w-0 wrap-break-word">{{
+                loading ? 'Opening scanner…' : label
+            }}</span>
         </Button>
         <p v-if="error" role="alert" class="mt-2 text-sm text-destructive">
             {{ error }}

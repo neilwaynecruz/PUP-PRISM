@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     approve,
     cancel,
@@ -109,7 +110,7 @@ watch(
         setLayoutProps({
             breadcrumbs: [
                 { title: 'Physical counts', href: index() },
-                { title: referenceNo || 'Count details', href: show(id) },
+                { title: referenceNo || 'Details', href: show(id) },
             ],
         });
     },
@@ -209,30 +210,30 @@ function runAction(name: CountActionName): void {
         }
     > = {
         submit: {
-            title: 'Submit Count for Review',
+            title: 'Submit this count for review?',
             description:
-                'Submit this physical count for review? Counted quantities will be locked until a recount is requested.',
-            confirmLabel: 'Confirm Submission',
+                'You will not be able to change the counted quantities unless a reviewer requests a recount.',
+            confirmLabel: 'Submit for review',
             destructive: false,
         },
         approve: {
-            title: 'Post Approved Differences',
+            title: 'Apply approved differences?',
             description:
-                'Approve this count and post the accepted stock differences? This changes official stock balances.',
-            confirmLabel: 'Confirm Approval',
+                'This approves the count and updates your stock levels with the differences you approved.',
+            confirmLabel: 'Apply differences',
             destructive: false,
         },
         complete: {
-            title: 'Complete Count Session',
-            description: 'Mark this approved count session as complete?',
-            confirmLabel: 'Confirm Completion',
+            title: 'Complete this count?',
+            description: 'This marks the count as completed and closes it.',
+            confirmLabel: 'Complete count',
             destructive: false,
         },
         cancel: {
-            title: 'Cancel Count Session',
+            title: 'Cancel this count?',
             description:
-                'Cancel this count session? Saved observations will remain in the history.',
-            confirmLabel: 'Confirm Cancellation',
+                'Stock levels will not change. The quantities you saved will stay in the count history.',
+            confirmLabel: 'Cancel count',
             destructive: true,
         },
     };
@@ -277,12 +278,6 @@ function executeConfirmedAction(): void {
     );
 }
 
-function label(value: string): string {
-    return value
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function formatDateTime(value: string): string {
     return new Intl.DateTimeFormat('en-PH', {
         dateStyle: 'medium',
@@ -293,12 +288,10 @@ function formatDateTime(value: string): string {
 
 function varianceClass(value: number | null): string {
     if (value === null || value === 0) {
-        return 'text-emerald-700 dark:text-emerald-300';
+        return 'text-status-success';
     }
 
-    return value > 0
-        ? 'text-sky-700 dark:text-sky-300'
-        : 'text-rose-700 dark:text-rose-300';
+    return value > 0 ? 'text-status-info' : 'text-status-danger';
 }
 
 const editable = computed(
@@ -326,18 +319,16 @@ const visibleLines = computed(() => {
 
 <template>
     <Head :title="`Physical count ${session.reference_no}`" />
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-    >
-        <div
-            class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between"
-        >
-            <div>
+    <div class="prism-page">
+        <div class="prism-page-header">
+            <div class="min-w-0 wrap-break-word">
                 <Link
                     :href="index()"
-                    class="mb-3 inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-                    ><ArrowLeft aria-hidden="true" class="h-4 w-4" />All count
-                    sessions</Link
+                    class="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground sm:min-h-9"
+                    ><ArrowLeft
+                        aria-hidden="true"
+                        class="size-4 shrink-0"
+                    />Back to physical counts</Link
                 >
                 <Heading
                     variant="small"
@@ -345,29 +336,26 @@ const visibleLines = computed(() => {
                     :description="session.scope"
                 />
             </div>
-            <div class="flex flex-wrap gap-2">
+            <div class="prism-actions">
                 <Button
                     v-if="editable"
                     variant="outline"
                     :disabled="busyAction !== ''"
                     @click="runAction('submit')"
-                    ><Send aria-hidden="true" class="mr-2 h-4 w-4" />Submit for
-                    Review</Button
+                    ><Send aria-hidden="true" />Submit for review</Button
                 >
                 <Button
                     v-if="can.review && submitted"
                     :disabled="busyAction !== ''"
                     @click="runAction('approve')"
-                    ><CheckCircle2
-                        aria-hidden="true"
-                        class="mr-2 h-4 w-4"
-                    />Post Approved Differences</Button
+                    ><CheckCircle2 aria-hidden="true" />Apply approved
+                    differences</Button
                 >
                 <Button
                     v-if="can.complete && session.status === 'approved'"
                     :disabled="busyAction !== ''"
                     @click="runAction('complete')"
-                    >Complete Session</Button
+                    >Complete count</Button
                 >
                 <Button
                     v-if="
@@ -379,7 +367,7 @@ const visibleLines = computed(() => {
                     variant="destructive"
                     :disabled="busyAction !== ''"
                     @click="runAction('cancel')"
-                    >Cancel Session</Button
+                    >Cancel count</Button
                 >
             </div>
         </div>
@@ -387,130 +375,139 @@ const visibleLines = computed(() => {
         <div
             v-if="errors.session || errors.counted_qty || errors.review_status"
             role="alert"
-            class="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-800 dark:text-rose-200"
+            class="rounded-lg border border-status-danger/30 bg-status-danger/10 p-3 text-sm wrap-break-word text-status-danger"
         >
             {{ errors.session || errors.counted_qty || errors.review_status }}
         </div>
 
         <section
-            aria-label="Count session summary"
-            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            aria-label="Count summary"
+            class="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 xl:gap-4"
         >
-            <div class="rounded-xl border border-border/70 bg-card p-4">
+            <div class="prism-panel p-4">
                 <p class="text-xs text-muted-foreground">Status</p>
-                <p class="mt-1 font-semibold">{{ label(session.status) }}</p>
+                <p class="mt-1 font-semibold wrap-break-word">
+                    {{ statusLabel(session.status) }}
+                </p>
             </div>
-            <div class="rounded-xl border border-border/70 bg-card p-4">
-                <p class="text-xs text-muted-foreground">Counting date</p>
-                <p class="mt-1 font-semibold">
+            <div class="prism-panel p-4">
+                <p class="text-xs text-muted-foreground">Count date</p>
+                <p class="mt-1 font-semibold tabular-nums">
                     {{ formatDisplayDate(session.counting_date) }}
                 </p>
             </div>
-            <div class="rounded-xl border border-border/70 bg-card p-4">
-                <p class="text-xs text-muted-foreground">Assigned counter</p>
-                <p class="mt-1 font-semibold">
+            <div class="prism-panel p-4">
+                <p class="text-xs text-muted-foreground">Assigned to</p>
+                <p class="mt-1 font-semibold wrap-break-word">
                     {{ session.assigned_user.name }}
                 </p>
             </div>
-            <div class="rounded-xl border border-border/70 bg-card p-4">
+            <div class="prism-panel p-4">
                 <p class="text-xs text-muted-foreground">Location</p>
-                <p class="mt-1 font-semibold">
+                <p class="mt-1 font-semibold wrap-break-word">
                     {{ session.location?.name ?? 'Not specified' }}
                 </p>
             </div>
-            <div class="rounded-xl border border-border/70 bg-card p-4">
-                <p class="text-xs text-muted-foreground">Snapshot saved</p>
-                <p class="mt-1 font-semibold">
+            <div class="prism-panel p-4 min-[360px]:col-span-2 xl:col-span-1">
+                <p class="text-xs text-muted-foreground">Date started</p>
+                <p class="mt-1 font-semibold tabular-nums">
                     {{ formatDateTime(session.snapshot_at) }}
                 </p>
             </div>
         </section>
 
-        <section aria-labelledby="count-lines-title" class="space-y-3">
-            <div class="grid gap-3 rounded-xl border border-border bg-card p-4">
+        <section aria-labelledby="count-lines-title" class="min-w-0 space-y-4">
+            <div class="prism-panel prism-panel-body grid grid-cols-1 gap-3">
                 <label for="count-identifier-search" class="text-sm font-medium"
-                    >Find an item in this count session</label
+                    >Search items in this count</label
                 >
-                <Input
-                    id="count-identifier-search"
-                    v-model="identifierSearch"
-                    type="search"
-                    placeholder="Asset tag, SKU, lot reference, or product name"
-                    class="min-h-11"
-                />
-                <div class="flex flex-wrap gap-2">
-                    <QrScannerDialog
-                        button-label="Scan count item QR"
-                        title="Find count item by QR"
-                        @scanned="identifierSearch = $event"
+                <div class="prism-toolbar">
+                    <Input
+                        id="count-identifier-search"
+                        v-model="identifierSearch"
+                        type="search"
+                        placeholder="Search by name, product code, asset tag, or batch number"
+                        class="rounded-lg sm:min-w-64 sm:flex-1"
                     />
-                    <OcrAssistButton
-                        label="Find count item from label"
-                        title="Find count item from label"
-                        description="Review the asset tag, SKU, or lot reference. Only items already in this count session are searched. OCR does not count physical objects."
-                        field-label="Tag, SKU, or lot reference (editable)"
-                        submit-label="Find session item"
-                        help="Select the matching row and enter the observed physical quantity yourself. Existing counts are never overwritten by OCR."
-                        @reviewed="identifierSearch = $event"
-                    />
-                    <Button
-                        v-if="identifierSearch"
-                        type="button"
-                        variant="outline"
-                        class="min-h-11"
-                        @click="identifierSearch = ''"
-                        >Show all items</Button
-                    >
+                    <div class="prism-actions max-sm:[&_button]:w-full">
+                        <QrScannerDialog
+                            button-label="Scan QR code"
+                            title="Find an item by QR code"
+                            @scanned="identifierSearch = $event"
+                        />
+                        <OcrAssistButton
+                            label="Scan text from label"
+                            title="Scan text from label"
+                            description="Check the asset tag, product code, or batch number we scanned. We'll only search items in this count. Scanning text does not count items for you."
+                            field-label="Asset tag, product code, or batch number"
+                            submit-label="Find item"
+                            help="Find the matching item, then enter the quantity you counted. Scanning text never changes saved quantities."
+                            @reviewed="identifierSearch = $event"
+                        />
+                        <Button
+                            v-if="identifierSearch"
+                            type="button"
+                            variant="outline"
+                            @click="identifierSearch = ''"
+                            >Clear search</Button
+                        >
+                    </div>
                 </div>
-                <p role="status" class="text-sm text-muted-foreground">
+                <p
+                    role="status"
+                    class="text-sm text-muted-foreground tabular-nums"
+                >
                     {{
                         identifierSearch && !visibleLines.length
-                            ? 'No matching item in this session. Check the identifier or session scope.'
-                            : `${visibleLines.length} matching session item(s). Previously counted items retain their saved quantities.`
+                            ? 'No matching items in this count. Try a different search or clear it.'
+                            : `Showing ${visibleLines.length} ${visibleLines.length === 1 ? 'item' : 'items'}. Quantities you saved earlier are kept.`
                     }}
                 </p>
             </div>
             <div>
-                <h2 id="count-lines-title" class="text-lg font-semibold">
+                <h2 id="count-lines-title" class="prism-section-title">
                     Items to count
                 </h2>
-                <p class="text-sm text-muted-foreground">
-                    Expected at count includes receipts and issues recorded
-                    after the session snapshot and before each item was counted.
+                <p class="max-w-3xl text-sm text-muted-foreground">
+                    “At start” is the stock recorded when this count began.
+                    “Expected” also includes stock received or released before
+                    each item was counted.
                 </p>
             </div>
             <article
                 v-for="line in visibleLines"
                 :key="line.id"
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs sm:p-5"
+                class="prism-panel prism-panel-body"
             >
                 <div
-                    class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between"
+                    class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between xl:gap-6"
                 >
-                    <div class="min-w-0">
+                    <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="font-semibold">
+                            <h3 class="min-w-0 font-semibold wrap-break-word">
                                 {{ line.product.name }}
                             </h3>
                             <span
-                                class="rounded-md bg-muted px-2 py-1 font-mono text-xs"
+                                class="max-w-full rounded-lg bg-muted px-2 py-0.5 font-mono text-xs leading-5 wrap-anywhere"
                                 >{{
                                     line.asset?.tag_code ??
                                     line.stock_lot?.reference_no ??
-                                    'No lot reference'
+                                    'No batch number'
                                 }}</span
                             >
                             <span
-                                class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+                                class="prism-pill border-border bg-muted text-foreground"
                                 >{{
-                                    line.asset ? 'Tagged asset' : 'Stock lot'
+                                    line.asset ? 'Asset' : 'Supply batch'
                                 }}</span
                             >
                         </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            {{ line.product.sku
+                        <p
+                            class="mt-1 text-sm wrap-break-word text-muted-foreground"
+                        >
+                            Product code: {{ line.product.sku
                             }}<template v-if="line.stock_lot?.expires_at">
-                                · Expires
+                                · Expiry date:
                                 {{
                                     formatDisplayDate(line.stock_lot.expires_at)
                                 }}</template
@@ -518,38 +515,38 @@ const visibleLines = computed(() => {
                         </p>
                     </div>
                     <dl
-                        class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4"
+                        class="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-muted/40 p-3 text-sm sm:grid-cols-4 xl:w-[28rem] xl:shrink-0"
                     >
-                        <div>
+                        <div class="min-w-0">
                             <dt class="text-xs text-muted-foreground">
-                                Snapshot
+                                At start
                             </dt>
-                            <dd class="font-mono font-semibold">
+                            <dd class="font-mono font-semibold tabular-nums">
                                 {{ line.expected_qty_snapshot }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <dt class="text-xs text-muted-foreground">
-                                Expected at count
+                                Expected
                             </dt>
-                            <dd class="font-mono font-semibold">
+                            <dd class="font-mono font-semibold tabular-nums">
                                 {{ line.expected_qty_at_count ?? '—' }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <dt class="text-xs text-muted-foreground">
                                 Counted
                             </dt>
-                            <dd class="font-mono font-semibold">
+                            <dd class="font-mono font-semibold tabular-nums">
                                 {{ line.counted_qty ?? '—' }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <dt class="text-xs text-muted-foreground">
                                 Difference
                             </dt>
                             <dd
-                                class="font-mono font-semibold"
+                                class="font-mono font-semibold tabular-nums"
                                 :class="varianceClass(line.variance_qty)"
                             >
                                 {{
@@ -566,10 +563,11 @@ const visibleLines = computed(() => {
 
                 <form
                     v-if="editable"
-                    class="mt-4 grid gap-3 border-t border-border/60 pt-4 md:grid-cols-[160px_1fr_auto] md:items-end"
+                    class="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-end lg:grid-cols-[11rem_minmax(0,1fr)_auto]"
                     @submit.prevent="saveCount(line)"
                 >
-                    <label class="grid gap-1.5 text-sm font-medium"
+                    <label
+                        class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium"
                         >Counted quantity
                         <Input
                             v-model="countValues[line.id]"
@@ -578,104 +576,112 @@ const visibleLines = computed(() => {
                             :max="line.asset ? 1 : undefined"
                             required
                             inputmode="numeric"
-                            class="min-h-11 sm:min-h-9"
+                            :placeholder="
+                                line.asset ? '1 present, 0 missing' : undefined
+                            "
+                            class="rounded-lg font-normal tabular-nums"
                         />
                     </label>
-                    <label class="grid gap-1.5 text-sm font-medium"
-                        >Counting remarks
+                    <label
+                        class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium"
+                        >Notes (optional)
                         <Input
                             v-model="countNotes[line.id]"
                             type="text"
-                            placeholder="Optional note about this count"
-                            class="min-h-11 sm:min-h-9"
+                            placeholder="Add a note about this item"
+                            class="rounded-lg font-normal"
                         />
                     </label>
-                    <Button type="submit" :disabled="busyLine === line.id">{{
-                        busyLine === line.id ? 'Saving…' : 'Save Count'
-                    }}</Button>
+                    <Button
+                        type="submit"
+                        :disabled="busyLine === line.id"
+                        class="sm:col-span-2 sm:justify-self-end lg:col-span-1"
+                        >{{
+                            busyLine === line.id ? 'Saving…' : 'Save count'
+                        }}</Button
+                    >
                 </form>
 
                 <div
                     v-else
-                    class="mt-4 flex flex-col gap-3 border-t border-border/60 pt-4 lg:flex-row lg:items-end lg:justify-between"
+                    class="mt-4 flex flex-col gap-4 border-t border-border pt-4 xl:flex-row xl:items-end xl:justify-between xl:gap-6"
                 >
-                    <div class="text-sm">
+                    <div
+                        class="min-w-0 space-y-1 text-sm wrap-break-word xl:flex-1"
+                    >
                         <p>
                             <span class="text-muted-foreground"
-                                >Recorded by:</span
+                                >Counted by:</span
                             >
                             {{ line.counted_by?.name ?? 'Not recorded' }}
                         </p>
                         <p>
                             <span class="text-muted-foreground">Review:</span>
-                            {{ label(line.review_status)
+                            {{ statusLabel(line.review_status)
                             }}<template v-if="line.reviewed_by">
                                 by {{ line.reviewed_by.name }}</template
                             >
                         </p>
                         <p
                             v-if="line.adjustment_movement"
-                            class="mt-1 text-emerald-700 dark:text-emerald-300"
+                            class="text-status-success tabular-nums"
                         >
-                            Posted
+                            Applied
                             {{
                                 line.adjustment_movement.qty_delta > 0
                                     ? '+'
                                     : ''
-                            }}{{ line.adjustment_movement.qty_delta }} units ({{
-                                line.adjustment_movement.qty_before
+                            }}{{ line.adjustment_movement.qty_delta }}
+                            {{
+                                Math.abs(line.adjustment_movement.qty_delta) ===
+                                1
+                                    ? 'unit'
+                                    : 'units'
                             }}
-                            → {{ line.adjustment_movement.qty_after }}).
+                            ({{ line.adjustment_movement.qty_before }} →
+                            {{ line.adjustment_movement.qty_after }}).
                         </p>
                     </div>
                     <form
                         v-if="
                             can.review && submitted && line.variance_qty !== 0
                         "
-                        class="grid w-full gap-2 lg:max-w-xl lg:grid-cols-[1fr_auto]"
+                        class="grid w-full min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end xl:max-w-3xl"
                         @submit.prevent
                     >
-                        <label class="grid gap-1 text-sm font-medium"
-                            >Review notes
+                        <label
+                            class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium"
+                            >Review notes (optional)
                             <Input
                                 v-model="reviewNotes[line.id]"
                                 type="text"
-                                placeholder="Explain the review or recount request"
-                                class="min-h-11 sm:min-h-9"
+                                placeholder="Explain your decision"
+                                class="rounded-lg font-normal"
                             />
                         </label>
-                        <div class="flex flex-wrap items-end gap-2">
+                        <div class="prism-actions">
                             <Button
                                 type="button"
-                                size="sm"
                                 :disabled="busyLine === line.id"
                                 @click="reviewLine(line, 'approved')"
                                 ><CheckCircle2
                                     aria-hidden="true"
-                                    class="mr-1 h-4 w-4"
                                 />Approve</Button
                             >
                             <Button
                                 type="button"
-                                size="sm"
                                 variant="outline"
                                 :disabled="busyLine === line.id"
                                 @click="reviewLine(line, 'recount_requested')"
-                                ><RotateCcw
-                                    aria-hidden="true"
-                                    class="mr-1 h-4 w-4"
-                                />Request Recount</Button
+                                ><RotateCcw aria-hidden="true" />Request
+                                recount</Button
                             >
                             <Button
                                 type="button"
-                                size="sm"
                                 variant="destructive"
                                 :disabled="busyLine === line.id"
                                 @click="reviewLine(line, 'rejected')"
-                                ><XCircle
-                                    aria-hidden="true"
-                                    class="mr-1 h-4 w-4"
-                                />Reject</Button
+                                ><XCircle aria-hidden="true" />Reject</Button
                             >
                         </div>
                     </form>
@@ -684,7 +690,7 @@ const visibleLines = computed(() => {
         </section>
 
         <Dialog v-model:open="confirmActionDialog.open">
-            <DialogContent>
+            <DialogContent class="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>{{ confirmActionDialog.title }}</DialogTitle>
                     <DialogDescription>{{
@@ -698,7 +704,11 @@ const visibleLines = computed(() => {
                         :disabled="busyAction !== ''"
                         @click="confirmActionDialog.open = false"
                     >
-                        Cancel
+                        {{
+                            confirmActionDialog.destructive
+                                ? 'Keep count'
+                                : 'Cancel'
+                        }}
                     </Button>
                     <Button
                         type="button"
@@ -713,7 +723,7 @@ const visibleLines = computed(() => {
                     >
                         {{
                             busyAction !== ''
-                                ? 'Processing…'
+                                ? 'Saving…'
                                 : confirmActionDialog.confirmLabel
                         }}
                     </Button>

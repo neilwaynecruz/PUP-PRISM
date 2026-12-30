@@ -9,6 +9,7 @@ import HandoverController from '@/actions/App/Http/Controllers/Inventory/Handove
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import { mine as handoverIndex } from '@/routes/inventory/handover';
 import { receipt as handoverReceipt } from '@/routes/inventory/handover';
 
@@ -65,7 +66,7 @@ function captureSignature(event?: Event): void {
         }
 
         signatureSizeError.value =
-            'Signature is too large. Please clear it and sign again with fewer strokes.';
+            "We couldn't save your signature because it has too much detail. Please clear it and sign again with fewer strokes.";
     }
 }
 
@@ -84,90 +85,83 @@ function clearSignature(): void {
 <template>
     <Head title="Verify handover" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6"
-        data-testid="handover-verify-page"
-    >
+    <div class="prism-page" data-testid="handover-verify-page">
         <Heading
             variant="small"
             title="Verify handover"
-            description="Review the transfer details, sign to acknowledge receipt, and confirm accountability."
+            description="Check the details below, then sign to confirm that you received this asset and accept responsibility for it."
         />
 
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_480px]">
+        <div
+            class="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_480px]"
+        >
             <!-- Left: Handover details -->
-            <div
-                class="self-start rounded-xl border border-border/50 bg-card shadow-sm"
-            >
-                <div class="border-b border-border/40 px-5 py-4">
-                    <div class="text-sm font-semibold tracking-tight">
-                        Handover details
-                    </div>
-                    <div class="text-xs text-muted-foreground/80">
-                        Asset transfer information and position records.
+            <div class="prism-panel self-start">
+                <div class="border-b border-border px-4 py-4 sm:px-6">
+                    <div class="prism-section-title">Handover details</div>
+                    <div class="mt-0.5 text-sm text-muted-foreground">
+                        The asset and the people involved in this handover.
                     </div>
                 </div>
-                <div class="px-5 py-4">
-                    <div class="grid gap-4">
+                <div class="prism-panel-body">
+                    <div class="grid grid-cols-1 gap-4">
                         <!-- Status badge -->
                         <div class="flex items-center gap-2">
                             <span
                                 :class="[
-                                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wider uppercase',
+                                    'prism-pill',
                                     handover.verified_at
-                                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                                        : 'border-amber-500/20 bg-amber-500/10 text-amber-600 dark:text-amber-400',
+                                        ? 'border-status-success/30 bg-status-success/10 text-status-success'
+                                        : 'border-status-warning/30 bg-status-warning/10 text-status-warning',
                                 ]"
                             >
                                 <span
-                                    :class="[
-                                        'h-1.5 w-1.5 rounded-full',
-                                        handover.verified_at
-                                            ? 'bg-emerald-500'
-                                            : 'bg-amber-500',
-                                    ]"
+                                    class="size-1.5 rounded-full bg-current"
                                 />
                                 {{
-                                    handover.verified_at
-                                        ? 'Verified'
-                                        : 'Pending verification'
+                                    statusLabel(
+                                        handover.verified_at
+                                            ? 'verified'
+                                            : 'pending',
+                                    )
                                 }}
                             </span>
                         </div>
 
                         <!-- Asset info -->
-                        <div class="grid gap-3 text-sm">
-                            <div
-                                class="flex items-center justify-between gap-4"
-                            >
+                        <div
+                            class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2"
+                        >
+                            <div class="min-w-0">
                                 <span
-                                    class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
+                                    class="block text-xs font-medium text-muted-foreground"
                                     >Asset</span
                                 >
-                                <span class="font-medium">{{
-                                    handover.asset_name ?? '—'
-                                }}</span>
-                            </div>
-                            <div
-                                class="flex items-center justify-between gap-4"
-                            >
                                 <span
-                                    class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
-                                    >Tag code</span
+                                    class="mt-0.5 block font-medium wrap-break-word"
+                                    >{{ handover.asset_name ?? '—' }}</span
+                                >
+                            </div>
+                            <div class="min-w-0">
+                                <span
+                                    class="block text-xs font-medium text-muted-foreground"
+                                    >Asset tag</span
                                 >
                                 <span
-                                    class="font-mono text-xs text-muted-foreground"
+                                    class="mt-0.5 block font-mono wrap-anywhere text-foreground"
                                     >{{ handover.tag_code ?? '—' }}</span
                                 >
                             </div>
                         </div>
 
-                        <div class="border-t border-border/30" />
+                        <div class="border-t border-border" />
 
                         <!-- From -->
-                        <div class="grid gap-1.5">
+                        <div
+                            class="grid min-w-0 grid-cols-1 gap-1 wrap-anywhere"
+                        >
                             <div
-                                class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
+                                class="text-xs font-medium text-muted-foreground"
                             >
                                 From
                             </div>
@@ -192,9 +186,11 @@ function clearSignature(): void {
                         </div>
 
                         <!-- To -->
-                        <div class="grid gap-1.5">
+                        <div
+                            class="grid min-w-0 grid-cols-1 gap-1 wrap-anywhere"
+                        >
                             <div
-                                class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
+                                class="text-xs font-medium text-muted-foreground"
                             >
                                 To
                             </div>
@@ -222,14 +218,16 @@ function clearSignature(): void {
             </div>
 
             <!-- Right: Actions -->
-            <div class="space-y-4 self-start">
+            <div class="min-w-0 space-y-4 self-start">
                 <!-- Email not verified warning -->
                 <div
                     v-if="!email_verified"
-                    class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-5 text-sm"
+                    class="prism-panel-body rounded-xl border border-status-warning/30 bg-status-warning/5 text-sm"
                 >
                     <div class="flex items-start gap-3">
-                        <div class="mt-0.5 rounded-full bg-amber-500/10 p-1">
+                        <div
+                            class="mt-0.5 shrink-0 rounded-full bg-status-warning/10 p-1"
+                        >
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="16"
@@ -240,20 +238,21 @@ function clearSignature(): void {
                                 stroke-width="2"
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
-                                class="text-amber-500"
+                                aria-hidden="true"
+                                class="text-status-warning"
                             >
                                 <circle cx="12" cy="12" r="10" />
                                 <line x1="12" x2="12" y1="8" y2="12" />
                                 <line x1="12" x2="12.01" y1="16" y2="16" />
                             </svg>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <div class="font-medium">
-                                Email verification required
+                                Verify your email first
                             </div>
                             <div class="mt-1 text-muted-foreground">
-                                Your email must be verified before you can
-                                finalize this handover.
+                                You need to verify your email address before you
+                                can confirm this handover.
                             </div>
                         </div>
                     </div>
@@ -262,20 +261,20 @@ function clearSignature(): void {
                 <!-- Verified state -->
                 <div
                     v-else-if="handover.verified_at"
-                    class="rounded-xl border border-border/50 bg-card p-5 shadow-sm"
+                    class="prism-panel prism-panel-body"
                 >
-                    <div class="mb-3 text-sm font-semibold tracking-tight">
-                        Transfer complete
+                    <div class="prism-section-title mb-2">
+                        Handover completed
                     </div>
                     <div class="mb-4 text-sm text-muted-foreground">
-                        This handover has been verified and recorded for
-                        internal accountability.
+                        You confirmed this handover, and the asset is now your
+                        responsibility.
                     </div>
                     <Button
                         as-child
                         data-test="download-receipt-button"
                         data-testid="download-receipt-button"
-                        class="w-full rounded-lg"
+                        class="w-full"
                     >
                         <a :href="handoverReceipt(handover.id).url"
                             >Download receipt (PDF)</a
@@ -284,16 +283,11 @@ function clearSignature(): void {
                 </div>
 
                 <!-- Signature + Verify form -->
-                <div
-                    v-else
-                    class="rounded-xl border border-border/50 bg-card shadow-sm"
-                >
-                    <div class="border-b border-border/40 px-5 py-4">
-                        <div class="text-sm font-semibold tracking-tight">
-                            Recipient signature
-                        </div>
-                        <div class="text-xs text-muted-foreground/80">
-                            Sign below to acknowledge receipt of this asset.
+                <div v-else class="prism-panel">
+                    <div class="border-b border-border px-5 py-4">
+                        <div class="prism-section-title">Your signature</div>
+                        <div class="mt-0.5 text-sm text-muted-foreground">
+                            Sign below to confirm that you received this asset.
                         </div>
                     </div>
                     <div class="px-5 py-4">
@@ -308,12 +302,13 @@ function clearSignature(): void {
                                 height="220px"
                             />
                         </div>
-                        <div class="mt-3 flex items-center justify-between">
+                        <div
+                            class="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                        >
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                class="h-8 text-xs"
                                 @click="clearSignature()"
                             >
                                 Clear signature
@@ -345,7 +340,7 @@ function clearSignature(): void {
                                 :disabled="processing"
                                 data-test="verify-handover-button"
                                 data-testid="verify-handover-button"
-                                class="mt-3 w-full rounded-lg font-semibold shadow-sm"
+                                class="mt-3 w-full font-semibold"
                             >
                                 Confirm handover
                             </Button>
@@ -353,13 +348,8 @@ function clearSignature(): void {
                     </div>
                 </div>
 
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    as-child
-                    class="w-full rounded-lg"
-                >
-                    <Link :href="handoverIndex()">Back to handovers</Link>
+                <Button variant="ghost" size="sm" as-child class="w-full">
+                    <Link :href="handoverIndex()">Back to my handovers</Link>
                 </Button>
             </div>
         </div>

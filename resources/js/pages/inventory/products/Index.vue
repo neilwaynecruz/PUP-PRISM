@@ -19,7 +19,7 @@ import {
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import AdminCodeBadge from '@/components/admin/AdminCodeBadge.vue';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
-import AdminTableShell from '@/components/admin/AdminTableShell.vue';
+
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import ProductBulkAndLabelDialogs from '@/components/inventory/products/ProductBulkAndLabelDialogs.vue';
@@ -33,6 +33,7 @@ import { Input } from '@/components/ui/input';
 import { useBulkSelection } from '@/composables/useBulkSelection';
 import { getGlobalUndoManager } from '@/composables/useUndoManager';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     bulkActivate as productsBulkActivate,
     bulkChangeCategory as productsBulkChangeCategory,
@@ -110,10 +111,7 @@ defineOptions({
     name: 'InventoryProductIndexPage',
     inheritAttrs: false,
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: productsIndex() },
-            { title: 'Products', href: productsIndex() },
-        ],
+        breadcrumbs: [{ title: 'Products', href: productsIndex() }],
     },
 });
 
@@ -239,14 +237,14 @@ function stockToneClass(product: ProductRow): string {
     const label = stockLabel(product);
 
     if (label === 'Out of stock') {
-        return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300';
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
     }
 
     if (label === 'Low stock') {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300';
+        return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
     }
 
-    return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300';
+    return 'border-status-success/25 bg-status-success/10 text-status-success';
 }
 
 // ── Delete Dialog ──
@@ -257,10 +255,10 @@ const deleteReasonCustom = ref('');
 
 const deletionReasons = [
     { value: 'No longer needed', label: 'No longer needed' },
-    { value: 'Damaged/Defective', label: 'Damaged / Defective' },
+    { value: 'Damaged/Defective', label: 'Damaged or defective' },
     { value: 'Data entry error', label: 'Data entry error' },
     { value: 'Duplicate record', label: 'Duplicate record' },
-    { value: 'Other', label: 'Other (please specify)' },
+    { value: 'Other', label: 'Other' },
 ];
 
 const isOtherReason = computed(() => deleteReason.value === 'Other');
@@ -499,222 +497,208 @@ onBeforeUnmount(() => {
 <template>
     <Head title="Products" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="products-index-page"
-    >
+    <div class="prism-page" data-testid="products-index-page">
         <!-- Page Header & Action Controls -->
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1">
-                <Heading
-                    variant="small"
-                    title="Products"
-                    description="Find assets and consumables, review stock levels, and manage catalog records."
-                />
-            </div>
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Products"
+                description="Find assets and supplies, check stock levels, and manage product details."
+                class="min-w-0"
+            />
 
-            <div class="flex flex-wrap items-center gap-2">
-                <!-- Secondary / Export Actions -->
+            <div class="prism-actions">
                 <div
-                    class="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 p-0.5"
+                    class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
                 >
                     <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="outline"
                         as-child
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        class="px-2.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3.5"
                     >
                         <a
                             :href="props.exportUrls.csv"
-                            title="Export catalog as CSV"
+                            title="Export products as a CSV file"
                         >
-                            <FileSpreadsheet
-                                class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
-                            />
-                            <span class="hidden sm:inline">CSV</span>
+                            <FileSpreadsheet class="text-muted-foreground" />
+                            <span>Export CSV</span>
                         </a>
                     </Button>
                     <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="outline"
                         as-child
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        class="px-2.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3.5"
                     >
                         <a
                             :href="props.exportUrls.pdf"
-                            title="Export catalog as PDF"
+                            title="Export products as a PDF file"
                         >
-                            <FileText
-                                class="h-3.5 w-3.5 text-rose-600 dark:text-rose-400"
-                            />
-                            <span class="hidden sm:inline">PDF</span>
+                            <FileText class="text-muted-foreground" />
+                            <span>Export PDF</span>
                         </a>
                     </Button>
                     <Button
-                        variant="ghost"
-                        size="sm"
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        variant="outline"
+                        class="px-2.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3.5"
+                        title="Print QR labels"
                         @click="openBulkLabelsFromHeader"
-                        title="Print QR code labels"
                     >
-                        <Printer class="h-3.5 w-3.5 text-primary" />
+                        <Printer class="text-muted-foreground" />
                         <span>Print labels</span>
                     </Button>
                     <Button
-                        variant="ghost"
-                        size="sm"
+                        variant="outline"
                         as-child
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        class="px-2.5 has-[>svg]:px-2.5 sm:has-[>svg]:px-3.5"
                     >
                         <Link
                             :href="productsTrash.url()"
-                            title="View deleted products in trash"
+                            title="View deleted products"
                         >
-                            <Trash2 class="h-3.5 w-3.5 text-muted-foreground" />
-                            <span class="hidden sm:inline">Trash</span>
+                            <Trash2 class="text-muted-foreground" />
+                            <span>Trash</span>
                         </Link>
                     </Button>
                 </div>
 
-                <!-- Primary Action: Dominant & Accessible -->
                 <Button
                     v-if="can.create"
                     as-child
-                    size="sm"
                     data-test="new-product-button"
                     data-testid="new-product-button"
                     data-shortcut-action="new"
-                    class="h-11 min-h-11 gap-1.5 rounded-lg px-4 font-medium shadow-xs sm:h-9 sm:min-h-9"
+                    class="min-h-11 sm:min-h-9"
                 >
                     <Link :href="productsCreate()">
-                        <Plus class="h-4 w-4" />
-                        <span>New product</span>
+                        <Plus />
+                        <span>Add product</span>
                     </Link>
                 </Button>
             </div>
         </div>
 
-        <!-- Catalog Metrics Summary -->
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+        <!-- Summary -->
+        <div
+            class="grid grid-cols-2 gap-3 sm:grid-cols-6 sm:gap-4 xl:grid-cols-5"
+        >
             <div
-                class="flex flex-col rounded-xl border border-border/60 bg-card p-3.5 shadow-2xs"
+                class="prism-panel flex flex-col p-4 sm:col-span-2 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between text-xs font-medium text-muted-foreground"
+                    class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground"
                 >
-                    <span>Total catalog</span>
-                    <Package class="h-4 w-4 text-primary/70" />
+                    <span class="min-w-0">Total products</span>
+                    <Package class="mt-0.5 size-4 shrink-0 text-primary" />
                 </div>
                 <div
-                    class="mt-2 text-2xl font-bold tracking-tight text-foreground"
+                    class="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums"
                 >
                     {{ stats.total }}
                 </div>
-                <div class="mt-0.5 text-[11px] text-muted-foreground">
+                <div class="mt-1 text-xs text-muted-foreground tabular-nums">
                     {{ stats.pageCount }} on this page
                 </div>
             </div>
-
             <div
-                class="flex flex-col rounded-xl border border-border/60 bg-card p-3.5 shadow-2xs"
+                class="prism-panel flex flex-col p-4 sm:col-span-2 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between text-xs font-medium text-muted-foreground"
+                    class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground"
                 >
-                    <span>Consumables</span>
-                    <Boxes class="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <span class="min-w-0">Supplies</span>
+                    <Boxes
+                        class="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                    />
                 </div>
                 <div
-                    class="mt-2 text-2xl font-bold tracking-tight text-foreground"
+                    class="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums"
                 >
                     {{ stats.consumablesCount }}
                 </div>
-                <div class="mt-0.5 text-[11px] text-muted-foreground">
-                    Issued by quantity
+                <div class="mt-1 text-xs text-muted-foreground tabular-nums">
+                    On this page
                 </div>
             </div>
-
             <div
-                class="flex flex-col rounded-xl border border-border/60 bg-card p-3.5 shadow-2xs"
+                class="prism-panel flex flex-col p-4 sm:col-span-2 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between text-xs font-medium text-muted-foreground"
+                    class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground"
                 >
-                    <span>Asset products</span>
-                    <Tag class="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                    <span class="min-w-0">Assets</span>
+                    <Tag class="mt-0.5 size-4 shrink-0 text-status-info" />
                 </div>
                 <div
-                    class="mt-2 text-2xl font-bold tracking-tight text-foreground"
+                    class="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums"
                 >
                     {{ stats.assetsCount }}
                 </div>
-                <div class="mt-0.5 text-[11px] text-muted-foreground">
-                    Property tagged
+                <div class="mt-1 text-xs text-muted-foreground tabular-nums">
+                    Products on this page
                 </div>
             </div>
-
             <div
-                class="flex flex-col rounded-xl border border-border/60 bg-card p-3.5 shadow-2xs"
+                class="prism-panel flex flex-col p-4 sm:col-span-3 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between text-xs font-medium text-muted-foreground"
+                    class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground"
                 >
-                    <span>Low stock alerts</span>
-                    <AlertTriangle class="h-4 w-4 text-rose-500" />
+                    <span class="min-w-0">Low stock</span>
+                    <AlertTriangle
+                        class="mt-0.5 size-4 shrink-0 text-status-danger"
+                    />
                 </div>
                 <div
-                    class="mt-2 text-2xl font-bold tracking-tight"
+                    class="mt-2 text-2xl font-semibold tracking-tight tabular-nums"
                     :class="
                         stats.lowStockCount > 0
-                            ? 'text-rose-600 dark:text-rose-400'
+                            ? 'text-status-danger'
                             : 'text-foreground'
                     "
                 >
                     {{ stats.lowStockCount }}
                 </div>
-                <div class="mt-0.5 text-[11px] text-muted-foreground">
-                    At/below threshold
+                <div class="mt-1 text-xs text-muted-foreground tabular-nums">
+                    At or below reorder level
                 </div>
             </div>
-
             <div
-                class="col-span-2 flex flex-col rounded-xl border border-border/60 bg-card p-3.5 shadow-2xs sm:col-span-4 lg:col-span-1"
+                class="prism-panel col-span-2 flex flex-col p-4 sm:col-span-3 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between text-xs font-medium text-muted-foreground"
+                    class="flex items-start justify-between gap-2 text-sm font-medium text-muted-foreground"
                 >
-                    <span>Inactive</span>
-                    <span class="h-2 w-2 rounded-full bg-muted-foreground/40" />
+                    <span class="min-w-0">Inactive</span>
+                    <span
+                        class="mt-1.5 size-2 shrink-0 rounded-full bg-muted-foreground"
+                    />
                 </div>
                 <div
-                    class="mt-2 text-2xl font-bold tracking-tight text-foreground"
+                    class="mt-2 text-2xl font-semibold tracking-tight text-foreground tabular-nums"
                 >
                     {{ stats.inactiveCount }}
                 </div>
-                <div class="mt-0.5 text-[11px] text-muted-foreground">
-                    Archived from catalog
+                <div class="mt-1 text-xs text-muted-foreground tabular-nums">
+                    Hidden from selection
                 </div>
             </div>
         </div>
 
         <!-- Search & Filter Controls -->
-        <div
-            class="rounded-xl border border-border/70 bg-card/95 p-4 shadow-2xs ring-1 ring-black/2 dark:border-border/60 dark:bg-card/90 dark:ring-white/3"
-        >
-            <div class="flex flex-col gap-3">
+        <div class="prism-panel p-4">
+            <div class="flex flex-col gap-4">
                 <!-- Mobile Filter Header Toggle -->
-                <div class="flex items-center justify-between sm:hidden">
-                    <span
-                        class="text-xs font-semibold tracking-wide text-foreground uppercase"
-                        >Search & Filters</span
+                <div
+                    class="flex flex-wrap items-center justify-between gap-2 sm:hidden"
+                >
+                    <span class="text-sm font-semibold text-foreground"
+                        >Search and filters</span
                     >
                     <Button
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="h-8 gap-1.5 rounded-lg text-xs"
+                        :aria-expanded="showMobileFilters"
                         @click="showMobileFilters = !showMobileFilters"
                     >
                         <SlidersHorizontal class="h-3.5 w-3.5" />
@@ -724,7 +708,7 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="activeFilterCount > 0"
                             variant="secondary"
-                            class="h-5 px-1.5 text-[10px]"
+                            class="px-1.5"
                         >
                             {{ activeFilterCount }}
                         </Badge>
@@ -732,14 +716,14 @@ onBeforeUnmount(() => {
                 </div>
 
                 <fieldset
-                    class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7"
+                    class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
                     :class="{ 'hidden sm:grid': !showMobileFilters }"
                 >
                     <legend class="sr-only">Filter products</legend>
 
                     <!-- Search Input -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2 lg:col-span-3 xl:col-span-2"
                     >
                         <span>Search</span>
                         <div class="relative min-w-0">
@@ -749,14 +733,15 @@ onBeforeUnmount(() => {
                                 data-testid="product-search-input"
                                 data-shortcut="search"
                                 autocomplete="off"
-                                placeholder="SKU, product, variant, brand, or model…"
-                                class="h-10 w-full rounded-lg pr-8 text-sm placeholder:text-muted-foreground/60 focus-visible:ring-2"
+                                aria-label="Search products"
+                                placeholder="Name or product code"
+                                class="rounded-lg pr-11 sm:pr-9"
                             />
                             <button
                                 v-if="search"
                                 type="button"
-                                class="absolute top-1/2 right-2.5 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                aria-label="Clear search text"
+                                class="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground sm:size-9"
+                                aria-label="Clear search"
                                 @click="search = ''"
                             >
                                 <X class="h-3.5 w-3.5" />
@@ -766,31 +751,31 @@ onBeforeUnmount(() => {
 
                     <!-- Product Type -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>Product type</span>
                         <select
                             v-model="type"
                             name="product_type"
                             aria-label="Product type"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="prism-field truncate font-normal"
                         >
                             <option value="">All types</option>
-                            <option value="consumable">Consumables</option>
+                            <option value="consumable">Supplies</option>
                             <option value="asset">Assets</option>
                         </select>
                     </label>
 
                     <!-- Category -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>Category</span>
                         <select
                             v-model="categoryId"
                             name="category_id"
                             aria-label="Category"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="prism-field truncate font-normal"
                         >
                             <option value="">All categories</option>
                             <option
@@ -805,16 +790,16 @@ onBeforeUnmount(() => {
 
                     <!-- Origin -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
-                        <span>Origin</span>
+                        <span>Source</span>
                         <select
                             v-model="originId"
                             name="origin_id"
-                            aria-label="Origin"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            aria-label="Source"
+                            class="prism-field truncate font-normal"
                         >
-                            <option value="">All origins</option>
+                            <option value="">All sources</option>
                             <option
                                 v-for="s in origins"
                                 :key="s.id"
@@ -827,14 +812,14 @@ onBeforeUnmount(() => {
 
                     <!-- Supplier -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>Supplier</span>
                         <select
                             v-model="supplierId"
                             name="supplier_id"
                             aria-label="Supplier"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="prism-field truncate font-normal"
                         >
                             <option value="">All suppliers</option>
                             <option
@@ -849,14 +834,14 @@ onBeforeUnmount(() => {
 
                     <!-- Unit of measurement -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>Unit</span>
                         <select
                             v-model="unitId"
                             name="unit_of_measurement_id"
-                            aria-label="Unit of measurement"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            aria-label="Unit"
+                            class="prism-field truncate font-normal"
                         >
                             <option value="">All units</option>
                             <option
@@ -871,14 +856,14 @@ onBeforeUnmount(() => {
 
                     <!-- Record Status -->
                     <label
-                        class="grid min-w-0 gap-1.5 text-xs font-medium text-muted-foreground"
+                        class="grid min-w-0 grid-cols-1 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
-                        <span>Record status</span>
+                        <span>Status</span>
                         <select
                             v-model="active"
                             name="active"
-                            aria-label="Record status"
-                            class="h-10 w-full min-w-0 truncate rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            aria-label="Status"
+                            class="prism-field truncate font-normal"
                         >
                             <option value="">All statuses</option>
                             <option value="1">Active</option>
@@ -890,21 +875,21 @@ onBeforeUnmount(() => {
                 <!-- Active Filter Tags & Clear Filters Action -->
                 <div
                     v-if="hasActiveFilters"
-                    class="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-3"
+                    class="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 >
                     <div
-                        class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+                        class="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-foreground"
                     >
                         <span class="font-medium">Active filters:</span>
                         <Badge
                             v-if="search"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Search: "{{ search }}"
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate" :title="search"
+                                >Search: "{{ search }}"</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove search filter"
                                 @click="search = ''"
                             >
@@ -914,15 +899,17 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="type"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Type:
-                            {{
-                                type === 'consumable' ? 'Consumables' : 'Assets'
-                            }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Type:
+                                {{
+                                    type === 'consumable'
+                                        ? 'Supplies'
+                                        : 'Assets'
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove type filter"
                                 @click="type = ''"
                             >
@@ -932,17 +919,17 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="categoryId"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Category:
-                            {{
-                                categories.find(
-                                    (c) => String(c.id) === categoryId,
-                                )?.name
-                            }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Category:
+                                {{
+                                    categories.find(
+                                        (c) => String(c.id) === categoryId,
+                                    )?.name
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove category filter"
                                 @click="categoryId = ''"
                             >
@@ -952,17 +939,18 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="originId"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Origin:
-                            {{
-                                origins.find((o) => String(o.id) === originId)
-                                    ?.name
-                            }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Source:
+                                {{
+                                    origins.find(
+                                        (o) => String(o.id) === originId,
+                                    )?.name
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
-                                aria-label="Remove origin filter"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
+                                aria-label="Remove source filter"
                                 @click="originId = ''"
                             >
                                 <X class="h-3 w-3" />
@@ -971,17 +959,17 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="supplierId"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Supplier:
-                            {{
-                                suppliers.find(
-                                    (s) => String(s.id) === supplierId,
-                                )?.name
-                            }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Supplier:
+                                {{
+                                    suppliers.find(
+                                        (s) => String(s.id) === supplierId,
+                                    )?.name
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove supplier filter"
                                 @click="supplierId = ''"
                             >
@@ -991,12 +979,15 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="active !== ''"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Status: {{ active === '1' ? 'Active' : 'Inactive' }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Status:
+                                {{
+                                    active === '1' ? 'Active' : 'Inactive'
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove status filter"
                                 @click="active = ''"
                             >
@@ -1006,17 +997,17 @@ onBeforeUnmount(() => {
                         <Badge
                             v-if="unitId"
                             variant="secondary"
-                            class="h-6 gap-1 rounded-md px-2 text-[11px] font-normal"
-                        >
-                            Unit:
-                            {{
-                                unitsOfMeasurement.find(
-                                    (unit) => String(unit.id) === unitId,
-                                )?.name
-                            }}
-                            <button
+                            class="max-w-full gap-1 py-0 pr-0 pl-3 font-normal"
+                            ><span class="min-w-0 truncate"
+                                >Unit:
+                                {{
+                                    unitsOfMeasurement.find(
+                                        (unit) => String(unit.id) === unitId,
+                                    )?.name
+                                }}</span
+                            ><button
                                 type="button"
-                                class="hover:text-foreground"
+                                class="flex size-11 shrink-0 items-center justify-center rounded-full hover:text-foreground sm:size-8"
                                 aria-label="Remove unit filter"
                                 @click="unitId = ''"
                             >
@@ -1028,11 +1019,11 @@ onBeforeUnmount(() => {
                     <Button
                         variant="ghost"
                         size="sm"
-                        class="h-7 gap-1.5 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground"
+                        class="text-muted-foreground hover:text-foreground"
                         @click="clearAllFilters"
                     >
                         <RotateCcw class="h-3.5 w-3.5" />
-                        <span>Clear all filters</span>
+                        <span>Clear filters</span>
                     </Button>
                 </div>
             </div>
@@ -1041,53 +1032,44 @@ onBeforeUnmount(() => {
         <!-- Bulk Selection Action Bar -->
         <div
             v-if="props.can.bulkUpdate && hasSelection"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 shadow-2xs dark:border-primary/30 dark:bg-primary/10"
+            class="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-primary/30 dark:bg-primary/10"
         >
-            <div class="flex items-center gap-2">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 sm:justify-start"
+            >
                 <span
-                    class="inline-flex h-6 items-center rounded-full bg-primary/15 px-2.5 text-xs font-semibold text-primary"
+                    class="prism-pill border-primary/25 bg-primary/10 text-primary"
                 >
                     {{ selectedIds.size }} selected
                 </span>
                 <button
                     type="button"
-                    class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    class="min-h-11 rounded-lg px-2 text-sm text-muted-foreground hover:text-foreground hover:underline sm:min-h-8"
                     @click="clearSelection"
                 >
                     Clear selection
                 </button>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="prism-actions">
                 <Button
                     variant="outline"
                     size="sm"
-                    class="h-8 gap-1.5 rounded-lg border-primary/30 text-xs font-semibold text-primary hover:bg-primary/10"
+                    class="border-primary/30 text-primary hover:bg-primary/10"
                     @click="openBulkLabels"
                 >
                     <Printer class="h-3.5 w-3.5" />
                     <span>Print labels</span>
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="h-8 rounded-lg text-xs"
-                    @click="runBulkActivate"
-                >
+                <Button variant="outline" size="sm" @click="runBulkActivate">
                     Activate
                 </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="h-8 rounded-lg text-xs"
-                    @click="runBulkDeactivate"
-                >
+                <Button variant="outline" size="sm" @click="runBulkDeactivate">
                     Deactivate
                 </Button>
                 <Button
                     variant="outline"
                     size="sm"
-                    class="h-8 rounded-lg text-xs"
                     @click="openBulkCategoryDialog"
                 >
                     Change category
@@ -1098,35 +1080,35 @@ onBeforeUnmount(() => {
         <!-- Loading Feedback -->
         <div
             v-if="isRefreshing"
-            class="rounded-xl border border-border/60 bg-card p-6 shadow-2xs"
+            class="prism-panel prism-panel-body overflow-hidden"
         >
             <TableSkeleton :rows="6" :columns="10" />
         </div>
 
         <!-- Main Product Content -->
-        <div v-else class="flex flex-col gap-4">
+        <div v-else class="flex min-w-0 flex-col gap-4">
             <!-- Mobile Card Layout (< 768px) -->
-            <div class="grid gap-3 md:hidden">
+            <div class="grid grid-cols-1 gap-4 md:hidden">
                 <div
                     v-if="products.data.length === 0"
-                    class="rounded-xl border border-dashed border-border/70 p-8 text-center"
+                    class="rounded-xl border border-dashed border-border text-center"
                 >
                     <EmptyState
                         icon="product"
                         :title="
                             hasActiveFilters
-                                ? 'No products match your filters'
-                                : 'No products in catalog'
+                                ? 'No matching products'
+                                : 'No products yet'
                         "
                         :description="
                             hasActiveFilters
-                                ? 'Try adjusting or clearing your search criteria to see products.'
-                                : 'Get started by creating your first product record.'
+                                ? 'Try a different search or clear your filters.'
+                                : can.create
+                                  ? 'Add your first product to start tracking assets and supplies.'
+                                  : 'Products will appear here once they are added.'
                         "
                         :action-label="
-                            hasActiveFilters
-                                ? 'Clear all filters'
-                                : 'Add Product'
+                            hasActiveFilters ? 'Clear filters' : 'Add product'
                         "
                         :action-href="
                             hasActiveFilters ? undefined : productsCreate().url
@@ -1141,7 +1123,7 @@ onBeforeUnmount(() => {
                     v-for="p in products.data"
                     :key="p.id"
                     :data-testid="`product-mobile-row-${p.sku}`"
-                    class="flex flex-col rounded-xl border border-border/70 bg-card p-4 shadow-2xs transition-colors hover:border-border"
+                    class="prism-panel flex flex-col p-4 transition-colors"
                     :class="{
                         'border-primary/40 bg-primary/3 ring-1 ring-primary/20':
                             selectedIds.has(p.id),
@@ -1149,7 +1131,7 @@ onBeforeUnmount(() => {
                 >
                     <!-- Card Top: Select + Name + Status -->
                     <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3">
+                        <div class="flex min-w-0 items-start gap-3">
                             <Checkbox
                                 v-if="props.can.bulkUpdate"
                                 :model-value="selectedIds.has(p.id)"
@@ -1157,7 +1139,7 @@ onBeforeUnmount(() => {
                                 aria-label="Select product"
                                 class="mt-1"
                             />
-                            <div>
+                            <div class="min-w-0 wrap-break-word">
                                 <div class="font-medium text-foreground">
                                     {{ p.name }}
                                 </div>
@@ -1167,36 +1149,41 @@ onBeforeUnmount(() => {
                                 >
                                     {{ p.variant }}
                                 </div>
-                                <div class="mt-1 flex items-center gap-2">
-                                    <AdminCodeBadge :value="p.sku" />
+                                <div
+                                    class="mt-2 flex flex-wrap items-center gap-2"
+                                >
+                                    <AdminCodeBadge
+                                        :value="p.sku"
+                                        class="max-w-full break-all"
+                                    />
                                     <span
-                                        class="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                                        class="prism-pill"
                                         :class="
                                             p.type === 'consumable'
-                                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                                : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                                                ? 'border-border bg-muted text-foreground'
+                                                : 'border-status-info/25 bg-status-info/10 text-status-info'
                                         "
                                     >
-                                        {{ p.type }}
+                                        {{ statusLabel(p.type) }}
                                     </span>
                                 </div>
                             </div>
                         </div>
 
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+                            class="prism-pill"
                             :class="
                                 p.is_active
-                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                    : 'bg-muted text-muted-foreground'
+                                    ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                    : 'border-border bg-muted text-muted-foreground'
                             "
                         >
                             <span
                                 class="h-1.5 w-1.5 rounded-full"
                                 :class="
                                     p.is_active
-                                        ? 'bg-emerald-500'
-                                        : 'bg-muted-foreground/40'
+                                        ? 'bg-status-success'
+                                        : 'bg-muted-foreground'
                                 "
                             />
                             {{ p.is_active ? 'Active' : 'Inactive' }}
@@ -1205,41 +1192,40 @@ onBeforeUnmount(() => {
 
                     <!-- Card Body: Key Attributes -->
                     <div
-                        class="mt-3.5 grid grid-cols-2 gap-2 border-t border-border/40 pt-3 text-xs"
+                        class="mt-4 grid grid-cols-2 gap-3 border-t border-border pt-3 text-sm wrap-break-word [&>div]:min-w-0"
                     >
                         <div>
                             <span class="text-muted-foreground">Category:</span>
                             <span class="ml-1 font-medium text-foreground">{{
-                                p.category ?? 'Not assigned'
+                                p.category ?? 'None'
                             }}</span>
                         </div>
                         <div>
                             <span class="text-muted-foreground">Unit:</span>
                             <span class="ml-1 font-medium text-foreground">{{
-                                p.unit_of_measurement?.abbreviation ??
-                                'Not specified'
+                                p.unit_of_measurement?.abbreviation ?? 'None'
                             }}</span>
                         </div>
                         <div>
-                            <span class="text-muted-foreground">Origin:</span>
+                            <span class="text-muted-foreground">Source:</span>
                             <span class="ml-1 font-medium text-foreground">{{
-                                p.origin ?? 'Not specified'
+                                p.origin ?? 'None'
                             }}</span>
                         </div>
                         <div class="col-span-2">
                             <span class="text-muted-foreground">Supplier:</span>
                             <span class="ml-1 font-medium text-foreground">{{
-                                p.supplier ?? 'No preferred supplier'
+                                p.supplier ?? 'None'
                             }}</span>
                         </div>
                         <div
-                            class="col-span-2 flex items-center justify-between border-t border-border/30 pt-2"
+                            class="col-span-2 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
                         >
                             <span class="text-muted-foreground">
                                 {{
                                     p.type === 'consumable'
-                                        ? 'Stock On Hand:'
-                                        : 'Registered Assets:'
+                                        ? 'In stock:'
+                                        : 'Assets:'
                                 }}
                             </span>
                             <div
@@ -1247,11 +1233,11 @@ onBeforeUnmount(() => {
                                 class="flex items-center gap-2"
                             >
                                 <span
-                                    class="font-mono font-semibold text-foreground"
+                                    class="font-semibold text-foreground tabular-nums"
                                     >{{ p.on_hand_qty ?? 0 }}</span
                                 >
                                 <span
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[10px] font-medium"
+                                    class="prism-pill"
                                     :class="stockToneClass(p)"
                                 >
                                     {{ stockLabel(p) }}
@@ -1259,8 +1245,8 @@ onBeforeUnmount(() => {
                             </div>
                             <div v-else>
                                 <span
-                                    class="font-mono font-semibold text-foreground"
-                                    >{{ p.assets_count }} items</span
+                                    class="font-semibold text-foreground tabular-nums"
+                                    >{{ p.assets_count }}</span
                                 >
                             </div>
                         </div>
@@ -1268,7 +1254,7 @@ onBeforeUnmount(() => {
 
                     <!-- Card Actions (>= 44px touch targets) -->
                     <div
-                        class="mt-4 flex flex-wrap items-center gap-2 border-t border-border/40 pt-3"
+                        class="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3"
                     >
                         <Button
                             variant="secondary"
@@ -1276,11 +1262,11 @@ onBeforeUnmount(() => {
                             as-child
                             data-test="view-product-button-mobile"
                             data-testid="view-product-button-mobile"
-                            class="h-11 min-h-11 flex-1 rounded-lg text-xs font-medium"
+                            class="min-h-11 flex-1"
                         >
                             <Link :href="productsShow(p.id)">
-                                <Eye class="mr-1.5 h-3.5 w-3.5" />
-                                <span>View Details</span>
+                                <Eye />
+                                <span>View details</span>
                             </Link>
                         </Button>
 
@@ -1290,7 +1276,7 @@ onBeforeUnmount(() => {
                             as-child
                             data-test="edit-product-button-mobile"
                             data-testid="edit-product-button-mobile"
-                            class="h-11 min-h-11 rounded-lg px-3 text-xs"
+                            class="size-11"
                         >
                             <Link :href="productsEdit(p.id)">
                                 <Pencil class="h-3.5 w-3.5" />
@@ -1302,7 +1288,7 @@ onBeforeUnmount(() => {
                             v-if="p.can_delete"
                             variant="ghost"
                             size="sm"
-                            class="h-11 min-h-11 rounded-lg px-3 text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
+                            class="size-11 text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
                             aria-label="Move to trash"
                             @click="openDeleteDialog(p)"
                         >
@@ -1313,288 +1299,325 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Desktop Table Layout (>= 768px) -->
-            <div class="hidden md:block">
-                <AdminTableShell min-width="1360px">
-                    <caption class="sr-only">
-                        Products catalog with SKU, type, stock levels, and
-                        administrative actions
-                    </caption>
-                    <colgroup>
-                        <col v-if="props.can.bulkUpdate" class="w-12" />
-                        <col class="w-36" />
-                        <col class="w-65" />
-                        <col class="w-36" />
-                        <col class="w-44" />
-                        <col class="w-44" />
-                        <col class="w-32" />
-                        <col class="w-32" />
-                        <col class="w-32" />
-                        <col class="w-44" />
-                    </colgroup>
-                    <thead
-                        class="border-b border-border/70 bg-muted/40 text-left text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+            <div class="prism-panel hidden overflow-hidden md:block">
+                <div class="prism-table-scroll">
+                    <table
+                        class="table-fixed"
+                        :class="
+                            products.data.length > 0 ? 'min-w-[1340px]' : ''
+                        "
                     >
-                        <tr>
-                            <th v-if="props.can.bulkUpdate" class="px-4 py-3.5">
-                                <Checkbox
-                                    :model-value="
-                                        allSelected
-                                            ? true
-                                            : someSelected
-                                              ? 'indeterminate'
-                                              : false
-                                    "
-                                    @update:model-value="toggleSelectAll"
-                                    aria-label="Select all products"
-                                />
-                            </th>
-                            <th scope="col" class="px-4 py-3.5">SKU</th>
-                            <th scope="col" class="px-4 py-3.5">
-                                Product Name
-                            </th>
-                            <th scope="col" class="px-4 py-3.5">Type</th>
-                            <th scope="col" class="px-4 py-3.5">Category</th>
-                            <th scope="col" class="px-4 py-3.5">Supplier</th>
-                            <th scope="col" class="px-4 py-3.5">Origin</th>
-                            <th scope="col" class="px-4 py-3.5 text-right">
-                                Inventory
-                            </th>
-                            <th scope="col" class="px-4 py-3.5 text-center">
-                                Status
-                            </th>
-                            <th scope="col" class="px-4 py-3.5 text-right">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border/60">
-                        <tr v-if="products.data.length === 0">
-                            <td
-                                class="p-0 text-center"
-                                :colspan="props.can.bulkUpdate ? 10 : 9"
-                            >
-                                <EmptyState
-                                    icon="product"
-                                    :title="
-                                        hasActiveFilters
-                                            ? 'No products match your filters'
-                                            : 'No products in catalog'
-                                    "
-                                    :description="
-                                        hasActiveFilters
-                                            ? 'Try adjusting or clearing your search criteria to see products.'
-                                            : 'Get started by creating your first product record.'
-                                    "
-                                    :action-label="
-                                        hasActiveFilters
-                                            ? 'Clear all filters'
-                                            : 'Add Product'
-                                    "
-                                    :action-href="
-                                        hasActiveFilters
-                                            ? undefined
-                                            : productsCreate().url
-                                    "
-                                    @action="
-                                        hasActiveFilters
-                                            ? clearAllFilters()
-                                            : undefined
-                                    "
-                                />
-                            </td>
-                        </tr>
-
-                        <tr
-                            v-for="p in products.data"
-                            :key="p.id"
-                            :data-testid="`product-row-${p.sku}`"
-                            class="group transition-colors hover:bg-muted/30"
-                            :class="{
-                                'bg-primary/5 hover:bg-primary/8':
-                                    selectedIds.has(p.id),
-                            }"
-                        >
-                            <!-- Bulk selection checkbox -->
-                            <td v-if="props.can.bulkUpdate" class="px-4 py-3">
-                                <Checkbox
-                                    :model-value="selectedIds.has(p.id)"
-                                    @update:model-value="
-                                        () => toggleSelect(p.id)
-                                    "
-                                    aria-label="Select product"
-                                />
-                            </td>
-
-                            <!-- SKU Badge -->
-                            <td class="px-4 py-3">
-                                <AdminCodeBadge :value="p.sku" />
-                            </td>
-
-                            <!-- Product Name -->
-                            <td class="px-4 py-3">
-                                <Link
-                                    :href="productsShow(p.id)"
-                                    class="line-clamp-2 font-medium text-foreground hover:text-primary hover:underline"
+                        <caption class="sr-only">
+                            Products with product code, type, stock levels, and
+                            actions
+                        </caption>
+                        <colgroup v-if="products.data.length > 0">
+                            <col v-if="props.can.bulkUpdate" class="w-10" />
+                            <col class="w-40" />
+                            <col />
+                            <col class="w-28" />
+                            <col class="w-32" />
+                            <col class="w-32" />
+                            <col class="w-30" />
+                            <col class="w-32" />
+                            <col class="w-28" />
+                            <col class="w-52" />
+                        </colgroup>
+                        <thead class="border-b border-border text-left">
+                            <tr>
+                                <th
+                                    v-if="props.can.bulkUpdate"
+                                    class="px-3 py-3.5"
                                 >
-                                    {{ p.name }}
-                                </Link>
-                            </td>
-
-                            <!-- Product Type Badge -->
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span
-                                    class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-xs font-medium capitalize"
-                                    :class="
-                                        p.type === 'consumable'
-                                            ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                            : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                                    "
-                                >
-                                    <Boxes
-                                        v-if="p.type === 'consumable'"
-                                        class="h-3.5 w-3.5"
+                                    <Checkbox
+                                        :model-value="
+                                            allSelected
+                                                ? true
+                                                : someSelected
+                                                  ? 'indeterminate'
+                                                  : false
+                                        "
+                                        @update:model-value="toggleSelectAll"
+                                        aria-label="Select all products"
                                     />
-                                    <Tag v-else class="h-3.5 w-3.5" />
-                                    {{ p.type }}
-                                </span>
-                            </td>
-
-                            <!-- Category -->
-                            <td
-                                class="truncate px-4 py-3 text-muted-foreground"
-                            >
-                                {{ p.category ?? '—' }}
-                            </td>
-
-                            <!-- Supplier -->
-                            <td
-                                class="truncate px-4 py-3 text-muted-foreground"
-                                :title="p.supplier ?? undefined"
-                            >
-                                {{ p.supplier ?? '—' }}
-                            </td>
-
-                            <!-- Origin -->
-                            <td
-                                class="truncate px-4 py-3 text-muted-foreground"
-                            >
-                                {{ p.origin ?? '—' }}
-                            </td>
-
-                            <!-- Inventory summary -->
-                            <td class="px-4 py-3 text-right">
-                                <div
-                                    v-if="p.type === 'consumable'"
-                                    class="flex flex-col items-end gap-1"
+                                </th>
+                                <th scope="col" class="px-3 py-3.5">
+                                    Product code
+                                </th>
+                                <th scope="col" class="px-3 py-3.5">
+                                    Product name
+                                </th>
+                                <th scope="col" class="px-3 py-3.5">Type</th>
+                                <th scope="col" class="px-3 py-3.5">
+                                    Category
+                                </th>
+                                <th scope="col" class="px-3 py-3.5">
+                                    Supplier
+                                </th>
+                                <th scope="col" class="px-3 py-3.5">Source</th>
+                                <th scope="col" class="px-3 py-3.5 text-right">
+                                    Quantity
+                                </th>
+                                <th scope="col" class="px-3 py-3.5 text-center">
+                                    Status
+                                </th>
+                                <th scope="col" class="px-3 py-3.5 text-right">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                            <tr v-if="products.data.length === 0">
+                                <td
+                                    class="p-0 text-center"
+                                    :colspan="props.can.bulkUpdate ? 10 : 9"
                                 >
-                                    <span
-                                        class="font-mono text-xs font-semibold text-foreground"
-                                    >
-                                        {{ p.on_hand_qty ?? 0 }}
-                                    </span>
-                                    <span
-                                        class="inline-flex items-center rounded-full border px-2 py-0.5 font-sans text-[10px] font-medium"
-                                        :class="stockToneClass(p)"
-                                    >
-                                        {{ stockLabel(p) }}
-                                    </span>
-                                </div>
-                                <div v-else class="text-right">
-                                    <span
-                                        class="font-mono text-xs font-semibold text-foreground"
-                                    >
-                                        {{ p.assets_count }}
-                                    </span>
-                                    <span
-                                        class="block text-[11px] text-muted-foreground"
-                                        >assets</span
-                                    >
-                                </div>
-                            </td>
-
-                            <!-- Status Badge -->
-                            <td class="px-4 py-3 text-center whitespace-nowrap">
-                                <span
-                                    class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium"
-                                    :class="
-                                        p.is_active
-                                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                            : 'bg-muted text-muted-foreground'
-                                    "
-                                >
-                                    <span
-                                        class="h-1.5 w-1.5 rounded-full"
-                                        :class="
-                                            p.is_active
-                                                ? 'bg-emerald-500'
-                                                : 'bg-muted-foreground/40'
+                                    <EmptyState
+                                        icon="product"
+                                        :title="
+                                            hasActiveFilters
+                                                ? 'No matching products'
+                                                : 'No products yet'
+                                        "
+                                        :description="
+                                            hasActiveFilters
+                                                ? 'Try a different search or clear your filters.'
+                                                : can.create
+                                                  ? 'Add your first product to start tracking assets and supplies.'
+                                                  : 'Products will appear here once they are added.'
+                                        "
+                                        :action-label="
+                                            hasActiveFilters
+                                                ? 'Clear filters'
+                                                : 'Add product'
+                                        "
+                                        :action-href="
+                                            hasActiveFilters
+                                                ? undefined
+                                                : productsCreate().url
+                                        "
+                                        @action="
+                                            hasActiveFilters
+                                                ? clearAllFilters()
+                                                : undefined
                                         "
                                     />
-                                    {{ p.is_active ? 'Active' : 'Inactive' }}
-                                </span>
-                            </td>
+                                </td>
+                            </tr>
 
-                            <!-- Actions -->
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <div
-                                    class="flex items-center justify-end gap-1.5 whitespace-nowrap"
+                            <tr
+                                v-for="p in products.data"
+                                :key="p.id"
+                                :data-testid="`product-row-${p.sku}`"
+                                class="group transition-colors hover:bg-muted/30"
+                                :class="{
+                                    'bg-primary/5 hover:bg-primary/8':
+                                        selectedIds.has(p.id),
+                                }"
+                            >
+                                <!-- Bulk selection checkbox -->
+                                <td
+                                    v-if="props.can.bulkUpdate"
+                                    class="px-3 py-3"
                                 >
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        as-child
-                                        data-test="view-product-button"
-                                        data-testid="view-product-button"
-                                        class="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-                                        title="View product details"
-                                    >
-                                        <Link :href="productsShow(p.id)">
-                                            <Eye class="mr-1 h-3.5 w-3.5" />
-                                            <span>View</span>
-                                        </Link>
-                                    </Button>
+                                    <Checkbox
+                                        :model-value="selectedIds.has(p.id)"
+                                        @update:model-value="
+                                            () => toggleSelect(p.id)
+                                        "
+                                        aria-label="Select product"
+                                    />
+                                </td>
 
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        as-child
-                                        data-test="edit-product-button"
-                                        data-testid="edit-product-button"
-                                        class="h-8 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-                                        title="Edit product"
-                                    >
-                                        <Link :href="productsEdit(p.id)">
-                                            <Pencil class="h-3.5 w-3.5" />
-                                            <span class="sr-only">Edit</span>
-                                        </Link>
-                                    </Button>
+                                <!-- SKU Badge -->
+                                <td class="px-3 py-3">
+                                    <AdminCodeBadge
+                                        :value="p.sku"
+                                        class="max-w-full break-all"
+                                    />
+                                </td>
 
-                                    <Button
-                                        v-if="p.can_delete"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="h-8 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
-                                        title="Move to trash"
-                                        @click="openDeleteDialog(p)"
+                                <!-- Product name -->
+                                <td class="px-3 py-3">
+                                    <Link
+                                        :href="productsShow(p.id)"
+                                        :title="p.name"
+                                        class="line-clamp-2 font-medium wrap-break-word text-foreground hover:text-primary hover:underline"
                                     >
-                                        <Trash2 class="h-3.5 w-3.5" />
-                                        <span class="sr-only"
-                                            >Move to Trash</span
+                                        {{ p.name }}
+                                    </Link>
+                                </td>
+
+                                <!-- Product Type Badge -->
+                                <td class="px-3 py-3 whitespace-nowrap">
+                                    <span
+                                        class="prism-pill"
+                                        :class="
+                                            p.type === 'consumable'
+                                                ? 'border-border bg-muted text-foreground'
+                                                : 'border-status-info/25 bg-status-info/10 text-status-info'
+                                        "
+                                    >
+                                        <Boxes
+                                            v-if="p.type === 'consumable'"
+                                            class="h-3.5 w-3.5"
+                                        />
+                                        <Tag v-else class="h-3.5 w-3.5" />
+                                        {{ statusLabel(p.type) }}
+                                    </span>
+                                </td>
+
+                                <!-- Category -->
+                                <td
+                                    class="truncate px-3 py-3 text-muted-foreground"
+                                    :title="p.category ?? undefined"
+                                >
+                                    {{ p.category ?? '—' }}
+                                </td>
+
+                                <!-- Supplier -->
+                                <td
+                                    class="truncate px-3 py-3 text-muted-foreground"
+                                    :title="p.supplier ?? undefined"
+                                >
+                                    {{ p.supplier ?? '—' }}
+                                </td>
+
+                                <!-- Origin -->
+                                <td
+                                    class="truncate px-3 py-3 text-muted-foreground"
+                                    :title="p.origin ?? undefined"
+                                >
+                                    {{ p.origin ?? '—' }}
+                                </td>
+
+                                <!-- Inventory summary -->
+                                <td class="px-3 py-3 text-right">
+                                    <div
+                                        v-if="p.type === 'consumable'"
+                                        class="flex flex-col items-end gap-1"
+                                    >
+                                        <span
+                                            class="text-sm font-semibold text-foreground tabular-nums"
                                         >
-                                    </Button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </AdminTableShell>
+                                            {{ p.on_hand_qty ?? 0 }}
+                                        </span>
+                                        <span
+                                            class="prism-pill"
+                                            :class="stockToneClass(p)"
+                                        >
+                                            {{ stockLabel(p) }}
+                                        </span>
+                                    </div>
+                                    <div v-else class="text-right">
+                                        <span
+                                            class="text-sm font-semibold text-foreground tabular-nums"
+                                        >
+                                            {{ p.assets_count }}
+                                        </span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                            >{{
+                                                p.assets_count === 1
+                                                    ? 'asset'
+                                                    : 'assets'
+                                            }}</span
+                                        >
+                                    </div>
+                                </td>
+
+                                <!-- Status Badge -->
+                                <td
+                                    class="px-3 py-3 text-center whitespace-nowrap"
+                                >
+                                    <span
+                                        class="prism-pill"
+                                        :class="
+                                            p.is_active
+                                                ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                                : 'border-border bg-muted text-muted-foreground'
+                                        "
+                                    >
+                                        <span
+                                            class="h-1.5 w-1.5 rounded-full"
+                                            :class="
+                                                p.is_active
+                                                    ? 'bg-status-success'
+                                                    : 'bg-muted-foreground'
+                                            "
+                                        />
+                                        {{
+                                            p.is_active ? 'Active' : 'Inactive'
+                                        }}
+                                    </span>
+                                </td>
+
+                                <!-- Actions -->
+                                <td
+                                    class="px-3 py-3 text-right whitespace-nowrap"
+                                >
+                                    <div
+                                        class="flex items-center justify-end gap-1 whitespace-nowrap"
+                                    >
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            as-child
+                                            data-test="view-product-button"
+                                            data-testid="view-product-button"
+                                            class="px-2 text-muted-foreground hover:text-foreground has-[>svg]:px-2"
+                                            title="View details"
+                                        >
+                                            <Link :href="productsShow(p.id)">
+                                                <Eye />
+                                                <span>View details</span>
+                                            </Link>
+                                        </Button>
+
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            as-child
+                                            data-test="edit-product-button"
+                                            data-testid="edit-product-button"
+                                            class="px-2 text-muted-foreground hover:text-foreground has-[>svg]:px-2"
+                                            title="Edit product"
+                                        >
+                                            <Link :href="productsEdit(p.id)">
+                                                <Pencil class="h-3.5 w-3.5" />
+                                                <span class="sr-only"
+                                                    >Edit</span
+                                                >
+                                            </Link>
+                                        </Button>
+
+                                        <Button
+                                            v-if="p.can_delete"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="px-2 text-status-danger hover:bg-status-danger/10 hover:text-status-danger has-[>svg]:px-2"
+                                            title="Move to trash"
+                                            @click="openDeleteDialog(p)"
+                                        >
+                                            <Trash2 class="h-3.5 w-3.5" />
+                                            <span class="sr-only"
+                                                >Move to trash</span
+                                            >
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Pagination & Result Summary -->
             <div
                 v-if="products.links.length > 3 || products.total > 0"
-                class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row"
+                class="flex min-w-0 flex-col items-center justify-between gap-3 sm:flex-row sm:flex-wrap"
             >
-                <div class="text-xs text-muted-foreground">
+                <div class="text-sm text-muted-foreground tabular-nums">
                     Showing
                     <span class="font-medium text-foreground">{{
                         (products.current_page - 1) * products.per_page +
@@ -1611,7 +1634,7 @@ onBeforeUnmount(() => {
                     <span class="font-medium text-foreground">{{
                         products.total
                     }}</span>
-                    results
+                    {{ products.total === 1 ? 'product' : 'products' }}
                 </div>
 
                 <AdminPagination :links="products.links" />
@@ -1648,7 +1671,7 @@ onBeforeUnmount(() => {
 
         <div
             v-if="undoManager.pendingActions.value.length > 0"
-            class="fixed right-4 bottom-4 z-50 flex max-w-sm flex-col gap-2"
+            class="fixed inset-x-3 bottom-3 z-50 flex flex-col gap-2 sm:right-4 sm:bottom-4 sm:left-auto sm:w-full sm:max-w-sm"
         >
             <ToastUndo
                 v-for="action in undoManager.pendingActions.value"

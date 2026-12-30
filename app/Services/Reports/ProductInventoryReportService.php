@@ -21,7 +21,7 @@ class ProductInventoryReportService extends AbstractTableReportService
         $originId = $request->integer('origin_id') ?: null;
         $supplierId = $request->integer('supplier_id') ?: null;
         $unitId = $request->integer('unit_of_measurement_id') ?: null;
-        $active = $request->has('active') ? $request->boolean('active') : null;
+        $active = $request->filled('active') ? $request->boolean('active') : null;
 
         $query = Product::query()
             ->with([

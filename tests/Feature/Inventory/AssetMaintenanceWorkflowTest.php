@@ -99,5 +99,5 @@ test('an open maintenance report blocks incompatible new bookings', function () 
         $asset,
         now()->addDay(),
         now()->addDays(2),
-    ))->toThrow(ValidationException::class, 'unavailable while it has open maintenance');
+    ))->toThrow(ValidationException::class, 'unavailable because of open maintenance');
 });

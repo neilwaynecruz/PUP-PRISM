@@ -27,6 +27,8 @@ class GeneratePdfReportJob implements ShouldQueue
 
     public int $tries = 2;
 
+    public int $timeout = 180;
+
     /**
      * @param  array<string, mixed>  $queryParams
      */

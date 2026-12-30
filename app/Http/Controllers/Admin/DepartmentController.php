@@ -71,7 +71,7 @@ class DepartmentController extends Controller
 
         AuditLogService::logCreated($department, "Department {$department->name} created.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department added.')]);
 
         return to_route('admin.departments.edit', $department);
     }
@@ -90,9 +90,9 @@ class DepartmentController extends Controller
                 'is_active' => (bool) $department->is_active,
             ],
             'usage' => $this->usage->presentCounts($counts),
-            'impactWarnings' => $this->usage->departmentWarnings($department),
+            'impactWarnings' => $this->usage->departmentWarnings($department, $counts),
             'can' => [
-                'delete' => $this->usage->canDeleteDepartment($department),
+                'delete' => $this->usage->canDeleteDepartment($department, $counts),
                 'deactivate' => $department->is_active,
             ],
         ]);
@@ -117,7 +117,7 @@ class DepartmentController extends Controller
         if (! $this->usage->canDeleteDepartment($department)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('This department still has positions. Remove or reassign them before deleting, or deactivate instead.'),
+                'message' => __('This department still has positions. Remove or move them before deleting it, or deactivate it instead.'),
             ]);
 
             return back();

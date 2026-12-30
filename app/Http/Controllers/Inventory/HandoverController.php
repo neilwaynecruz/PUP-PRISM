@@ -20,6 +20,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Notifications\HandoverVerificationNotification;
 use App\Services\AuditLogService;
+use App\Services\DashboardStatsCache;
 use App\Services\Inventory\AssetIntegrityService;
 use App\Services\Inventory\HandoverReviewSession;
 use App\Services\Inventory\HandoverSignatureValidator;
@@ -84,14 +85,21 @@ class HandoverController extends Controller
             'selectedAssetMissing' => $filters['asset'] !== '' && $selectedAsset === null,
             'users' => fn (): array => $this->recipientOptions($filters['recipient_search'], $selectedAsset?->position_id),
             'recent' => fn (): array => $this->recentHandovers($request, $filters),
-            'counts' => fn (): array => [
-                'pending' => HandoverLog::query()->pending()->count(),
-                'verified_this_month' => HandoverLog::query()
-                    ->whereNotNull('verified_at')
-                    ->where('verified_at', '>=', CarbonImmutable::now()->startOfMonth())
-                    ->count(),
-                'cancelled' => HandoverLog::query()->whereNotNull('cancelled_at')->count(),
-            ],
+            'counts' => function (): array {
+                $monthStart = CarbonImmutable::now()->startOfMonth();
+                $row = HandoverLog::query()
+                    ->selectRaw('SUM(CASE WHEN verified_at IS NULL AND cancelled_at IS NULL THEN 1 ELSE 0 END) as pending_count')
+                    ->selectRaw('SUM(CASE WHEN verified_at IS NOT NULL AND verified_at >= ? THEN 1 ELSE 0 END) as verified_this_month_count', [$monthStart])
+                    ->selectRaw('SUM(CASE WHEN cancelled_at IS NOT NULL THEN 1 ELSE 0 END) as cancelled_count')
+                    ->toBase()
+                    ->first();
+
+                return [
+                    'pending' => (int) ($row->pending_count ?? 0),
+                    'verified_this_month' => (int) ($row->verified_this_month_count ?? 0),
+                    'cancelled' => (int) ($row->cancelled_count ?? 0),
+                ];
+            },
         ]);
     }
 
@@ -141,6 +149,7 @@ class HandoverController extends Controller
             token: $rawToken,
         ));
         $this->realtime->handoverInitiated($handover);
+        app(DashboardStatsCache::class)->invalidate();
 
         AuditLogService::logCustom(
             'handover_initiate',
@@ -160,7 +169,7 @@ class HandoverController extends Controller
             ],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification email queued for :recipient. Accountability changes only after they verify.', ['recipient' => $toUser->name])]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification email on its way to :recipient. Responsibility changes only after they verify the handover.', ['recipient' => $toUser->name])]);
 
         return to_route('inventory.handover.index');
     }
@@ -203,7 +212,7 @@ class HandoverController extends Controller
             ['status' => HandoverLog::STATUS_CANCELLED, 'cancellation_reason' => $reason],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Handover cancelled. The verification link no longer works and the asset is available again.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Handover cancelled. The verification link no longer works, and the asset is available again.')]);
 
         return back();
     }
@@ -260,7 +269,7 @@ class HandoverController extends Controller
             $handoverLog,
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('A new verification email was queued. Earlier links no longer work. Queueing is not confirmation of delivery.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('New verification email on its way. Delivery is not yet confirmed, and earlier links no longer work.')]);
 
         return back();
     }
@@ -281,7 +290,7 @@ class HandoverController extends Controller
 
         if ($handoverLog->verified_at !== null) {
             $this->review->clear($request, $handoverLog);
-            Inertia::flash('toast', ['type' => 'info', 'message' => __('Already verified.')]);
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('This handover is already verified.')]);
 
             return $this->postVerifyRedirect($user);
         }
@@ -296,7 +305,7 @@ class HandoverController extends Controller
         if (! $this->review->authorized($request, $handoverLog)) {
             $this->review->clear($request, $handoverLog);
 
-            abort(403, __('The verification session is missing or has been replaced. Reopen the latest handover email before signing. If the handover was resent, earlier links no longer work.'));
+            abort(403, __('Your review has expired or been replaced. Open the latest handover email before signing. Earlier links no longer work if a new one was sent.'));
         }
 
         $request->validate([
@@ -366,7 +375,7 @@ class HandoverController extends Controller
         $this->review->clear($request, $handoverLog);
 
         if (! $wasVerified) {
-            Inertia::flash('toast', ['type' => 'info', 'message' => __('Already verified.')]);
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('This handover is already verified.')]);
 
             return $this->postVerifyRedirect($user);
         }
@@ -494,7 +503,7 @@ class HandoverController extends Controller
             ->pluck('asset_id');
 
         foreach ($pendingIds as $id) {
-            $reasons[(int) $id] = __('Handover awaiting verification');
+            $reasons[(int) $id] = __('Handover waiting for verification');
         }
 
         $transferIds = AssetTransfer::query()
@@ -504,7 +513,7 @@ class HandoverController extends Controller
             ->pluck('asset_id');
 
         foreach ($transferIds as $id) {
-            $reasons[(int) $id] = __('Location transfer awaiting approval');
+            $reasons[(int) $id] = __('Transfer waiting for approval');
         }
 
         return $reasons;
@@ -599,7 +608,7 @@ class HandoverController extends Controller
                 $reason = match (true) {
                     $user->position === null => __('No position assigned'),
                     ! $user->position->is_active => __('Position is inactive'),
-                    $assetPositionId !== null && (int) $user->position_id === $assetPositionId => __('Already accountable for this asset'),
+                    $assetPositionId !== null && (int) $user->position_id === $assetPositionId => __('Already responsible for this asset'),
                     default => null,
                 };
 
@@ -629,6 +638,23 @@ class HandoverController extends Controller
         $search = $filters['history_search'];
 
         $paginator = HandoverLog::query()
+            ->select([
+                'id',
+                'asset_id',
+                'from_user_id',
+                'to_user_id',
+                'from_position_id',
+                'to_position_id',
+                'initiated_by',
+                'initiated_at',
+                'last_sent_at',
+                'verified_at',
+                'verified_by',
+                'cancelled_at',
+                'cancelled_by',
+                'cancellation_reason',
+                'notes',
+            ])
             ->with([
                 'asset:id,product_id,position_id,tag_code',
                 'asset.product:id,name',

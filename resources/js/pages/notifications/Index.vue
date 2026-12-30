@@ -6,6 +6,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useOptimisticState } from '@/composables/useOptimisticState';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as notificationsIndex,
     read as markNotificationRead,
@@ -115,7 +116,9 @@ function markRead(notificationId: string): void {
             onError: () =>
                 optimisticState.rollback(
                     actionKey,
-                    new Error('Failed to mark notification as read'),
+                    new Error(
+                        "We couldn't mark this notification as read. Please try again.",
+                    ),
                 ),
         },
     );
@@ -142,29 +145,46 @@ function markAllRead(): void {
 
 function unreadDescription(): string {
     if (props.unreadCount === 0) {
-        return 'You have read all notifications.';
+        return 'Review updates about your work. You have no unread notifications.';
     }
 
-    return `${props.unreadCount} unread ${props.unreadCount === 1 ? 'notification' : 'notifications'}`;
+    return `Review updates about your work. You have ${props.unreadCount} unread ${props.unreadCount === 1 ? 'notification' : 'notifications'}.`;
 }
 
+const hasActiveFilters = computed(() =>
+    Object.values(props.filters).some((value) => Boolean(value)),
+);
+
+function clearFilters(): void {
+    search.value = '';
+    readFilter.value = '';
+    category.value = '';
+    dateFrom.value = '';
+    dateTo.value = '';
+}
+
+const displayLabels: Record<string, string> = {
+    requisition: 'Request',
+    procurement: 'Purchasing',
+    application_error: 'System error',
+    info: 'Update',
+};
+
 function formatLabel(value: string): string {
-    return value
-        .replace(/[_-]/g, ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    return displayLabels[value?.toLowerCase()] ?? statusLabel(value);
 }
 
 function severityToneClass(severity: string): string {
     switch (severity.toLowerCase()) {
         case 'critical':
         case 'error':
-            return 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
+            return 'border-status-danger/30 bg-status-danger/10 text-status-danger';
         case 'warning':
-            return 'bg-amber-500/10 text-amber-700 dark:text-amber-300';
+            return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
         case 'success':
-            return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+            return 'border-status-success/30 bg-status-success/10 text-status-success';
         default:
-            return 'bg-blue-500/10 text-blue-700 dark:text-blue-300';
+            return 'border-status-info/30 bg-status-info/10 text-status-info';
     }
 }
 </script>
@@ -172,61 +192,66 @@ function severityToneClass(severity: string): string {
 <template>
     <Head title="Notifications" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+    <div class="prism-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Notification history"
+                title="Notifications"
                 :description="unreadDescription()"
             />
 
-            <Button
-                variant="outline"
-                size="sm"
-                class="min-h-11 rounded-lg sm:min-h-8"
-                :disabled="unreadCount === 0 || markingAllRead"
-                @click="markAllRead"
-            >
-                {{ markingAllRead ? 'Marking as Read…' : 'Mark All as Read' }}
-            </Button>
+            <div class="prism-actions">
+                <Button
+                    variant="outline"
+                    :disabled="unreadCount === 0 || markingAllRead"
+                    @click="markAllRead"
+                >
+                    {{
+                        markingAllRead ? 'Marking as read…' : 'Mark all as read'
+                    }}
+                </Button>
+            </div>
         </div>
 
         <fieldset
-            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6"
+            class="prism-panel grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-6"
         >
             <legend class="sr-only">Filter notifications</legend>
             <label
-                class="grid gap-1 text-xs font-medium text-muted-foreground lg:col-span-2"
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-4 2xl:col-span-2"
             >
                 Search
                 <Input
                     v-model="search"
                     name="notification_search"
                     autocomplete="off"
-                    placeholder="Title or message…"
-                    class="h-10 rounded-lg"
+                    aria-label="Search notifications"
+                    placeholder="Search by title or message"
+                    class="rounded-lg"
                 />
             </label>
-            <label class="grid gap-1 text-xs font-medium text-muted-foreground">
+            <label
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
+            >
                 Read status
                 <select
                     v-model="readFilter"
                     name="notification_read_status"
-                    class="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-10"
+                    class="prism-field sm:py-1.5"
                 >
-                    <option value="">All</option>
+                    <option value="">All statuses</option>
                     <option value="unread">Unread</option>
                     <option value="read">Read</option>
                 </select>
             </label>
-            <label class="grid gap-1 text-xs font-medium text-muted-foreground">
+            <label
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
+            >
                 Category
                 <select
                     v-model="category"
                     name="notification_category"
-                    class="h-11 rounded-lg border border-input bg-background px-3 text-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none sm:h-10"
+                    class="prism-field sm:py-1.5"
                 >
                     <option value="">All categories</option>
                     <option
@@ -238,40 +263,67 @@ function severityToneClass(severity: string): string {
                     </option>
                 </select>
             </label>
-            <label class="grid gap-1 text-xs font-medium text-muted-foreground">
-                Received on or after
+            <label
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
+            >
+                From date
                 <Input
                     v-model="dateFrom"
                     name="notification_date_from"
                     type="date"
-                    class="h-10 rounded-lg"
+                    class="rounded-lg tabular-nums"
                 />
             </label>
-            <label class="grid gap-1 text-xs font-medium text-muted-foreground">
-                Received on or before
+            <label
+                class="grid min-w-0 grid-cols-1 gap-1.5 text-xs font-medium text-muted-foreground"
+            >
+                To date
                 <Input
                     v-model="dateTo"
                     name="notification_date_to"
                     type="date"
-                    class="h-10 rounded-lg"
+                    class="rounded-lg tabular-nums"
                 />
             </label>
+            <div
+                v-if="hasActiveFilters"
+                class="prism-actions col-span-full sm:justify-end"
+            >
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    @click="clearFilters"
+                >
+                    Clear filters
+                </Button>
+            </div>
         </fieldset>
 
-        <div
-            class="overflow-hidden rounded-xl border border-border/60 bg-card shadow-sm"
-        >
+        <div class="prism-panel overflow-hidden">
             <div
                 v-if="displayNotifications.length === 0"
-                class="px-4 py-10 text-center text-sm text-muted-foreground"
+                class="flex flex-col items-center gap-1.5 px-4 py-10 text-center sm:py-14"
             >
-                No notifications are available in this view. Try changing the
-                search, category, status, or dates.
+                <p class="prism-section-title">
+                    {{
+                        hasActiveFilters
+                            ? 'No matching notifications'
+                            : 'No notifications yet'
+                    }}
+                </p>
+                <p class="max-w-sm text-sm text-muted-foreground">
+                    {{
+                        hasActiveFilters
+                            ? 'Try a different search or clear your filters.'
+                            : 'Updates about requests, bookings, stock, and handovers will appear here.'
+                    }}
+                </p>
             </div>
             <article
                 v-for="notification in displayNotifications"
                 :key="notification.id"
-                class="flex flex-col gap-3 border-b border-border/60 px-4 py-4 last:border-b-0 sm:flex-row sm:items-start sm:gap-4"
+                class="flex flex-col gap-3 border-b border-border p-4 last:border-b-0 sm:flex-row sm:items-start sm:gap-4 sm:px-6"
             >
                 <div class="flex min-w-0 flex-1 items-start gap-3">
                     <span
@@ -285,7 +337,9 @@ function severityToneClass(severity: string): string {
                         <div
                             class="flex flex-wrap items-center justify-between gap-2"
                         >
-                            <h2 class="text-sm font-semibold">
+                            <h2
+                                class="min-w-0 text-sm font-semibold wrap-break-word"
+                            >
                                 {{ notification.title }}
                                 <span class="sr-only">
                                     —
@@ -294,23 +348,25 @@ function severityToneClass(severity: string): string {
                                     }}
                                 </span>
                             </h2>
-                            <span class="text-xs text-muted-foreground">
+                            <span
+                                class="text-xs text-muted-foreground tabular-nums"
+                            >
                                 {{ formatTimestamp(notification.createdAt) }}
                             </span>
                         </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
+                        <p
+                            class="mt-1 max-w-4xl text-sm leading-relaxed wrap-break-word text-muted-foreground"
+                        >
                             {{ notification.message }}
                         </p>
-                        <div
-                            class="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
-                        >
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
                             <span
-                                class="rounded-full bg-muted px-2 py-0.5 capitalize"
+                                class="prism-pill border-border bg-muted text-muted-foreground"
                             >
                                 {{ formatLabel(notification.category) }}
                             </span>
                             <span
-                                class="rounded-full px-2 py-0.5"
+                                class="prism-pill"
                                 :class="
                                     severityToneClass(notification.severity)
                                 "
@@ -321,28 +377,26 @@ function severityToneClass(severity: string): string {
                     </div>
                 </div>
                 <div
-                    class="flex flex-wrap items-center gap-2 pl-5 sm:shrink-0 sm:flex-col sm:items-end sm:pl-0"
+                    class="prism-actions sm:shrink-0 sm:flex-col sm:flex-nowrap sm:items-stretch lg:flex-row"
                 >
                     <Button
                         v-if="!notification.readAt"
                         variant="outline"
                         size="sm"
-                        class="min-h-11 rounded-lg sm:min-h-8"
                         :disabled="
                             optimisticState.isProcessing(notification.id)
                         "
                         @click="markRead(notification.id)"
                     >
-                        Mark as Read
+                        Mark as read
                     </Button>
                     <Button
                         v-if="notification.url"
                         variant="ghost"
                         size="sm"
                         as-child
-                        class="min-h-11 rounded-lg sm:min-h-8"
                     >
-                        <Link :href="notification.url">View Details</Link>
+                        <Link :href="notification.url">View details</Link>
                     </Button>
                 </div>
             </article>

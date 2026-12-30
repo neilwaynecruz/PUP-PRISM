@@ -35,16 +35,16 @@ withDefaults(defineProps<Props>(), {
             Skip to main content
         </a>
         <AppSidebar />
-        <AppContent variant="sidebar" class="overflow-x-hidden">
+        <AppContent variant="sidebar" class="min-w-0 overflow-x-clip">
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <div
                 v-if="page.props.demoMode"
                 role="note"
-                aria-label="Synthetic demonstration environment"
-                class="border-b border-border bg-accent/40 px-4 py-3 text-sm text-foreground sm:px-6"
+                aria-label="Demo environment"
+                class="border-b border-border bg-accent/40 px-3 py-2.5 text-sm text-foreground sm:px-6 lg:px-8"
             >
-                <strong>Demonstration environment.</strong> Records are
-                synthetic and are not evidence of actual institutional activity.
+                <strong>Demo mode.</strong> These records are sample data and do
+                not reflect actual campus activity.
             </div>
             <slot />
         </AppContent>

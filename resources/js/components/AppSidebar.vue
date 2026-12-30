@@ -83,40 +83,44 @@ function goToFirstMatch(): void {
         class="border-r border-sidebar-border/50"
     >
         <SidebarHeader
-            class="border-b border-sidebar-border/40 px-3 py-3 pr-14 group-data-[collapsible=icon]:p-2 md:pr-3"
+            class="border-b border-sidebar-border px-3 py-3 pr-14 group-data-[collapsible=icon]:p-2 md:pr-3"
         >
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         size="lg"
                         as-child
-                        class="transition-colors duration-200 group-data-[collapsible=icon]:size-9! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-accent/60"
+                        class="h-14! rounded-xl px-2 transition-colors duration-200 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0! hover:bg-sidebar-accent/70"
                     >
                         <Link
                             :href="dashboard()"
                             class="flex items-center gap-3 group-data-[collapsible=icon]:h-full group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center"
                             @click="closeOverlays()"
                         >
-                            <AppLogoIcon
-                                class="size-9 shrink-0 group-data-[collapsible=icon]:size-7"
-                            />
+                            <span
+                                class="flex shrink-0 items-center justify-center"
+                            >
+                                <AppLogoIcon
+                                    class="size-10 shrink-0 shadow-xs transition-transform duration-200 group-data-[collapsible=icon]:size-8"
+                                />
+                            </span>
                             <div
                                 class="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden"
                             >
                                 <span
-                                    class="truncate text-sm leading-none font-bold tracking-[0.16em] text-sidebar-foreground uppercase"
+                                    class="truncate text-[0.95rem] leading-none font-bold tracking-[0.2em] text-sidebar-foreground uppercase"
                                 >
                                     PRISM
                                 </span>
                                 <span
-                                    class="mt-1 truncate text-[0.62rem] leading-none font-medium tracking-widest text-sidebar-foreground/60 uppercase"
+                                    class="mt-1 truncate text-xs leading-tight text-muted-foreground"
                                 >
-                                    Inventory Operations
+                                    PUP San Juan Campus
                                 </span>
                             </div>
                             <LoaderCircle
                                 v-if="pendingPath === toUrl(dashboard())"
-                                class="h-4 w-4 animate-spin text-primary group-data-[collapsible=icon]:hidden"
+                                class="h-4 w-4 animate-spin text-primary group-data-[collapsible=icon]:hidden motion-reduce:animate-none"
                             />
                         </Link>
                     </SidebarMenuButton>
@@ -128,24 +132,26 @@ function goToFirstMatch(): void {
         <div class="px-3 pt-3 pb-1 group-data-[collapsible=icon]:hidden">
             <div class="relative">
                 <Search
-                    class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-sidebar-foreground/45"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
                 />
                 <input
                     v-model="navSearchQuery"
                     type="search"
+                    autocomplete="off"
                     aria-label="Search navigation"
-                    placeholder="Find page or module..."
-                    class="min-h-11 w-full rounded-lg border border-sidebar-border/60 bg-sidebar-accent/25 pr-7 pl-8 text-xs text-sidebar-foreground transition placeholder:text-sidebar-foreground/45 focus:border-primary/50 focus:bg-sidebar-accent/40 focus:ring-1 focus:ring-primary/40 focus:outline-none md:h-8 md:min-h-8"
+                    placeholder="Find a page…"
+                    class="min-h-11 w-full rounded-lg border border-sidebar-border bg-card/80 pr-9 pl-8 text-base text-sidebar-foreground shadow-2xs transition-[border-color,background-color,box-shadow] placeholder:text-muted-foreground hover:border-primary/35 focus:border-primary/60 focus:bg-card focus:ring-2 focus:ring-primary/20 focus:outline-none md:h-8.5 md:min-h-8.5 md:text-xs dark:bg-card/50 [&::-webkit-search-cancel-button]:hidden"
                     @keydown.enter.prevent="goToFirstMatch"
                 />
                 <button
                     v-if="navSearchQuery"
                     type="button"
-                    aria-label="Clear navigation search"
-                    class="absolute top-1/2 right-0 flex size-8 -translate-y-1/2 items-center justify-center text-sidebar-foreground/50 hover:text-sidebar-foreground"
+                    aria-label="Clear search"
+                    class="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-sidebar-foreground md:size-8"
                     @click="navSearchQuery = ''"
                 >
-                    <X class="h-3 w-3" />
+                    <X aria-hidden="true" class="size-3.5" />
                 </button>
             </div>
         </div>
@@ -156,9 +162,9 @@ function goToFirstMatch(): void {
             <div
                 v-if="navSearchQuery && filteredGroupedNavItems.length === 0"
                 role="status"
-                class="px-3 py-6 text-center text-xs text-sidebar-foreground/60"
+                class="px-3 py-6 text-center text-xs leading-relaxed wrap-break-word text-muted-foreground"
             >
-                No pages match "{{ navSearchQuery }}"
+                No pages match "{{ navSearchQuery }}". Try a different word.
             </div>
 
             <NavMain
@@ -171,28 +177,42 @@ function goToFirstMatch(): void {
         </SidebarContent>
 
         <SidebarFooter
-            class="border-t border-sidebar-border/40 px-2 pt-2 pb-4 group-data-[collapsible=icon]:p-1.5"
+            class="border-t border-sidebar-border/50 px-2 pt-2.5 pb-4 group-data-[collapsible=icon]:p-1.5"
         >
-            <div class="mb-1.5 grid grid-cols-2 gap-1.5 md:hidden">
+            <div
+                class="mb-1 grid grid-cols-[minmax(0,1fr)_auto] gap-1.5 md:hidden"
+            >
                 <Link
                     :href="notificationsIndex()"
-                    class="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-sidebar-border/60 bg-sidebar-accent/25 px-2.5 text-xs font-medium text-sidebar-foreground transition hover:bg-sidebar-accent/60"
+                    class="flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg border border-sidebar-border bg-card/80 px-2.5 text-xs font-medium whitespace-nowrap text-sidebar-foreground transition-colors hover:border-primary/35 hover:bg-primary/6"
                     @click="closeOverlays()"
                 >
-                    <Bell class="h-3.5 w-3.5 text-primary" />
-                    <span>Alerts</span>
+                    <Bell
+                        aria-hidden="true"
+                        class="size-3.5 shrink-0 text-primary"
+                    />
+                    <span class="truncate">Notifications</span>
                 </Link>
                 <button
                     type="button"
-                    aria-label="Toggle color theme"
-                    class="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-sidebar-border/60 bg-sidebar-accent/25 px-2.5 text-xs font-medium text-sidebar-foreground transition hover:bg-sidebar-accent/60"
+                    :aria-label="
+                        resolvedAppearance === 'dark'
+                            ? 'Switch to light mode'
+                            : 'Switch to dark mode'
+                    "
+                    class="flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-sidebar-border bg-card/80 px-2.5 text-xs font-medium whitespace-nowrap text-sidebar-foreground transition-colors hover:border-brand-gold/40 hover:bg-accent/50"
                     @click="toggleMobileTheme"
                 >
                     <Sun
                         v-if="resolvedAppearance === 'dark'"
+                        aria-hidden="true"
                         class="h-3.5 w-3.5 text-brand-gold"
                     />
-                    <Moon v-else class="h-3.5 w-3.5 text-primary" />
+                    <Moon
+                        v-else
+                        aria-hidden="true"
+                        class="h-3.5 w-3.5 text-primary"
+                    />
                     <span>{{
                         resolvedAppearance === 'dark'
                             ? 'Light mode'

@@ -8,6 +8,7 @@ use App\Models\ForecastSnapshot;
 use App\Models\InventoryAlert;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderLine;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -167,12 +168,14 @@ class PurchaseOrderGenerator
             ->filter(fn (Product $product) => $product->supplier_id === $firstProduct->supplier_id)
             ->values();
 
+        $latestSnapshots = $this->latestSnapshotsByProduct($products->modelKeys());
+
         $lines = [];
         $subtotal = 0.0;
         $expectedDeliveryAt = null;
 
         foreach ($products as $product) {
-            $recommendedQty = $this->resolveRecommendedQuantity($product);
+            $recommendedQty = $this->resolveRecommendedQuantity($product, $latestSnapshots[$product->id] ?? null);
 
             if ($recommendedQty <= 0) {
                 continue;
@@ -213,25 +216,52 @@ class PurchaseOrderGenerator
             'notes' => $notes,
         ])->save();
 
-        foreach ($lines as $line) {
-            $purchaseOrder->lines()->create($line);
-        }
+        $timestamp = now()->toDateTimeString();
+        PurchaseOrderLine::query()->insert(array_map(
+            static fn (array $line): array => [
+                ...$line,
+                'purchase_order_id' => $purchaseOrder->id,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ],
+            $lines,
+        ));
 
         $purchaseOrder->load(['supplier', 'requester', 'lines.product']);
 
         return $purchaseOrder;
     }
 
-    private function resolveRecommendedQuantity(Product $product): int
+    /**
+     * @param  array<int, int|string>  $productIds
+     * @return array<int, ForecastSnapshot>
+     */
+    private function latestSnapshotsByProduct(array $productIds): array
+    {
+        if ($productIds === []) {
+            return [];
+        }
+
+        $snapshots = ForecastSnapshot::query()
+            ->whereIn('product_id', $productIds)
+            ->orderByDesc('forecast_date')
+            ->orderByDesc('generated_at')
+            ->get(['id', 'product_id', 'recommended_reorder_qty', 'forecast_date', 'generated_at']);
+
+        $latest = [];
+        foreach ($snapshots as $snapshot) {
+            if (! isset($latest[$snapshot->product_id])) {
+                $latest[$snapshot->product_id] = $snapshot;
+            }
+        }
+
+        return $latest;
+    }
+
+    private function resolveRecommendedQuantity(Product $product, ?ForecastSnapshot $snapshot): int
     {
         $onHand = (int) ($product->stock->on_hand_qty ?? 0);
         $fallbackQty = max(0, ((int) $product->reorder_threshold * 2) - $onHand);
-
-        $snapshot = ForecastSnapshot::query()
-            ->where('product_id', $product->id)
-            ->orderByDesc('forecast_date')
-            ->orderByDesc('generated_at')
-            ->first();
 
         if (! $snapshot instanceof ForecastSnapshot) {
             return $fallbackQty;

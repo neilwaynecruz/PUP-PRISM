@@ -4,6 +4,30 @@ const dateOptions: Intl.DateTimeFormatOptions = {
     day: 'numeric',
 };
 
+const utcDateFormatter = new Intl.DateTimeFormat('en-US', {
+    ...dateOptions,
+    timeZone: 'UTC',
+});
+
+const manilaDateFormatter = new Intl.DateTimeFormat('en-US', {
+    ...dateOptions,
+    timeZone: 'Asia/Manila',
+});
+
+const manilaCalendarPartsFormatter = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'Asia/Manila',
+});
+
+const manilaDateTimeFormatter = new Intl.DateTimeFormat('en-US', {
+    ...dateOptions,
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Manila',
+});
+
 export function formatDisplayDate(
     value: string | null | undefined,
     fallback = '—',
@@ -22,19 +46,11 @@ export function formatDisplayDate(
         return fallback;
     }
 
-    return new Intl.DateTimeFormat('en-US', {
-        ...dateOptions,
-        timeZone: isDateOnly ? 'UTC' : 'Asia/Manila',
-    }).format(date);
+    return (isDateOnly ? utcDateFormatter : manilaDateFormatter).format(date);
 }
 
 export function manilaCalendarDate(date: Date = new Date()): string {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        timeZone: 'Asia/Manila',
-    }).formatToParts(date);
+    const parts = manilaCalendarPartsFormatter.formatToParts(date);
     const values = Object.fromEntries(
         parts.map((part) => [part.type, part.value]),
     );
@@ -63,10 +79,5 @@ export function formatDisplayDateTime(
         return fallback;
     }
 
-    return new Intl.DateTimeFormat('en-US', {
-        ...dateOptions,
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: 'Asia/Manila',
-    }).format(date);
+    return manilaDateTimeFormatter.format(date);
 }

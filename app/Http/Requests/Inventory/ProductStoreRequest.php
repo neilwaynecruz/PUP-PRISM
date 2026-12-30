@@ -87,7 +87,7 @@ class ProductStoreRequest extends FormRequest
                     ->exists();
 
                 if ($duplicateExists) {
-                    $validator->errors()->add('name', __('An equivalent product with the same category, unit, and variant already exists.'));
+                    $validator->errors()->add('name', __('A matching product with the same category, unit, and variant already exists.'));
                 }
             },
         ];

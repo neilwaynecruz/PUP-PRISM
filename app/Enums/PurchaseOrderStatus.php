@@ -15,7 +15,7 @@ enum PurchaseOrderStatus: string
         return match ($this) {
             self::Draft => 'Draft',
             self::Sent => 'Sent',
-            self::Partial => 'Partially Received',
+            self::Partial => 'Partially received',
             self::Received => 'Received',
             self::Cancelled => 'Cancelled',
         };

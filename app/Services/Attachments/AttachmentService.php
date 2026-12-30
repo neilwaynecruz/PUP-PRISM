@@ -48,20 +48,20 @@ class AttachmentService
         $attachable = $attachment->attachable;
 
         if (! $attachable instanceof Model) {
-            return 'Attachments without an active parent record cannot be removed.';
+            return 'You cannot remove this document because its record is no longer active.';
         }
 
         if ($attachable instanceof AssetTransfer && $attachable->status === AssetTransferStatus::Approved) {
-            return 'Attachments cannot be removed after an asset transfer has been approved.';
+            return 'You cannot remove documents after the asset transfer is approved.';
         }
 
         if ($attachable instanceof AssetLifecycleEvent && $attachable->status === ApprovalStatus::Approved) {
-            return 'Attachments cannot be removed after a lifecycle event has been approved.';
+            return 'You cannot remove documents after the asset status change is approved.';
         }
 
         if ($attachable instanceof InventoryCountSession
             && in_array($attachable->status, [InventoryCountStatus::Approved, InventoryCountStatus::Completed], true)) {
-            return 'Attachments cannot be removed after a physical count session has been approved or completed.';
+            return 'You cannot remove documents after the count is approved or completed.';
         }
 
         return null;
@@ -72,7 +72,7 @@ class AttachmentService
     {
         $checksum = hash_file('sha256', $file->getRealPath());
         if ($checksum === false) {
-            throw new \RuntimeException('The document could not be verified. Please choose the file again.');
+            throw new \RuntimeException('We couldn\'t read this document. Please choose the file again.');
         }
 
         return DB::transaction(function () use ($user, $attachable, $file, $payload, $checksum): Attachment {
@@ -85,7 +85,7 @@ class AttachmentService
             $directory = 'attachments/'.Str::kebab(class_basename($attachable)).'/'.$attachable->getKey();
             $path = $file->storeAs($directory, $storedName, 'local');
             if ($path === false) {
-                throw new \RuntimeException('The document could not be stored. Please try again.');
+                throw new \RuntimeException('We couldn\'t save this document. Please try again.');
             }
 
             try {

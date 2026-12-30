@@ -9,9 +9,9 @@ import { send } from '@/routes/verification';
 
 defineOptions({
     layout: {
-        title: 'Verify email',
+        title: 'Verify your email address',
         description:
-            'Request a verification email, then open its link to continue. Delivery may be delayed.',
+            'Open the link we sent to your email address to continue. If it has not arrived, you can request a new one.',
     },
 });
 
@@ -25,42 +25,41 @@ function handleLogout(): void {
 </script>
 
 <template>
-    <Head title="Email verification" />
+    <Head title="Verify your email address" />
 
     <div
         v-if="status === 'verification-link-sent'"
         role="status"
         aria-live="polite"
-        class="mb-4 text-center text-sm font-medium text-emerald-700 dark:text-emerald-300"
+        class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm leading-relaxed font-medium text-emerald-800 dark:text-emerald-300"
     >
-        Your verification email is queued. Check your inbox and spam folder;
-        delivery may be delayed while the server reconnects.
+        A new verification link is on its way. Please check your inbox and spam
+        folder. It may take a few minutes to arrive.
     </div>
 
     <Form
         v-bind="send.form()"
-        class="space-y-6 text-center"
+        class="space-y-4 text-center"
         v-slot="{ processing }"
         data-testid="email-verification-page"
     >
-        <Button :disabled="processing" variant="secondary">
+        <Button
+            :disabled="processing"
+            class="h-12 w-full rounded-lg text-sm font-semibold"
+        >
             <Spinner v-if="processing" />
-            {{
-                processing
-                    ? 'Requesting Verification Email…'
-                    : 'Resend Verification Email'
-            }}
+            {{ processing ? 'Sending link…' : 'Resend verification link' }}
         </Button>
 
         <TextLink
             :href="logout()"
             method="post"
             as="button"
-            class="mx-auto block text-sm"
+            class="mx-auto block min-h-11 cursor-pointer text-sm sm:min-h-9"
             data-testid="verify-email-logout-button"
             @click="handleLogout"
         >
-            Log out
+            Sign out
         </TextLink>
     </Form>
 </template>

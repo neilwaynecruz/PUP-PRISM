@@ -68,23 +68,23 @@ test('receiving reviews tags and real OCR serial text before explicit receipt su
     await page.goto('/inventory/receiving');
     await page.getByTestId('receiving-sku-input').fill('AST-E2E-001');
     await page
-        .getByRole('button', { name: 'Read printed asset tags', exact: true })
+        .getByRole('button', { name: 'Scan text from asset tags', exact: true })
         .click();
     const tags = page.getByRole('dialog', {
-        name: 'Read receiving asset tags',
+        name: 'Scan text from asset tags',
     });
     await tags.locator('#ocr-identifier').fill('OCR-RCV-001\nOCR-RCV-001');
     await tags
-        .getByRole('button', { name: 'Add reviewed tags', exact: true })
+        .getByRole('button', { name: 'Add asset tags', exact: true })
         .click();
     await expect(page.getByTestId('receiving-tag-codes-input')).toHaveValue(
         'OCR-RCV-001',
     );
     await page
-        .getByRole('button', { name: 'Read serial number', exact: true })
+        .getByRole('button', { name: 'Scan serial number', exact: true })
         .click();
     const reader = page.getByRole('dialog', {
-        name: 'Read serial for OCR-RCV-001',
+        name: 'Scan serial number for OCR-RCV-001',
     });
     const started = Date.now();
     await reader.locator('#asset-label-photo').setInputFiles({
@@ -103,10 +103,12 @@ test('receiving reviews tags and real OCR serial text before explicit receipt su
         .getByRole('button', { name: 'SN-OCR-901', exact: true })
         .click();
     await reader
-        .getByRole('button', { name: 'Apply reviewed serial', exact: true })
+        .getByRole('button', { name: 'Use serial number', exact: true })
         .click();
     await expect(
-        page.getByLabel('Manufacturer serial for OCR-RCV-001', { exact: true }),
+        page.getByLabel('Serial number for OCR-RCV-001 (optional)', {
+            exact: true,
+        }),
     ).toHaveValue('SN-OCR-901');
     await expect(page.getByTestId('receiving-tag-codes-input')).toHaveValue(
         'OCR-RCV-001',
@@ -138,12 +140,12 @@ test('maintenance and transfer label lookup require selecting an existing asset'
             workflow === 'transfer',
         );
         const trigger = page.getByRole('button', {
-            name: `Find ${workflow} asset from label`,
+            name: `Scan tag for ${workflow}`,
             exact: true,
         });
         await trigger.click();
         const dialog = page.getByRole('dialog', {
-            name: 'Read printed asset tag',
+            name: 'Scan text from label',
         });
         await dialog.locator('#ocr-identifier').fill('AST-E2E-0001');
         await page.screenshot({
@@ -152,7 +154,7 @@ test('maintenance and transfer label lookup require selecting an existing asset'
         });
         await dialog
             .getByRole('button', {
-                name: 'Search existing assets',
+                name: 'Search assets',
                 exact: true,
             })
             .click();
@@ -186,14 +188,14 @@ test('handover OCR searches candidates without selecting a recipient or initiati
     await loginAs(page, 'admin@e2e.test', 'password', { redirectTo: false });
     await page.goto('/inventory/handover');
     await page
-        .getByRole('button', { name: 'Find asset from label', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Find handover asset from label',
+        name: 'Scan text from label',
     });
     await dialog.locator('#ocr-identifier').fill('AST-E2E-000');
     await dialog
-        .getByRole('button', { name: 'Search existing assets', exact: true })
+        .getByRole('button', { name: 'Search assets', exact: true })
         .click();
     await expect(page.getByTestId('handover-asset-options')).toContainText(
         'AST-E2E-0001',
@@ -217,7 +219,7 @@ test('physical-count label lookup stays within the session and leaves observed q
     await assignee.selectOption(administrator!);
     await page.getByRole('checkbox').filter({ visible: true }).first().check();
     await page
-        .getByRole('button', { name: 'Create Count Session', exact: true })
+        .getByRole('button', { name: 'Start count', exact: true })
         .click();
     await expect(page).toHaveURL(/\/inventory\/counts\/\d+$/);
     const quantities = page.locator('input[type="number"]');
@@ -226,23 +228,23 @@ test('physical-count label lookup stays within the session and leaves observed q
     );
     await page
         .getByRole('button', {
-            name: 'Find count item from label',
+            name: 'Scan text from label',
             exact: true,
         })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Find count item from label',
+        name: 'Scan text from label',
         exact: true,
     });
     await dialog.locator('#ocr-identifier').fill('OUTSIDE-SESSION');
     await dialog
-        .getByRole('button', { name: 'Find session item', exact: true })
+        .getByRole('button', { name: 'Find item', exact: true })
         .click();
     await expect(page.getByRole('status')).toContainText(
-        'No matching item in this session',
+        'No matching items in this count',
     );
     await page
-        .getByRole('button', { name: 'Show all items', exact: true })
+        .getByRole('button', { name: 'Clear search', exact: true })
         .click();
     expect(
         await quantities.evaluateAll((inputs) =>
@@ -257,10 +259,10 @@ test('procurement image suggestions stay editable and never change prices, quant
     await loginAs(page, 'admin@e2e.test', 'password', { redirectTo: false });
     await page.goto('/inventory/purchase-orders/create');
     await page
-        .getByRole('button', { name: 'Read procurement document', exact: true })
+        .getByRole('button', { name: 'Scan text from document', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Review procurement document',
+        name: 'Review scanned document',
         exact: true,
     });
     await dialog.locator('#asset-label-photo').setInputFiles({
@@ -278,10 +280,10 @@ test('procurement image suggestions stay editable and never change prices, quant
     await expect(dialog.locator('#ocr-reference')).toHaveValue('INV-OCR-9@1');
     await dialog.locator('#ocr-reference').fill('INV-OCR-901');
     await dialog.locator('#ocr-document-date').fill('11/12/26');
-    await expect(dialog.getByRole('alert')).toContainText('unambiguous');
+    await expect(dialog.getByRole('alert')).toContainText('Enter a valid date');
     await expect(
         dialog.getByRole('button', {
-            name: 'Review draft matches',
+            name: 'Find matches',
             exact: true,
         }),
     ).toBeDisabled();
@@ -293,16 +295,16 @@ test('procurement image suggestions stay editable and never change prices, quant
         fullPage: true,
     });
     await dialog
-        .getByRole('button', { name: 'Review draft matches', exact: true })
+        .getByRole('button', { name: 'Find matches', exact: true })
         .click();
     await expect(page.getByTestId('procurement-ocr-draft')).toContainText(
-        'No supplier match',
+        'No matching supplier',
     );
     await expect(page.locator('#supplier_id')).toHaveValue('');
     await expect(page.locator('#notes')).toHaveValue('');
     await page
         .getByRole('button', {
-            name: 'Add reviewed reference to order notes',
+            name: 'Add document details to notes',
             exact: true,
         })
         .click();
@@ -319,10 +321,10 @@ test('a replacement document image clears old suggestions even when reading fail
     await loginAs(page, 'admin@e2e.test', 'password', { redirectTo: false });
     await page.goto('/inventory/purchase-orders/create');
     await page
-        .getByRole('button', { name: 'Read procurement document', exact: true })
+        .getByRole('button', { name: 'Scan text from document', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Review procurement document',
+        name: 'Review scanned document',
         exact: true,
     });
     await dialog.locator('#ocr-reference').fill('PREVIOUS-DRAFT');
@@ -332,19 +334,21 @@ test('a replacement document image clears old suggestions even when reading fail
         mimeType: 'image/png',
         buffer: Buffer.from('not an image'),
     });
-    await expect(dialog.getByRole('alert')).toContainText('could not be read');
+    await expect(dialog.getByRole('alert')).toContainText(
+        "couldn't scan this image",
+    );
     await expect(dialog.locator('#ocr-reference')).toHaveValue('');
     await expect(dialog.locator('#ocr-supplier')).toHaveValue('');
     await expect(
         dialog.getByRole('button', {
-            name: 'Review draft matches',
+            name: 'Find matches',
             exact: true,
         }),
     ).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(
         page.getByRole('button', {
-            name: 'Read procurement document',
+            name: 'Scan text from document',
             exact: true,
         }),
     ).toBeFocused();

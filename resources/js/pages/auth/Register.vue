@@ -13,13 +13,14 @@ defineOptions({
     name: 'UserRegistrationPage',
     layout: {
         title: 'Create an account',
-        description: 'Enter your details below to create your account',
+        description:
+            'Fill in your details to get started. You can use a personal or university email address.',
     },
 });
 </script>
 
 <template>
-    <Head title="Register" />
+    <Head title="Create an account" />
 
     <Form
         action="/register"
@@ -29,9 +30,9 @@ defineOptions({
         class="flex flex-col gap-6"
         data-testid="register-page"
     >
-        <div class="grid gap-6">
+        <div class="grid gap-5">
             <div class="grid gap-2">
-                <Label for="name">Name</Label>
+                <Label for="name">Full name</Label>
                 <Input
                     id="name"
                     type="text"
@@ -41,7 +42,8 @@ defineOptions({
                     autocomplete="name"
                     name="name"
                     data-testid="register-name-input"
-                    placeholder="Full name"
+                    class="h-12 w-full"
+                    placeholder="Enter your full name"
                     :aria-invalid="Boolean(errors.name)"
                     :aria-describedby="
                         errors.name ? 'register-name-error' : undefined
@@ -60,7 +62,8 @@ defineOptions({
                     autocomplete="email"
                     name="email"
                     data-testid="register-email-input"
-                    placeholder="email@example.com"
+                    class="h-12 w-full"
+                    placeholder="you@example.com"
                     :aria-invalid="Boolean(errors.email)"
                     :aria-describedby="
                         errors.email ? 'register-email-error' : undefined
@@ -78,7 +81,8 @@ defineOptions({
                     autocomplete="new-password"
                     name="password"
                     data-testid="register-password-input"
-                    placeholder="Password"
+                    class="h-12 w-full"
+                    placeholder="Create a password"
                     :aria-invalid="Boolean(errors.password)"
                     :aria-describedby="
                         errors.password ? 'register-password-error' : undefined
@@ -99,7 +103,8 @@ defineOptions({
                     autocomplete="new-password"
                     name="password_confirmation"
                     data-testid="register-password-confirmation-input"
-                    placeholder="Confirm password"
+                    class="h-12 w-full"
+                    placeholder="Enter your password again"
                     :aria-invalid="Boolean(errors.password_confirmation)"
                     :aria-describedby="
                         errors.password_confirmation
@@ -115,14 +120,14 @@ defineOptions({
 
             <Button
                 type="submit"
-                class="mt-2 w-full"
+                class="mt-1 h-12 w-full rounded-lg text-sm font-semibold"
                 tabindex="5"
                 :disabled="processing"
                 data-test="register-user-button"
                 data-testid="register-user-button"
             >
                 <Spinner v-if="processing" />
-                Create account
+                {{ processing ? 'Creating account…' : 'Create account' }}
             </Button>
         </div>
 
@@ -132,7 +137,7 @@ defineOptions({
                 :href="login()"
                 class="underline underline-offset-4"
                 :tabindex="6"
-                >Log in</TextLink
+                >Sign in</TextLink
             >
         </div>
     </Form>

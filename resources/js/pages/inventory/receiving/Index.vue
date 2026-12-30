@@ -16,7 +16,6 @@ import {
     RotateCcw,
     Search,
     Trash2,
-    Truck,
 } from 'lucide-vue-next';
 import {
     computed,
@@ -44,6 +43,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { manilaCalendarDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 
 type CatalogProductOption = {
     id: number;
@@ -267,10 +267,7 @@ function selectSingleProduct(
         }
     }
 
-    showFeedback(
-        `Selected ${product.sku} — ${product.name} (${product.type === 'asset' ? 'Serialized Asset' : 'Consumable'}).`,
-        'success',
-    );
+    showFeedback(`${product.name} (${product.sku}) selected.`, 'success');
 }
 
 function handleSingleSearchEnter(): void {
@@ -309,7 +306,7 @@ function handleSingleQrScanned(rawSku: string): void {
 
     form.sku = cleaned;
     showFeedback(
-        `Scanned SKU "${cleaned}". Fill in product details below.`,
+        `Product code "${cleaned}" scanned. Fill in the details below.`,
         'info',
     );
 }
@@ -499,7 +496,7 @@ function addOrMergeProductIntoBatch(
         const nextQty = (Number(existingLine.qty) || 0) + qty;
         existingLine.qty = String(nextQty);
         showFeedback(
-            `Updated batch line #${existingIndex + 1} (${product.sku}) — quantity increased to ${nextQty}.`,
+            `Item ${existingIndex + 1} (${product.sku}) updated. The quantity is now ${nextQty}.`,
             'success',
         );
 
@@ -525,10 +522,7 @@ function addOrMergeProductIntoBatch(
         batchForm.lines.push(targetLine);
     }
 
-    showFeedback(
-        `Added ${product.sku} (${product.name}) to batch delivery.`,
-        'success',
-    );
+    showFeedback(`${product.name} (${product.sku}) added.`, 'success');
 }
 
 function handleBatchQuickAdd(selectedItem?: CatalogProductOption): void {
@@ -540,7 +534,7 @@ function handleBatchQuickAdd(selectedItem?: CatalogProductOption): void {
 
     if (!item) {
         showFeedback(
-            `No product matched "${batchQuickQuery.value.trim()}".`,
+            `No product matches "${batchQuickQuery.value.trim()}". Try a different search.`,
             'warning',
         );
 
@@ -591,10 +585,7 @@ function applyBatchSharedMetadata(): void {
             line.received_at = batchSharedDate.value;
         }
     });
-    showFeedback(
-        'Applied shared delivery reference and date to all batch lines.',
-        'success',
-    );
+    showFeedback('Shared details applied to all items.', 'success');
 }
 
 function appendBatchTagCode(index: number, value: string): void {
@@ -850,7 +841,7 @@ function fillAllPoRemaining(): void {
 
     if (count > 0) {
         showFeedback(
-            `Filled remaining quantities for ${count} consumable PO line(s).`,
+            `Remaining quantities filled in for ${count} ${count === 1 ? 'supply item' : 'supply items'}.`,
             'success',
         );
     }
@@ -880,7 +871,7 @@ function appendPoAssetTag(index: number, rawCode: string): void {
 
     if (current.length >= lineState.qty_remaining) {
         showFeedback(
-            `All ${lineState.qty_remaining} remaining asset tag(s) for this PO line are already entered.`,
+            `You have already entered all remaining asset tags for this item (${lineState.qty_remaining}).`,
             'warning',
         );
 
@@ -909,7 +900,7 @@ function handlePoProductMatch(rawQuery: string): void {
 
     if (idx === -1) {
         showFeedback(
-            `"${cleaned}" does not match any item on ${selectedPo.value.po_number}.`,
+            `"${cleaned}" doesn't match any item on ${selectedPo.value.po_number}. Enter the exact product code or name.`,
             'warning',
         );
 
@@ -921,7 +912,7 @@ function handlePoProductMatch(rawQuery: string): void {
 
     if (poLine.qty_remaining <= 0) {
         showFeedback(
-            `${poLine.product?.sku} is already fully received on this PO.`,
+            `${poLine.product?.sku} has already been fully received on this purchase order.`,
             'warning',
         );
 
@@ -931,7 +922,7 @@ function handlePoProductMatch(rawQuery: string): void {
     if (state.product_type === 'asset') {
         poLineSearchQuery.value = poLine.product?.sku ?? '';
         showFeedback(
-            `Matched asset ${poLine.product?.sku}. Scan or enter its asset tags below.`,
+            `Found ${poLine.product?.sku}. Enter or scan its asset tags below.`,
             'info',
         );
 
@@ -942,7 +933,7 @@ function handlePoProductMatch(rawQuery: string): void {
 
     if (current >= poLine.qty_remaining) {
         showFeedback(
-            `${poLine.product?.sku} is already at maximum remaining quantity (${poLine.qty_remaining}).`,
+            `${poLine.product?.sku} is already at the maximum remaining quantity (${poLine.qty_remaining}).`,
             'warning',
         );
 
@@ -951,7 +942,7 @@ function handlePoProductMatch(rawQuery: string): void {
 
     state.qty_received = String(current + 1);
     showFeedback(
-        `Matched ${poLine.product?.sku} — receiving quantity now ${current + 1} of ${poLine.qty_remaining}.`,
+        `${poLine.product?.sku} updated. You are receiving ${current + 1} of ${poLine.qty_remaining}.`,
         'success',
     );
 }
@@ -1008,7 +999,7 @@ function submitPoReceipt(): void {
     if (lines.length === 0) {
         poReceiveForm.setError(
             'lines',
-            'Enter at least one received quantity or asset tag before recording the PO receipt.',
+            'Enter at least one quantity or asset tag before you continue.',
         );
 
         return;
@@ -1063,98 +1054,89 @@ function submitPoReceipt(): void {
 </script>
 
 <template>
-    <div
-        data-testid="receiving-page"
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6"
-    >
+    <div data-testid="receiving-page" class="prism-page">
         <Head title="Receiving" />
 
         <!-- Top Header & Mode Switcher -->
-        <div
-            class="relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-        >
-            <div
-                class="pointer-events-none absolute -top-16 -right-16 size-52 rounded-full bg-primary/5 blur-2xl"
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Receiving"
+                description="Record the supplies and assets that arrived. You can receive one item, several items, or items from a purchase order."
             />
-            <div
-                class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
-            >
-                <div class="flex items-start gap-3.5">
-                    <div
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-2xs"
-                    >
-                        <Truck class="size-5" />
-                    </div>
-                    <Heading
-                        title="Receiving"
-                        description="Receive items from a purchase order, scan a label, or find items by name or product code (SKU). Enter only what arrived."
-                    />
-                </div>
 
-                <!-- 3-Way Workflow Mode Switcher -->
-                <div
-                    class="inline-flex flex-wrap items-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 p-1.5"
+            <!-- 3-Way Workflow Mode Switcher -->
+            <div
+                role="group"
+                aria-label="Receiving method"
+                class="grid w-full min-w-0 grid-cols-1 gap-1 rounded-xl border border-border bg-muted/40 p-1 sm:inline-flex sm:w-auto sm:flex-wrap sm:items-center"
+            >
+                <Button
+                    type="button"
+                    size="sm"
+                    :variant="mode === 'single' ? 'default' : 'ghost'"
+                    :aria-pressed="mode === 'single'"
+                    @click="mode = 'single'"
                 >
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="mode === 'single' ? 'default' : 'ghost'"
-                        class="rounded-lg"
-                        @click="mode = 'single'"
+                    Single item
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    :variant="mode === 'batch' ? 'default' : 'ghost'"
+                    :aria-pressed="mode === 'batch'"
+                    @click="mode = 'batch'"
+                >
+                    Multiple items
+                </Button>
+                <Button
+                    type="button"
+                    size="sm"
+                    :variant="mode === 'po' ? 'default' : 'ghost'"
+                    :aria-pressed="mode === 'po'"
+                    @click="mode = 'po'"
+                >
+                    <FileSpreadsheet aria-hidden="true" class="size-4" />
+                    <span>Purchase order</span>
+                    <Badge
+                        v-if="purchaseOrders.length > 0"
+                        variant="secondary"
+                        class="px-2 py-0"
                     >
-                        Single item
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="mode === 'batch' ? 'default' : 'ghost'"
-                        class="rounded-lg"
-                        @click="mode = 'batch'"
-                    >
-                        Batch delivery
-                    </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="mode === 'po' ? 'default' : 'ghost'"
-                        class="gap-1.5 rounded-lg"
-                        @click="mode = 'po'"
-                    >
-                        <FileSpreadsheet class="size-3.5" />
-                        <span>Purchase order</span>
-                        <Badge
-                            v-if="purchaseOrders.length > 0"
-                            variant="secondary"
-                            class="ml-0.5 h-4 px-1.5 text-[10px]"
-                        >
-                            {{ purchaseOrders.length }}
-                        </Badge>
-                    </Button>
-                </div>
+                        {{ purchaseOrders.length }}
+                    </Badge>
+                </Button>
             </div>
+        </div>
 
-            <!-- Feedback Toast Banner -->
-            <div
-                v-if="feedbackBanner"
-                role="status"
-                aria-live="polite"
-                class="mt-4 flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
-                :class="{
-                    'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300':
-                        feedbackBanner.type === 'success',
-                    'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300':
-                        feedbackBanner.type === 'warning',
-                    'border-primary/30 bg-primary/10 text-primary':
-                        feedbackBanner.type === 'info',
-                }"
-            >
-                <AlertCircle
-                    v-if="feedbackBanner.type === 'warning'"
-                    class="size-4 shrink-0"
-                />
-                <CheckCircle2 v-else class="size-4 shrink-0" />
-                <span>{{ feedbackBanner.text }}</span>
-            </div>
+        <!-- Feedback Toast Banner -->
+        <div
+            v-if="feedbackBanner"
+            role="status"
+            aria-live="polite"
+            class="flex min-w-0 items-start gap-2 rounded-xl border px-4 py-3 text-sm font-medium sm:items-center"
+            :class="{
+                'border-status-success/30 bg-status-success/10 text-status-success':
+                    feedbackBanner.type === 'success',
+                'border-status-warning/30 bg-status-warning/10 text-status-warning':
+                    feedbackBanner.type === 'warning',
+                'border-status-info/30 bg-status-info/10 text-status-info':
+                    feedbackBanner.type === 'info',
+            }"
+        >
+            <AlertCircle
+                v-if="feedbackBanner.type === 'warning'"
+                aria-hidden="true"
+                class="mt-0.5 size-4 shrink-0 sm:mt-0"
+            />
+            <CheckCircle2
+                v-else
+                aria-hidden="true"
+                class="mt-0.5 size-4 shrink-0 sm:mt-0"
+            />
+            <span class="min-w-0 wrap-break-word">{{
+                feedbackBanner.text
+            }}</span>
         </div>
 
         <!-- ========================================================== -->
@@ -1162,88 +1144,78 @@ function submitPoReceipt(): void {
         <!-- ========================================================== -->
         <form
             v-if="mode === 'single'"
-            class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]"
+            class="grid min-w-0 grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_360px]"
             @submit.prevent="submitSingle"
         >
-            <div class="flex flex-col gap-6">
+            <div class="flex min-w-0 flex-col gap-5 sm:gap-6">
                 <!-- Step 1: 4-Way Product Identification Card -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-                >
+                <section class="prism-panel prism-panel-body">
                     <div
-                        class="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                     >
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                            >
-                                <Package class="size-4" />
+                        <div
+                            class="flex min-w-0 items-start gap-3 sm:flex-[1_1_18rem]"
+                        >
+                            <div class="prism-icon-box">
+                                <Package aria-hidden="true" class="size-5" />
                             </div>
-                            <div>
-                                <h2 class="text-base font-semibold">
-                                    1. Identify product &amp; delivery reference
+                            <div class="min-w-0">
+                                <h2 class="prism-section-title">
+                                    Product and delivery details
                                 </h2>
-                                <p class="text-xs text-muted-foreground">
-                                    Scan QR code, enter SKU manually, search by
-                                    product name, or browse the catalog.
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    Search for a product, browse the product
+                                    list, scan its QR code, or enter its product
+                                    code.
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <div class="prism-actions lg:shrink-0">
                             <Button
                                 type="button"
                                 variant="secondary"
-                                size="sm"
-                                class="gap-1.5"
                                 @click="openCatalog('single')"
                             >
-                                <BookOpen class="size-4" />
-                                Browse Catalog
+                                <BookOpen aria-hidden="true" class="size-4" />
+                                Browse products
                             </Button>
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                class="min-h-11 w-full sm:w-auto"
                                 @click="
                                     openQrScanner({
-                                        title: 'Scan product SKU',
+                                        title: 'Scan product QR code',
                                         description:
-                                            'Scan the product label QR code to populate the SKU field.',
+                                            'Scan the QR code on the product label to fill in the product code.',
                                         onScanned: handleSingleQrScanned,
                                     })
                                 "
                             >
-                                <QrCode
-                                    aria-hidden="true"
-                                    class="mr-2 size-4"
-                                />
-                                Scan SKU
+                                <QrCode aria-hidden="true" class="size-4" />
+                                Scan QR code
                             </Button>
                         </div>
                     </div>
 
                     <!-- Quick Name / SKU Search Autocomplete -->
                     <div
-                        class="mt-4 rounded-xl border border-primary/20 bg-primary/3 p-3.5"
+                        class="mt-4 min-w-0 rounded-lg border border-border bg-muted/30 p-3 sm:p-4"
                     >
-                        <Label
-                            for="single-product-search"
-                            class="text-xs font-semibold text-foreground"
-                        >
-                            Search product by name or category
+                        <Label for="single-product-search">
+                            Search products
                         </Label>
-                        <div class="relative mt-1.5">
+                        <div class="relative mt-2">
                             <Search
+                                aria-hidden="true"
                                 class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 id="single-product-search"
                                 v-model="singleSearchQuery"
                                 type="search"
-                                placeholder="Type product name (e.g. Copy Paper, Laptop, Stapler) to find and select its SKU…"
-                                class="bg-background pl-9"
+                                placeholder="Name or product code"
+                                class="pl-9"
                                 autocomplete="off"
                                 @focus="showSingleSuggestions = true"
                                 @input="showSingleSuggestions = true"
@@ -1256,18 +1228,18 @@ function submitPoReceipt(): void {
                                     showSingleSuggestions &&
                                     singleSuggestions.length > 0
                                 "
-                                class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-lg"
+                                class="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
                             >
                                 <div
-                                    class="px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
+                                    class="px-2 py-1 text-xs font-medium text-muted-foreground"
                                 >
-                                    Click a product to populate SKU
+                                    Select a product
                                 </div>
                                 <button
                                     v-for="item in singleSuggestions"
                                     :key="item.id"
                                     type="button"
-                                    class="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-muted"
+                                    class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted"
                                     @mousedown.prevent="
                                         selectSingleProduct(item)
                                     "
@@ -1277,12 +1249,13 @@ function submitPoReceipt(): void {
                                             class="flex flex-wrap items-center gap-1.5"
                                         >
                                             <span
-                                                class="truncate font-semibold text-foreground"
+                                                class="min-w-0 truncate font-semibold text-foreground"
+                                                :title="item.name"
                                                 >{{ item.name }}</span
                                             >
                                             <Badge
                                                 variant="outline"
-                                                class="h-4 px-1.5 font-mono text-[10px]"
+                                                class="max-w-full font-mono wrap-anywhere whitespace-normal"
                                             >
                                                 {{ item.sku }}
                                             </Badge>
@@ -1292,19 +1265,20 @@ function submitPoReceipt(): void {
                                                         ? 'secondary'
                                                         : 'outline'
                                                 "
-                                                class="h-4 px-1.5 text-[10px] capitalize"
                                             >
-                                                {{ item.type }}
+                                                {{ statusLabel(item.type) }}
                                             </Badge>
                                         </div>
                                         <div
-                                            class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
+                                            class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
                                         >
-                                            <span v-if="item.category">{{
-                                                item.category
-                                            }}</span>
-                                            <span>
-                                                On hand:
+                                            <span
+                                                v-if="item.category"
+                                                class="min-w-0 wrap-break-word"
+                                                >{{ item.category }}</span
+                                            >
+                                            <span class="tabular-nums">
+                                                In stock:
                                                 <strong
                                                     class="text-foreground"
                                                     >{{
@@ -1315,7 +1289,7 @@ function submitPoReceipt(): void {
                                         </div>
                                     </div>
                                     <span
-                                        class="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary"
+                                        class="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
                                     >
                                         Select
                                     </span>
@@ -1325,10 +1299,12 @@ function submitPoReceipt(): void {
                     </div>
 
                     <!-- Core SKU, Reference, and Dates Grid -->
-                    <div class="mt-4 grid gap-4 md:grid-cols-2">
-                        <div class="grid content-start gap-2">
-                            <Label for="sku" class="font-medium">
-                                Product SKU
+                    <div
+                        class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2"
+                    >
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="sku" class="leading-snug">
+                                Product code
                                 <span class="text-destructive">*</span>
                             </Label>
                             <Input
@@ -1342,39 +1318,42 @@ function submitPoReceipt(): void {
                             <InputError :message="form.errors.sku" />
                         </div>
 
-                        <div class="grid content-start gap-2">
-                            <Label for="reference_no" class="font-medium">
-                                Reference no. (DR / PO / Invoice)
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="reference_no" class="leading-snug">
+                                Reference number (optional)
                             </Label>
                             <Input
                                 id="reference_no"
                                 v-model="form.reference_no"
-                                placeholder="e.g. DR-2026-0001"
+                                placeholder="Receipt or invoice number"
                                 data-testid="receiving-reference-input"
                             />
                             <InputError :message="form.errors.reference_no" />
                             <OcrAssistButton
-                                label="Read delivery reference"
-                                title="Read delivery reference"
-                                description="Read and correct the delivery reference. This does not confirm delivery or change received quantities."
-                                field-label="Delivery reference (editable)"
-                                submit-label="Apply reviewed reference"
-                                help="Only the reference field changes. Check the document and complete the receipt yourself."
+                                label="Read reference number"
+                                title="Read reference number"
+                                description="Check the reference number from your delivery document. This won't receive any items or change quantities."
+                                field-label="Reference number"
+                                submit-label="Use reference number"
+                                help="Only the reference number will change. Check it against the document, then finish receiving the item yourself."
                                 @reviewed="
                                     form.reference_no = $event.slice(0, 64)
                                 "
                             />
                         </div>
 
-                        <div class="grid content-start gap-2">
-                            <Label for="received_at" class="font-medium">
-                                Date received
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="received_at" class="leading-snug">
+                                Date received (optional)
                             </Label>
                             <Input
                                 id="received_at"
                                 v-model="form.received_at"
                                 type="date"
                             />
+                            <p class="text-xs text-muted-foreground">
+                                Leave blank to use today's date.
+                            </p>
                             <InputError :message="form.errors.received_at" />
                         </div>
 
@@ -1383,16 +1362,22 @@ function submitPoReceipt(): void {
                                 !matchedSingleProduct ||
                                 matchedSingleProduct.type !== 'asset'
                             "
-                            class="grid content-start gap-2"
+                            class="grid min-w-0 content-start gap-2"
                         >
-                            <Label for="expires_at" class="font-medium">
-                                Expiry date (consumables only)
+                            <Label for="expires_at" class="leading-snug">
+                                Expiry date (optional)
                             </Label>
                             <Input
                                 id="expires_at"
                                 v-model="form.expires_at"
                                 type="date"
                             />
+                            <p
+                                v-if="!matchedSingleProduct"
+                                class="text-xs text-muted-foreground"
+                            >
+                                For supplies only.
+                            </p>
                             <InputError :message="form.errors.expires_at" />
                         </div>
                     </div>
@@ -1400,46 +1385,48 @@ function submitPoReceipt(): void {
                     <!-- Live Matched Product Preview Card -->
                     <div
                         v-if="matchedSingleProduct"
-                        class="mt-4 flex flex-col justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/4 p-3.5 sm:flex-row sm:items-center"
+                        class="mt-4 flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-status-success/30 bg-status-success/5 p-3 sm:p-4 lg:flex-row lg:items-center"
                     >
-                        <div>
+                        <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <Badge
-                                    variant="default"
-                                    class="bg-emerald-600 text-[10px] text-white"
+                                    variant="outline"
+                                    class="border-status-success/30 bg-status-success/10 text-status-success"
                                 >
-                                    Matched Product
+                                    Product found
                                 </Badge>
                                 <span
-                                    class="text-sm font-semibold text-foreground"
+                                    class="min-w-0 text-sm font-semibold wrap-break-word text-foreground"
                                 >
                                     {{ matchedSingleProduct.name }}
                                 </span>
                                 <Badge
                                     variant="outline"
-                                    class="font-mono text-xs"
+                                    class="max-w-full font-mono wrap-anywhere whitespace-normal"
                                 >
                                     {{ matchedSingleProduct.sku }}
                                 </Badge>
                             </div>
                             <div
-                                class="mt-1 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+                                class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground"
                             >
                                 <span>
-                                    Classification:
-                                    <strong
-                                        class="text-foreground capitalize"
-                                        >{{ matchedSingleProduct.type }}</strong
-                                    >
+                                    Type:
+                                    <strong class="text-foreground">{{
+                                        statusLabel(matchedSingleProduct.type)
+                                    }}</strong>
                                 </span>
-                                <span v-if="matchedSingleProduct.category">
-                                    • Category:
+                                <span
+                                    v-if="matchedSingleProduct.category"
+                                    class="min-w-0 wrap-break-word"
+                                >
+                                    Category:
                                     <strong class="text-foreground">{{
                                         matchedSingleProduct.category
                                     }}</strong>
                                 </span>
-                                <span>
-                                    • Current stock:
+                                <span class="tabular-nums">
+                                    In stock:
                                     <strong class="text-foreground">{{
                                         matchedSingleProduct.on_hand_qty ?? 0
                                     }}</strong>
@@ -1447,18 +1434,15 @@ function submitPoReceipt(): void {
                             </div>
                         </div>
 
-                        <div class="shrink-0 text-xs font-medium">
+                        <div class="shrink-0 text-sm font-medium">
                             <span
                                 v-if="matchedSingleProduct.type === 'asset'"
-                                class="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-sky-700 dark:text-sky-300"
+                                class="text-status-info"
                             >
-                                Enter / scan asset tags below
+                                Enter or scan asset tags below.
                             </span>
-                            <span
-                                v-else
-                                class="inline-flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-primary"
-                            >
-                                Enter consumable quantity below
+                            <span v-else class="text-primary">
+                                Enter the quantity below.
                             </span>
                         </div>
                     </div>
@@ -1466,8 +1450,8 @@ function submitPoReceipt(): void {
 
                 <!-- Step 2: Quantity (Consumables) & Tag Codes (Assets) -->
                 <div
-                    class="grid gap-6"
-                    :class="matchedSingleProduct ? '' : 'md:grid-cols-2'"
+                    class="grid min-w-0 grid-cols-1 gap-5 sm:gap-6"
+                    :class="matchedSingleProduct ? '' : 'lg:grid-cols-2'"
                 >
                     <!-- Consumable Quantity Card -->
                     <section
@@ -1475,40 +1459,32 @@ function submitPoReceipt(): void {
                             !matchedSingleProduct ||
                             matchedSingleProduct.type !== 'asset'
                         "
-                        class="rounded-2xl border p-5 shadow-xs transition"
+                        class="prism-panel prism-panel-body transition"
                         :class="
                             matchedSingleProduct?.type === 'consumable'
-                                ? 'border-primary/40 bg-card ring-1 ring-primary/15'
+                                ? 'border-primary/40 ring-1 ring-primary/15'
                                 : matchedSingleProduct?.type === 'asset'
                                   ? 'border-border/50 bg-card/60 opacity-75'
-                                  : 'border-border/70 bg-card'
+                                  : ''
                         "
                     >
-                        <div class="flex items-center justify-between gap-2">
-                            <h3 class="text-sm font-semibold">Consumables</h3>
-                            <Badge variant="outline" class="text-[10px]">
-                                Stock lot quantity
-                            </Badge>
-                        </div>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            Enter quantity received to create a new stock lot
-                            and increment on-hand inventory.
+                        <h3 class="prism-section-title">Supplies</h3>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Enter the quantity that arrived. This adds a new
+                            batch to your stock.
                         </p>
 
-                        <div class="mt-4 grid gap-2">
-                            <Label for="qty" class="font-medium"
-                                >Quantity</Label
-                            >
-                            <div class="flex items-center gap-1.5">
+                        <div class="mt-4 grid min-w-0 gap-2">
+                            <Label for="qty">Quantity</Label>
+                            <div class="flex max-w-sm items-center gap-2">
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    class="size-9 shrink-0"
                                     aria-label="Decrease quantity"
                                     @click="adjustSingleQty(-1)"
                                 >
-                                    <Minus class="size-3.5" />
+                                    <Minus class="size-4" />
                                 </Button>
                                 <Input
                                     id="qty"
@@ -1517,30 +1493,34 @@ function submitPoReceipt(): void {
                                     min="1"
                                     placeholder="e.g. 25"
                                     data-testid="receiving-qty-input"
-                                    class="text-center font-semibold"
+                                    class="text-center font-semibold tabular-nums"
                                 />
                                 <Button
                                     type="button"
                                     variant="outline"
                                     size="icon"
-                                    class="size-9 shrink-0"
                                     aria-label="Increase quantity"
                                     @click="adjustSingleQty(1)"
                                 >
-                                    <Plus class="size-3.5" />
+                                    <Plus class="size-4" />
                                 </Button>
                             </div>
 
                             <!-- Quick Quantity Presets -->
-                            <div class="flex flex-wrap gap-1.5 pt-1">
+                            <div
+                                role="group"
+                                aria-label="Set quantity"
+                                class="grid max-w-sm grid-cols-3 gap-2 pt-1 sm:flex sm:flex-wrap"
+                            >
                                 <button
                                     v-for="preset in [1, 5, 10, 25, 50, 100]"
                                     :key="preset"
                                     type="button"
-                                    class="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                                    :aria-label="`Set quantity to ${preset}`"
+                                    class="min-h-11 min-w-11 cursor-pointer rounded-lg border border-border bg-muted/40 px-3 text-sm font-medium text-foreground tabular-nums transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:text-xs"
                                     @click="form.qty = String(preset)"
                                 >
-                                    Set {{ preset }}
+                                    {{ preset }}
                                 </button>
                             </div>
                             <InputError :message="form.errors.qty" />
@@ -1553,81 +1533,79 @@ function submitPoReceipt(): void {
                             !matchedSingleProduct ||
                             matchedSingleProduct.type === 'asset'
                         "
-                        class="rounded-2xl border p-5 shadow-xs transition"
+                        class="prism-panel prism-panel-body transition"
                         :class="
                             matchedSingleProduct?.type === 'asset'
-                                ? 'border-primary/40 bg-card ring-1 ring-primary/15'
+                                ? 'border-primary/40 ring-1 ring-primary/15'
                                 : matchedSingleProduct?.type === 'consumable'
                                   ? 'border-border/50 bg-card/60 opacity-75'
-                                  : 'border-border/70 bg-card'
+                                  : ''
                         "
                     >
-                        <div
-                            class="flex flex-wrap items-center justify-between gap-2"
-                        >
-                            <div>
-                                <h3 class="text-sm font-semibold">
-                                    Serialized assets
-                                </h3>
-                                <p class="mt-0.5 text-xs text-muted-foreground">
-                                    Provide one tag code per line (or comma
-                                    separated).
+                        <div class="flex flex-col gap-4">
+                            <div class="min-w-0">
+                                <h3 class="prism-section-title">Assets</h3>
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    Enter one asset tag per line, or separate
+                                    them with commas.
                                 </p>
                             </div>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                data-testid="receiving-tag-scanner-button"
-                                class="min-h-11 w-full sm:w-auto"
-                                @click="
-                                    openQrScanner({
-                                        title: 'Batch scan asset tag codes',
-                                        description:
-                                            'Keep the scanner open and scan each asset tag to append it to the receipt list.',
-                                        continuous: true,
-                                        closeOnScan: false,
-                                        onScanned: appendTagCode,
-                                    })
-                                "
-                            >
-                                <QrCode
-                                    aria-hidden="true"
-                                    class="mr-2 size-4"
+                            <div class="prism-actions">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    data-testid="receiving-tag-scanner-button"
+                                    @click="
+                                        openQrScanner({
+                                            title: 'Scan asset tags',
+                                            description:
+                                                'Scan each asset tag to add it to the list. The scanner stays open until you close it.',
+                                            continuous: true,
+                                            closeOnScan: false,
+                                            onScanned: appendTagCode,
+                                        })
+                                    "
+                                >
+                                    <QrCode aria-hidden="true" class="size-4" />
+                                    Scan asset tags
+                                </Button>
+                                <OcrAssistButton
+                                    v-if="
+                                        matchedSingleProduct?.type === 'asset'
+                                    "
+                                    label="Scan text from asset tags"
+                                    title="Scan text from asset tags"
+                                    description="Check the asset tags, one per line. Don't enter serial numbers here."
+                                    field-label="Asset tags (one per line)"
+                                    submit-label="Add asset tags"
+                                    help="These tags are only added to the form. Check the actual items before you receive them."
+                                    multiline
+                                    @reviewed="
+                                        (value) =>
+                                            parseTagCodes(value).forEach(
+                                                appendTagCode,
+                                            )
+                                    "
                                 />
-                                Batch Scan Tags
-                            </Button>
-                            <OcrAssistButton
-                                v-if="matchedSingleProduct?.type === 'asset'"
-                                label="Read printed asset tags"
-                                title="Read receiving asset tags"
-                                description="Review institutional asset tags, one per line. Manufacturer serial numbers are not asset tags and must not be substituted."
-                                field-label="Institutional asset tags, one per line (editable)"
-                                submit-label="Add reviewed tags"
-                                help="Tags are added to the draft only. Verify the physical items; do not infer accepted quantities from a document."
-                                multiline
-                                @reviewed="
-                                    (value) =>
-                                        parseTagCodes(value).forEach(
-                                            appendTagCode,
-                                        )
-                                "
-                            />
+                            </div>
                         </div>
 
-                        <div class="mt-3 grid gap-2">
+                        <div class="mt-4 grid min-w-0 grid-cols-1 gap-2">
                             <div
-                                class="flex items-center justify-between gap-2"
+                                class="flex flex-wrap items-center justify-between gap-2"
                             >
-                                <Label for="tag_codes_text" class="font-medium">
-                                    Asset tag codes
-                                </Label>
+                                <Label for="tag_codes_text">Asset tags</Label>
                                 <Badge
                                     v-if="singleTagList.length > 0"
                                     variant="secondary"
-                                    class="text-[10px]"
                                 >
-                                    {{ singleTagList.length }} tag(s) ready
+                                    {{ singleTagList.length }}
+                                    {{
+                                        singleTagList.length === 1
+                                            ? 'tag'
+                                            : 'tags'
+                                    }}
+                                    ready
                                 </Badge>
                             </div>
                             <textarea
@@ -1636,7 +1614,7 @@ function submitPoReceipt(): void {
                                 rows="4"
                                 placeholder="TAG-0001&#10;TAG-0002"
                                 data-testid="receiving-tag-codes-input"
-                                class="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+                                class="prism-field font-mono"
                             />
                             <InputError :message="form.errors.tag_codes" />
                             <ReceivingSerialFields
@@ -1657,19 +1635,15 @@ function submitPoReceipt(): void {
                 </div>
 
                 <!-- Step 3: Notes -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-                >
-                    <div class="grid gap-2">
-                        <Label for="notes" class="font-medium">
-                            Receiving notes (optional)
-                        </Label>
+                <section class="prism-panel prism-panel-body">
+                    <div class="grid min-w-0 gap-2">
+                        <Label for="notes">Notes (optional)</Label>
                         <textarea
                             id="notes"
                             v-model="form.notes"
                             rows="2"
-                            placeholder="Carrier name, box count, condition inspection notes…"
-                            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                            placeholder="Courier, number of boxes, or condition of items"
+                            class="prism-field"
                         />
                         <InputError :message="form.errors.notes" />
                     </div>
@@ -1691,84 +1665,70 @@ function submitPoReceipt(): void {
         <!-- ========================================================== -->
         <form
             v-else-if="mode === 'batch'"
-            class="grid gap-6"
+            class="grid min-w-0 grid-cols-1 gap-6"
             @submit.prevent="submitBatch"
         >
             <!-- Batch Toolbar & Shared Metadata Card -->
-            <div
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-            >
+            <div class="prism-panel prism-panel-body">
                 <div
-                    class="flex flex-col gap-3 border-b border-border/60 pb-4 lg:flex-row lg:items-center lg:justify-between"
+                    class="flex flex-col gap-4 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between"
                 >
-                    <div class="flex items-center gap-2.5">
-                        <div
-                            class="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                        >
-                            <Layers class="size-4" />
+                    <div class="flex min-w-0 items-start gap-3">
+                        <div class="prism-icon-box">
+                            <Layers aria-hidden="true" class="size-5" />
                         </div>
-                        <div>
-                            <h2 class="text-base font-semibold">
-                                Batch delivery lines
+                        <div class="min-w-0">
+                            <h2 class="prism-section-title">
+                                Items to receive
                             </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Receive multiple products in a single atomic
-                                transaction using search, catalog browse, or QR
-                                scanning.
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Add up to 50 products and receive them together.
+                                Nothing is saved until every item is valid.
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="prism-actions lg:shrink-0">
                         <Button
                             type="button"
                             variant="secondary"
-                            size="sm"
-                            class="gap-1.5"
                             @click="openCatalog('batch')"
                         >
-                            <BookOpen class="size-4" />
-                            Browse Catalog
+                            <BookOpen aria-hidden="true" class="size-4" />
+                            Browse products
                         </Button>
                         <Button
                             type="button"
                             variant="outline"
-                            size="sm"
                             :disabled="batchForm.lines.length >= 50"
                             @click="addBatchLine"
                         >
-                            <Plus class="mr-1 size-4" />
-                            Add Delivery Line
+                            <Plus aria-hidden="true" class="size-4" />
+                            Add item
                         </Button>
                     </div>
                 </div>
 
                 <!-- Quick Add by Name/SKU + Shared Delivery Reference -->
-                <div
-                    class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]"
-                >
+                <div class="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
                     <div
-                        class="rounded-xl border border-primary/20 bg-primary/3 p-3.5"
+                        class="min-w-0 rounded-lg border border-border bg-muted/30 p-3 sm:p-4"
                     >
-                        <Label
-                            for="batch-quick-search"
-                            class="text-xs font-semibold"
-                        >
-                            Quick add product by name or SKU
-                        </Label>
+                        <Label for="batch-quick-search">Search products</Label>
                         <div
-                            class="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center"
+                            class="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center"
                         >
-                            <div class="relative flex-1">
+                            <div class="relative min-w-0 flex-1">
                                 <Search
+                                    aria-hidden="true"
                                     class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                 />
                                 <Input
                                     id="batch-quick-search"
                                     v-model="batchQuickQuery"
                                     type="search"
-                                    placeholder="Search product name or SKU and press Enter…"
-                                    class="bg-background pl-9"
+                                    placeholder="Name or product code"
+                                    class="pl-9"
                                     autocomplete="off"
                                     @focus="showBatchSuggestions = true"
                                     @input="showBatchSuggestions = true"
@@ -1783,36 +1743,37 @@ function submitPoReceipt(): void {
                                         showBatchSuggestions &&
                                         batchSuggestions.length > 0
                                     "
-                                    class="absolute z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-lg"
+                                    class="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
                                 >
                                     <button
                                         v-for="item in batchSuggestions"
                                         :key="item.id"
                                         type="button"
-                                        class="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                                        class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted"
                                         @mousedown.prevent="
                                             handleBatchQuickAdd(item)
                                         "
                                     >
                                         <div class="min-w-0 flex-1">
                                             <div
-                                                class="flex items-center gap-1.5"
+                                                class="flex flex-wrap items-center gap-1.5"
                                             >
                                                 <span
-                                                    class="truncate font-semibold"
+                                                    class="min-w-0 truncate font-semibold"
+                                                    :title="item.name"
                                                     >{{ item.name }}</span
                                                 >
                                                 <Badge
                                                     variant="outline"
-                                                    class="h-4 px-1.5 font-mono text-[10px]"
+                                                    class="max-w-full font-mono wrap-anywhere whitespace-normal"
                                                 >
                                                     {{ item.sku }}
                                                 </Badge>
                                             </div>
                                         </div>
                                         <span
-                                            class="text-[11px] font-semibold text-primary"
-                                            >+ Add line</span
+                                            class="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+                                            >Add</span
                                         >
                                     </button>
                                 </div>
@@ -1822,62 +1783,63 @@ function submitPoReceipt(): void {
                                     v-model.number="batchQuickQty"
                                     type="number"
                                     min="1"
-                                    aria-label="Quick add quantity"
-                                    class="w-20 bg-background text-center"
+                                    aria-label="Quantity to add"
+                                    title="Quantity to add"
+                                    class="flex-1 text-center tabular-nums sm:w-20 sm:flex-none"
                                 />
                                 <Button
                                     type="button"
-                                    size="sm"
+                                    class="flex-1 sm:flex-none"
                                     @click="handleBatchQuickAdd()"
                                 >
                                     Add
                                 </Button>
                             </div>
                         </div>
+                        <p class="mt-2 text-xs text-muted-foreground">
+                            Select a product or press Enter to add it to the
+                            list.
+                        </p>
                     </div>
 
                     <div
-                        class="rounded-xl border border-border/60 bg-muted/20 p-3.5"
+                        class="grid min-w-0 grid-cols-1 content-start gap-4 rounded-lg border border-border bg-muted/30 p-3 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] sm:p-4"
                     >
-                        <Label
-                            for="batch-shared-ref"
-                            class="text-xs font-semibold"
-                        >
-                            Shared delivery reference &amp; date
-                        </Label>
-                        <div
-                            class="mt-1.5 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_150px_auto]"
-                        >
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="batch-shared-ref" class="leading-snug">
+                                Shared reference number
+                            </Label>
                             <Input
                                 id="batch-shared-ref"
                                 v-model="batchSharedRef"
-                                placeholder="DR / Invoice no."
-                                class="bg-background"
+                                placeholder="Receipt or invoice"
                             />
                             <OcrAssistButton
-                                label="Read delivery reference"
-                                title="Read batch delivery reference"
-                                description="Review the delivery reference before applying it to batch lines. Receipt dates and accepted quantities remain manual."
-                                field-label="Delivery reference (editable)"
-                                submit-label="Apply reviewed reference"
-                                help="Only the shared draft reference changes. Use Apply to copy it to the intended lines, then confirm the receipt normally."
+                                label="Read reference number"
+                                title="Read shared reference number"
+                                description="Check the reference number before you use it. You'll still enter dates and quantities yourself."
+                                field-label="Reference number"
+                                submit-label="Use reference number"
+                                help="Only the shared reference number will change. Select Apply to all items to copy it to each item."
                                 @reviewed="batchSharedRef = $event.slice(0, 64)"
                             />
+                        </div>
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="batch-shared-date" class="leading-snug">
+                                Shared date received
+                            </Label>
                             <Input
                                 id="batch-shared-date"
                                 v-model="batchSharedDate"
                                 type="date"
-                                aria-label="Shared received date"
-                                class="bg-background"
                             />
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                class="h-9"
+                                class="sm:justify-self-start"
                                 @click="applyBatchSharedMetadata"
                             >
-                                Apply all
+                                Apply to all items
                             </Button>
                         </div>
                     </div>
@@ -1892,7 +1854,7 @@ function submitPoReceipt(): void {
                     :message="message"
                 />
 
-                <!-- Mobile Batch Lines (Preserves data-testid="receiving-batch-mobile-lines" & "Batch line X") -->
+                <!-- Mobile Batch Lines (preserves data-testid="receiving-batch-mobile-lines") -->
                 <div
                     data-testid="receiving-batch-mobile-lines"
                     class="mt-4 space-y-4 md:hidden"
@@ -1900,16 +1862,16 @@ function submitPoReceipt(): void {
                     <div
                         v-for="(line, index) in batchForm.lines"
                         :key="`mobile-${line.localKey}`"
-                        class="rounded-xl border border-border/70 bg-background p-4 shadow-2xs"
+                        class="min-w-0 rounded-xl border border-border bg-background p-3 sm:p-4"
                     >
                         <div class="flex items-center justify-between gap-2">
-                            <div>
-                                <div class="text-sm font-semibold">
-                                    Batch line {{ index + 1 }}
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold tabular-nums">
+                                    Item {{ index + 1 }}
                                 </div>
                                 <div
                                     v-if="findCatalogProductBySku(line.sku)"
-                                    class="text-xs font-medium text-primary"
+                                    class="text-sm font-medium wrap-break-word text-primary"
                                 >
                                     {{
                                         findCatalogProductBySku(line.sku)?.name
@@ -1928,23 +1890,23 @@ function submitPoReceipt(): void {
                             </Button>
                         </div>
 
-                        <div class="mt-4 grid gap-4">
-                            <div class="grid gap-2">
+                        <div class="mt-4 grid grid-cols-1 gap-4">
+                            <div class="grid min-w-0 gap-2">
                                 <div
                                     class="flex flex-wrap items-center justify-between gap-2"
                                 >
                                     <Label :for="`batch-mobile-sku-${index}`"
-                                        >SKU</Label
+                                        >Product code</Label
                                     >
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        class="min-h-11 w-full sm:w-auto"
+                                        class="w-full sm:w-auto"
                                         @click="
                                             openQrScanner({
-                                                title: 'Scan batch line SKU',
+                                                title: 'Scan product QR code',
                                                 description:
-                                                    'Scan a product QR code to fill this batch line SKU.',
+                                                    'Scan a product QR code to fill in the product code for this item.',
                                                 onScanned: (value) =>
                                                     applyBatchLineQrScanned(
                                                         index,
@@ -1955,9 +1917,9 @@ function submitPoReceipt(): void {
                                     >
                                         <QrCode
                                             aria-hidden="true"
-                                            class="mr-2 size-4"
+                                            class="size-4"
                                         />
-                                        Scan SKU
+                                        Scan QR code
                                     </Button>
                                 </div>
                                 <Input
@@ -1965,6 +1927,7 @@ function submitPoReceipt(): void {
                                     v-model="line.sku"
                                     required
                                     placeholder="CON-001"
+                                    class="font-mono"
                                 />
                                 <InputError
                                     :message="batchLineError(index, 'sku')"
@@ -1976,10 +1939,10 @@ function submitPoReceipt(): void {
                                     findCatalogProductBySku(line.sku)?.type !==
                                     'asset'
                                 "
-                                class="grid gap-2"
+                                class="grid min-w-0 gap-2"
                             >
                                 <Label :for="`batch-mobile-qty-${index}`">
-                                    Quantity (consumables)
+                                    Quantity (supplies)
                                 </Label>
                                 <Input
                                     :id="`batch-mobile-qty-${index}`"
@@ -1987,6 +1950,7 @@ function submitPoReceipt(): void {
                                     type="number"
                                     min="1"
                                     placeholder="10"
+                                    class="tabular-nums"
                                 />
                                 <InputError
                                     :message="batchLineError(index, 'qty')"
@@ -1999,23 +1963,23 @@ function submitPoReceipt(): void {
                                     findCatalogProductBySku(line.sku)?.type ===
                                         'asset'
                                 "
-                                class="grid gap-2"
+                                class="grid min-w-0 grid-cols-1 gap-2"
                             >
                                 <div
                                     class="flex flex-wrap items-center justify-between gap-2"
                                 >
                                     <Label :for="`batch-mobile-tags-${index}`">
-                                        Asset tag codes
+                                        Asset tags
                                     </Label>
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        class="min-h-11 w-full sm:w-auto"
+                                        class="w-full sm:w-auto"
                                         @click="
                                             openQrScanner({
-                                                title: 'Batch scan line asset tags',
+                                                title: 'Scan asset tags',
                                                 description:
-                                                    'Scan one or more asset tags to append them to this delivery line.',
+                                                    'Scan one or more asset tags to add them to this item.',
                                                 continuous: true,
                                                 closeOnScan: false,
                                                 onScanned: (value) =>
@@ -2028,20 +1992,20 @@ function submitPoReceipt(): void {
                                     >
                                         <QrCode
                                             aria-hidden="true"
-                                            class="mr-2 size-4"
+                                            class="size-4"
                                         />
-                                        Batch scan tags
+                                        Scan asset tags
                                     </Button>
                                     <OcrAssistButton
                                         v-if="
                                             findCatalogProductBySku(line.sku)
                                                 ?.type === 'asset'
                                         "
-                                        label="Read printed tags"
-                                        title="Read batch receiving tags"
-                                        description="Review institutional tags for this line, not manufacturer serial numbers. Keep physical acceptance explicit."
-                                        field-label="Institutional asset tags, one per line"
-                                        submit-label="Add reviewed tags"
+                                        label="Scan text from asset tags"
+                                        title="Scan text from asset tags"
+                                        description="Check the asset tags for this item. Don't enter serial numbers here, and confirm the actual items yourself."
+                                        field-label="Asset tags (one per line)"
+                                        submit-label="Add asset tags"
                                         multiline
                                         @reviewed="
                                             (value) =>
@@ -2060,7 +2024,7 @@ function submitPoReceipt(): void {
                                     v-model="line.tag_codes_text"
                                     rows="3"
                                     placeholder="TAG-0001&#10;TAG-0002"
-                                    class="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+                                    class="prism-field font-mono"
                                 />
                                 <ReceivingSerialFields
                                     v-if="
@@ -2077,23 +2041,27 @@ function submitPoReceipt(): void {
                                 />
                             </div>
 
-                            <div class="grid gap-2">
-                                <Label :for="`batch-mobile-reference-${index}`">
-                                    Reference no.
+                            <div class="grid min-w-0 gap-2">
+                                <Label
+                                    :for="`batch-mobile-reference-${index}`"
+                                    class="leading-snug"
+                                >
+                                    Reference number (optional)
                                 </Label>
                                 <Input
                                     :id="`batch-mobile-reference-${index}`"
                                     v-model="line.reference_no"
-                                    placeholder="DR / PO / Invoice"
+                                    placeholder="Receipt or invoice"
                                 />
                             </div>
 
-                            <div class="grid grid-cols-2 gap-3">
-                                <div class="grid gap-2">
+                            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <div class="grid min-w-0 gap-2">
                                     <Label
                                         :for="`batch-mobile-received-${index}`"
+                                        class="leading-snug"
                                     >
-                                        Date received
+                                        Date received (optional)
                                     </Label>
                                     <Input
                                         :id="`batch-mobile-received-${index}`"
@@ -2106,12 +2074,13 @@ function submitPoReceipt(): void {
                                         findCatalogProductBySku(line.sku)
                                             ?.type !== 'asset'
                                     "
-                                    class="grid gap-2"
+                                    class="grid min-w-0 gap-2"
                                 >
                                     <Label
                                         :for="`batch-mobile-expires-${index}`"
+                                        class="leading-snug"
                                     >
-                                        Expiry date
+                                        Expiry date (optional)
                                     </Label>
                                     <Input
                                         :id="`batch-mobile-expires-${index}`"
@@ -2125,96 +2094,97 @@ function submitPoReceipt(): void {
                 </div>
 
                 <!-- Desktop Batch Lines -->
-                <div class="mt-4 hidden space-y-3 md:block">
+                <div class="mt-4 hidden space-y-4 md:block">
                     <div
                         v-for="(line, index) in batchForm.lines"
                         :key="line.localKey"
-                        class="rounded-xl border border-border/70 bg-background p-4 shadow-2xs"
+                        class="min-w-0 rounded-xl border border-border bg-background p-4"
                     >
                         <div
-                            class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5"
+                            class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"
                         >
-                            <div class="flex flex-wrap items-center gap-2">
-                                <Badge variant="outline" class="font-mono">
-                                    Line #{{ index + 1 }}
+                            <div
+                                class="flex min-w-0 flex-wrap items-center gap-2"
+                            >
+                                <Badge variant="outline">
+                                    Item {{ index + 1 }}
                                 </Badge>
                                 <template
                                     v-if="findCatalogProductBySku(line.sku)"
                                 >
                                     <span
-                                        class="text-sm font-semibold text-foreground"
+                                        class="min-w-0 text-sm font-semibold wrap-break-word text-foreground"
                                     >
                                         {{
                                             findCatalogProductBySku(line.sku)
                                                 ?.name
                                         }}
                                     </span>
-                                    <Badge
-                                        variant="secondary"
-                                        class="text-[10px] capitalize"
-                                    >
+                                    <Badge variant="secondary">
                                         {{
-                                            findCatalogProductBySku(line.sku)
-                                                ?.type
+                                            statusLabel(
+                                                findCatalogProductBySku(
+                                                    line.sku,
+                                                )?.type,
+                                            )
                                         }}
                                     </Badge>
-                                    <span class="text-xs text-muted-foreground">
-                                        (On hand:
+                                    <span
+                                        class="text-xs text-muted-foreground tabular-nums"
+                                    >
+                                        In stock:
                                         {{
                                             findCatalogProductBySku(line.sku)
                                                 ?.on_hand_qty ?? 0
-                                        }})
+                                        }}
                                     </span>
                                 </template>
                             </div>
 
-                            <Button
-                                v-if="batchForm.lines.length > 1"
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="h-7 text-xs text-destructive hover:bg-destructive/10"
-                                @click="removeBatchLine(index)"
-                            >
-                                <Trash2 class="mr-1 size-3.5" />
-                                Remove line
-                            </Button>
+                            <div class="prism-actions">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    @click="
+                                        openQrScanner({
+                                            title: 'Scan product QR code',
+                                            description:
+                                                'Scan a product QR code to fill in the product code for this item.',
+                                            onScanned: (value) =>
+                                                applyBatchLineQrScanned(
+                                                    index,
+                                                    value,
+                                                ),
+                                        })
+                                    "
+                                >
+                                    <QrCode aria-hidden="true" class="size-4" />
+                                    Scan QR code
+                                </Button>
+                                <Button
+                                    v-if="batchForm.lines.length > 1"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="text-destructive hover:bg-destructive/10"
+                                    @click="removeBatchLine(index)"
+                                >
+                                    <Trash2 aria-hidden="true" class="size-4" />
+                                    Remove item
+                                </Button>
+                            </div>
                         </div>
 
-                        <div class="grid gap-3 md:grid-cols-5">
-                            <div class="grid content-start gap-1.5">
-                                <div
-                                    class="flex items-center justify-between gap-1"
+                        <div
+                            class="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]"
+                        >
+                            <div class="grid min-w-0 content-start gap-2">
+                                <Label
+                                    :for="`batch-sku-${index}`"
+                                    class="leading-snug"
+                                    >Product code</Label
                                 >
-                                    <Label
-                                        :for="`batch-sku-${index}`"
-                                        class="text-xs font-medium"
-                                        >SKU</Label
-                                    >
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        class="min-h-11 w-full sm:w-auto"
-                                        @click="
-                                            openQrScanner({
-                                                title: 'Scan batch line SKU',
-                                                description:
-                                                    'Scan a product QR code to fill this batch line SKU.',
-                                                onScanned: (value) =>
-                                                    applyBatchLineQrScanned(
-                                                        index,
-                                                        value,
-                                                    ),
-                                            })
-                                        "
-                                    >
-                                        <QrCode
-                                            aria-hidden="true"
-                                            class="mr-2 size-4"
-                                        />
-                                        Scan SKU
-                                    </Button>
-                                </div>
                                 <Input
                                     :id="`batch-sku-${index}`"
                                     v-model="line.sku"
@@ -2232,13 +2202,13 @@ function submitPoReceipt(): void {
                                     findCatalogProductBySku(line.sku)?.type !==
                                     'asset'
                                 "
-                                class="grid content-start gap-1.5"
+                                class="grid min-w-0 content-start gap-2"
                             >
                                 <Label
                                     :for="`batch-qty-${index}`"
-                                    class="text-xs font-medium"
+                                    class="leading-snug"
                                 >
-                                    Quantity (consumables)
+                                    Quantity (supplies)
                                 </Label>
                                 <Input
                                     :id="`batch-qty-${index}`"
@@ -2246,23 +2216,24 @@ function submitPoReceipt(): void {
                                     type="number"
                                     min="1"
                                     placeholder="10"
+                                    class="tabular-nums"
                                 />
                                 <InputError
                                     :message="batchLineError(index, 'qty')"
                                 />
                             </div>
 
-                            <div class="grid content-start gap-1.5">
+                            <div class="grid min-w-0 content-start gap-2">
                                 <Label
                                     :for="`batch-reference-${index}`"
-                                    class="text-xs font-medium"
+                                    class="leading-snug"
                                 >
-                                    Reference no.
+                                    Reference number (optional)
                                 </Label>
                                 <Input
                                     :id="`batch-reference-${index}`"
                                     v-model="line.reference_no"
-                                    placeholder="DR / PO / Invoice"
+                                    placeholder="Receipt or invoice"
                                 />
                                 <InputError
                                     :message="
@@ -2271,12 +2242,12 @@ function submitPoReceipt(): void {
                                 />
                             </div>
 
-                            <div class="grid content-start gap-1.5">
+                            <div class="grid min-w-0 content-start gap-2">
                                 <Label
                                     :for="`batch-received-${index}`"
-                                    class="text-xs font-medium"
+                                    class="leading-snug"
                                 >
-                                    Date received
+                                    Date received (optional)
                                 </Label>
                                 <Input
                                     :id="`batch-received-${index}`"
@@ -2295,13 +2266,13 @@ function submitPoReceipt(): void {
                                     findCatalogProductBySku(line.sku)?.type !==
                                     'asset'
                                 "
-                                class="grid content-start gap-1.5"
+                                class="grid min-w-0 content-start gap-2"
                             >
                                 <Label
                                     :for="`batch-expires-${index}`"
-                                    class="text-xs font-medium"
+                                    class="leading-snug"
                                 >
-                                    Expiry date
+                                    Expiry date (optional)
                                 </Label>
                                 <Input
                                     :id="`batch-expires-${index}`"
@@ -2316,33 +2287,37 @@ function submitPoReceipt(): void {
                             </div>
                         </div>
 
-                        <div class="mt-3 grid gap-3 md:grid-cols-2">
+                        <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
                             <div
                                 v-if="
                                     !findCatalogProductBySku(line.sku) ||
                                     findCatalogProductBySku(line.sku)?.type ===
                                         'asset'
                                 "
-                                class="grid gap-1.5"
+                                class="grid min-w-0 grid-cols-1 content-start gap-2"
                             >
-                                <div
-                                    class="flex flex-wrap items-center justify-between gap-2"
+                                <Label
+                                    :for="`batch-tags-${index}`"
+                                    class="leading-snug"
                                 >
-                                    <Label
-                                        :for="`batch-tags-${index}`"
-                                        class="text-xs font-medium"
-                                    >
-                                        Asset tag codes (for asset SKUs)
-                                    </Label>
+                                    Asset tags (for assets only)
+                                </Label>
+                                <textarea
+                                    :id="`batch-tags-${index}`"
+                                    v-model="line.tag_codes_text"
+                                    rows="2"
+                                    placeholder="TAG-0001&#10;TAG-0002"
+                                    class="prism-field font-mono"
+                                />
+                                <div class="prism-actions">
                                     <Button
                                         type="button"
                                         variant="outline"
-                                        class="min-h-11 w-full sm:w-auto"
                                         @click="
                                             openQrScanner({
-                                                title: 'Batch scan line asset tags',
+                                                title: 'Scan asset tags',
                                                 description:
-                                                    'Scan one or more asset tags to append them to this delivery line.',
+                                                    'Scan one or more asset tags to add them to this item.',
                                                 continuous: true,
                                                 closeOnScan: false,
                                                 onScanned: (value) =>
@@ -2355,40 +2330,33 @@ function submitPoReceipt(): void {
                                     >
                                         <QrCode
                                             aria-hidden="true"
-                                            class="mr-2 size-4"
+                                            class="size-4"
                                         />
-                                        Batch scan tags
+                                        Scan asset tags
                                     </Button>
+                                    <OcrAssistButton
+                                        v-if="
+                                            findCatalogProductBySku(line.sku)
+                                                ?.type === 'asset'
+                                        "
+                                        label="Scan text from asset tags"
+                                        title="Scan text from asset tags"
+                                        description="Check the asset tags for this item. Don't enter serial numbers here."
+                                        field-label="Asset tags (one per line)"
+                                        submit-label="Add asset tags"
+                                        multiline
+                                        @reviewed="
+                                            (value) =>
+                                                parseTagCodes(value).forEach(
+                                                    (tag) =>
+                                                        appendBatchTagCode(
+                                                            index,
+                                                            tag,
+                                                        ),
+                                                )
+                                        "
+                                    />
                                 </div>
-                                <textarea
-                                    :id="`batch-tags-${index}`"
-                                    v-model="line.tag_codes_text"
-                                    rows="2"
-                                    placeholder="TAG-0001&#10;TAG-0002"
-                                    class="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
-                                />
-                                <OcrAssistButton
-                                    v-if="
-                                        findCatalogProductBySku(line.sku)
-                                            ?.type === 'asset'
-                                    "
-                                    label="Read printed tags"
-                                    title="Read batch receiving tags"
-                                    description="Review institutional tags for this line, not manufacturer serial numbers."
-                                    field-label="Institutional asset tags, one per line"
-                                    submit-label="Add reviewed tags"
-                                    multiline
-                                    @reviewed="
-                                        (value) =>
-                                            parseTagCodes(value).forEach(
-                                                (tag) =>
-                                                    appendBatchTagCode(
-                                                        index,
-                                                        tag,
-                                                    ),
-                                            )
-                                    "
-                                />
                                 <ReceivingSerialFields
                                     v-if="
                                         findCatalogProductBySku(line.sku)
@@ -2404,17 +2372,26 @@ function submitPoReceipt(): void {
                                 />
                             </div>
 
-                            <div class="grid gap-1.5">
+                            <div
+                                class="grid min-w-0 content-start gap-2"
+                                :class="
+                                    findCatalogProductBySku(line.sku) &&
+                                    findCatalogProductBySku(line.sku)?.type !==
+                                        'asset'
+                                        ? 'lg:col-span-2'
+                                        : ''
+                                "
+                            >
                                 <Label
                                     :for="`batch-notes-${index}`"
-                                    class="text-xs font-medium"
-                                    >Notes</Label
+                                    class="leading-snug"
+                                    >Notes (optional)</Label
                                 >
                                 <textarea
                                     :id="`batch-notes-${index}`"
                                     v-model="line.notes"
                                     rows="2"
-                                    class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                    class="prism-field"
                                 />
                                 <InputError
                                     :message="batchLineError(index, 'notes')"
@@ -2437,71 +2414,65 @@ function submitPoReceipt(): void {
         <!-- ========================================================== -->
         <!-- MODE 3: PURCHASE ORDER RECEIVING WORKFLOW                  -->
         <!-- ========================================================== -->
-        <div v-else-if="mode === 'po'" class="grid gap-6">
+        <div v-else-if="mode === 'po'" class="grid min-w-0 grid-cols-1 gap-6">
             <div
                 v-if="purchaseOrders.length === 0"
-                class="rounded-2xl border border-border/70 bg-card p-8 text-center shadow-xs"
+                class="prism-panel px-4 py-10 text-center sm:p-12"
             >
-                <div
-                    class="mx-auto flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground"
-                >
-                    <FileSpreadsheet class="size-6" />
+                <div class="prism-icon-box mx-auto">
+                    <FileSpreadsheet aria-hidden="true" class="size-5" />
                 </div>
-                <h2 class="mt-3 text-base font-semibold">
-                    No open purchase orders awaiting delivery
+                <h2 class="prism-section-title mt-4">
+                    No purchase orders to receive
                 </h2>
-                <p class="mx-auto mt-1 max-w-md text-xs text-muted-foreground">
-                    Only purchase orders with status
+                <p class="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+                    Purchase orders appear here once their status is
                     <strong>Sent</strong> or
-                    <strong>Partially Received</strong> can accept goods. You
-                    can still receive stock directly using Single Item or Batch
-                    Delivery modes.
+                    <strong>Partially received</strong>. You can still receive
+                    stock using Single item or Multiple items.
                 </p>
-                <div class="mt-4 flex justify-center gap-2">
+                <div class="prism-actions mt-6 sm:justify-center">
                     <Button
                         type="button"
                         variant="outline"
-                        size="sm"
                         @click="mode = 'single'"
                     >
-                        Switch to Single Item
+                        Receive a single item
                     </Button>
                 </div>
             </div>
 
-            <form v-else class="grid gap-6" @submit.prevent="submitPoReceipt">
+            <form
+                v-else
+                class="grid min-w-0 grid-cols-1 gap-6"
+                @submit.prevent="submitPoReceipt"
+            >
                 <!-- PO Selection & Progress Header Card -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-                >
+                <section class="prism-panel prism-panel-body">
                     <!-- Card Header & Action Toolbar -->
                     <div
-                        class="flex flex-col gap-3 border-b border-border/60 pb-4 xl:flex-row xl:items-center xl:justify-between"
+                        class="flex flex-col gap-4 border-b border-border pb-4 2xl:flex-row 2xl:items-center 2xl:justify-between"
                     >
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                            >
-                                <FileSpreadsheet class="size-4" />
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="prism-icon-box">
+                                <FileSpreadsheet
+                                    aria-hidden="true"
+                                    class="size-5"
+                                />
                             </div>
-                            <div>
-                                <h2
-                                    class="text-base font-semibold tracking-tight text-foreground"
-                                >
-                                    Purchase order receiving
+                            <div class="min-w-0">
+                                <h2 class="prism-section-title">
+                                    Receive from a purchase order
                                 </h2>
-                                <p class="text-xs text-muted-foreground">
-                                    Select an open purchase order and record
-                                    delivered quantities or scan incoming items.
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    Select a purchase order, then enter or scan
+                                    the items that arrived.
                                 </p>
                             </div>
                         </div>
 
-                        <div
-                            v-if="selectedPo"
-                            class="flex shrink-0 flex-wrap items-center gap-2"
-                        >
-                            <Button as-child variant="outline" size="sm">
+                        <div v-if="selectedPo" class="prism-actions">
+                            <Button as-child variant="outline">
                                 <Link
                                     :href="
                                         PurchaseOrderController.show(
@@ -2509,66 +2480,63 @@ function submitPoReceipt(): void {
                                         )
                                     "
                                 >
-                                    <span>View full PO</span>
-                                    <ExternalLink class="ml-1.5 size-3.5" />
+                                    <span>View details</span>
+                                    <ExternalLink
+                                        aria-hidden="true"
+                                        class="size-4"
+                                    />
                                 </Link>
                             </Button>
                             <Button
                                 type="button"
                                 variant="outline"
-                                size="sm"
-                                class="min-h-11 w-full sm:w-auto"
                                 @click="
                                     openQrScanner({
-                                        title: 'Scan delivered PO product',
+                                        title: 'Scan delivered products',
                                         description:
-                                            'Scan a product QR code to match it against this purchase order and increment its received quantity.',
+                                            'Scan a product QR code to find it on this purchase order. Each scan adds 1 to the quantity for supplies.',
                                         continuous: true,
                                         closeOnScan: false,
                                         onScanned: handlePoProductMatch,
                                     })
                                 "
                             >
-                                <QrCode
-                                    aria-hidden="true"
-                                    class="mr-2 size-4"
-                                />
-                                Scan Product QR / SKU
+                                <QrCode aria-hidden="true" class="size-4" />
+                                Scan QR code
                             </Button>
                             <Button
                                 type="button"
                                 variant="secondary"
-                                size="sm"
                                 @click="fillAllPoRemaining"
                             >
-                                <CheckCheck class="mr-1.5 size-4" />
-                                Receive All Remaining
+                                <CheckCheck aria-hidden="true" class="size-4" />
+                                Fill all remaining
                             </Button>
                             <Button
                                 type="button"
                                 variant="ghost"
-                                size="sm"
                                 @click="clearAllPoQuantities"
                             >
-                                <RotateCcw class="mr-1.5 size-4" />
-                                Clear
+                                <RotateCcw aria-hidden="true" class="size-4" />
+                                Clear entries
                             </Button>
                         </div>
                     </div>
 
                     <!-- Purchase Order Selector + Selected PO Progress Summary -->
-                    <div class="mt-4 grid gap-4 lg:grid-cols-12 lg:items-end">
-                        <div class="grid min-w-0 gap-2 lg:col-span-7">
-                            <Label
-                                for="receiving-po-select"
-                                class="font-semibold"
-                            >
-                                Select open purchase order to receive against
+                    <div
+                        class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-end"
+                    >
+                        <div
+                            class="grid min-w-0 grid-cols-1 gap-2 lg:col-span-7"
+                        >
+                            <Label for="receiving-po-select">
+                                Purchase order
                             </Label>
                             <select
                                 id="receiving-po-select"
                                 v-model="selectedPoId"
-                                class="h-10 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm font-medium"
+                                class="prism-field truncate font-medium"
                             >
                                 <option
                                     v-for="po in purchaseOrders"
@@ -2577,7 +2545,7 @@ function submitPoReceipt(): void {
                                 >
                                     {{ po.po_number }} —
                                     {{
-                                        po.supplier?.name ?? 'Unknown Supplier'
+                                        po.supplier?.name ?? 'Unknown supplier'
                                     }}
                                     ({{ po.progress_pct }}% received)
                                 </option>
@@ -2586,28 +2554,38 @@ function submitPoReceipt(): void {
 
                         <div
                             v-if="selectedPo"
-                            class="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-4 py-2.5 text-xs lg:col-span-5"
+                            class="flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm lg:col-span-5"
                         >
                             <div
                                 class="flex flex-wrap items-center justify-between gap-2"
                             >
-                                <div class="min-w-0 truncate">
+                                <div
+                                    class="max-w-full min-w-0 truncate"
+                                    :title="
+                                        selectedPo.supplier?.name ?? undefined
+                                    "
+                                >
                                     <span class="text-muted-foreground"
                                         >Supplier:</span
                                     >
                                     <strong class="ml-1 text-foreground">
                                         {{
                                             selectedPo.supplier?.name ??
-                                            'Unknown Supplier'
+                                            'Unknown supplier'
                                         }}
                                     </strong>
                                 </div>
-                                <Badge
-                                    variant="outline"
-                                    class="shrink-0 font-mono text-[11px]"
-                                >
-                                    {{ selectedPo.progress_pct }}% received
-                                </Badge>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <Badge
+                                        v-if="selectedPo.status"
+                                        variant="secondary"
+                                    >
+                                        {{ statusLabel(selectedPo.status) }}
+                                    </Badge>
+                                    <Badge variant="outline">
+                                        {{ selectedPo.progress_pct }}% received
+                                    </Badge>
+                                </div>
                             </div>
                             <div
                                 class="h-1.5 w-full overflow-hidden rounded-full bg-muted"
@@ -2625,27 +2603,24 @@ function submitPoReceipt(): void {
                     <!-- Selected PO Summary & Search Bar -->
                     <div
                         v-if="selectedPo"
-                        class="mt-4 grid gap-4 rounded-xl border border-border/60 bg-muted/20 p-4 lg:grid-cols-2"
+                        class="mt-4 grid grid-cols-1 gap-4 rounded-lg border border-border bg-muted/30 p-3 sm:p-4 xl:grid-cols-2"
                     >
-                        <div class="grid gap-1.5">
-                            <Label
-                                for="po-mode-search"
-                                class="text-xs font-semibold"
-                            >
-                                Search PO items by name or enter SKU + Enter to
-                                match
+                        <div class="grid min-w-0 content-start gap-2">
+                            <Label for="po-mode-search" class="leading-snug">
+                                Search order items
                             </Label>
-                            <div class="flex gap-2">
-                                <div class="relative flex-1">
+                            <div class="flex flex-col gap-2 sm:flex-row">
+                                <div class="relative min-w-0 flex-1">
                                     <Search
+                                        aria-hidden="true"
                                         class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                     />
                                     <Input
                                         id="po-mode-search"
                                         v-model="poLineSearchQuery"
                                         type="search"
-                                        placeholder="Filter PO items by product name or SKU…"
-                                        class="bg-background pl-9"
+                                        placeholder="Name or product code"
+                                        class="pl-9"
                                         @keydown.enter.prevent="
                                             handlePoProductMatch(
                                                 poLineSearchQuery,
@@ -2660,43 +2635,52 @@ function submitPoReceipt(): void {
                                         handlePoProductMatch(poLineSearchQuery)
                                     "
                                 >
-                                    Match +1
+                                    Find and add 1
                                 </Button>
                             </div>
+                            <p class="text-xs text-muted-foreground">
+                                Enter an exact product code or name and press
+                                Enter to add 1 to its quantity.
+                            </p>
                         </div>
 
-                        <div class="grid gap-1.5">
-                            <Label
-                                for="po-mode-shared-ref"
-                                class="text-xs font-semibold"
-                            >
-                                Delivery receipt reference &amp; date
-                            </Label>
-                            <div
-                                class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_150px]"
-                            >
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-4 sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
+                        >
+                            <div class="grid min-w-0 content-start gap-2">
+                                <Label
+                                    for="po-mode-shared-ref"
+                                    class="leading-snug"
+                                >
+                                    Shared reference number
+                                </Label>
                                 <Input
                                     id="po-mode-shared-ref"
                                     v-model="poSharedRef"
-                                    placeholder="DR / Invoice no."
-                                    class="bg-background"
+                                    placeholder="Receipt or invoice"
                                 />
                                 <OcrAssistButton
-                                    label="Read delivery reference"
-                                    title="Read PO delivery reference"
-                                    description="Review a delivery-document reference for this purchase order. Quantities and product details still come from the selected order."
-                                    field-label="Delivery reference (editable)"
-                                    submit-label="Apply reviewed reference"
+                                    label="Read reference number"
+                                    title="Read shared reference number"
+                                    description="Check the reference number from your delivery document. Product details still come from this purchase order, and you enter quantities yourself."
+                                    field-label="Reference number"
+                                    submit-label="Use reference number"
                                     @reviewed="
                                         poSharedRef = $event.slice(0, 64)
                                     "
                                 />
+                            </div>
+                            <div class="grid min-w-0 content-start gap-2">
+                                <Label
+                                    for="po-mode-shared-date"
+                                    class="leading-snug"
+                                >
+                                    Date received
+                                </Label>
                                 <Input
                                     id="po-mode-shared-date"
                                     v-model="poSharedDate"
                                     type="date"
-                                    aria-label="Received date"
-                                    class="bg-background"
                                 />
                             </div>
                         </div>
@@ -2718,27 +2702,56 @@ function submitPoReceipt(): void {
                     />
 
                     <!-- PO Lines List -->
-                    <div v-if="selectedPo" class="mt-4 space-y-3">
+                    <div v-if="selectedPo" class="mt-4 space-y-4">
+                        <div
+                            v-if="
+                                filteredPoLineIndices.length === 0 &&
+                                poLineSearchQuery.trim()
+                            "
+                            class="rounded-xl border border-dashed border-border px-4 py-8 text-center"
+                        >
+                            <p class="text-sm font-semibold">
+                                No matching items
+                            </p>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Try a different search or clear it to see all
+                                items.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="mt-4"
+                                @click="poLineSearchQuery = ''"
+                            >
+                                Clear search
+                            </Button>
+                        </div>
                         <div
                             v-for="index in filteredPoLineIndices"
                             :key="selectedPo.lines[index].id"
-                            class="rounded-xl border p-4 transition"
+                            class="min-w-0 rounded-xl border border-border p-3 transition sm:p-4"
                             :class="
                                 selectedPo.lines[index].qty_remaining === 0
-                                    ? 'border-border/50 bg-muted/20 opacity-65'
-                                    : 'border-border/70 bg-background'
+                                    ? 'bg-muted/40 text-muted-foreground'
+                                    : 'bg-background'
                             "
                         >
                             <div
-                                class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                                class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
                             >
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-semibold">{{
-                                        selectedPo.lines[index].product?.name
-                                    }}</span>
+                                <div
+                                    class="flex min-w-0 flex-wrap items-center gap-2"
+                                >
+                                    <span
+                                        class="min-w-0 font-semibold wrap-break-word"
+                                        >{{
+                                            selectedPo.lines[index].product
+                                                ?.name
+                                        }}</span
+                                    >
                                     <Badge
                                         variant="outline"
-                                        class="font-mono text-xs"
+                                        class="max-w-full font-mono wrap-anywhere whitespace-normal"
                                     >
                                         {{
                                             selectedPo.lines[index].product?.sku
@@ -2749,7 +2762,7 @@ function submitPoReceipt(): void {
                                             selectedPo.lines[index].product
                                                 ?.variant
                                         "
-                                        class="text-xs text-muted-foreground"
+                                        class="min-w-0 text-xs wrap-break-word text-muted-foreground"
                                     >
                                         {{
                                             selectedPo.lines[index].product
@@ -2763,25 +2776,24 @@ function submitPoReceipt(): void {
                                         "
                                         class="text-xs text-muted-foreground"
                                     >
-                                        per
+                                        Unit:
                                         {{
                                             selectedPo.lines[index].product
                                                 ?.unit
                                         }}
                                     </span>
-                                    <Badge
-                                        variant="secondary"
-                                        class="text-[11px] capitalize"
-                                    >
+                                    <Badge variant="secondary">
                                         {{
-                                            poReceiveForm.lines[index]
-                                                ?.product_type
+                                            statusLabel(
+                                                poReceiveForm.lines[index]
+                                                    ?.product_type,
+                                            )
                                         }}
                                     </Badge>
                                 </div>
 
                                 <div
-                                    class="flex flex-wrap items-center gap-2 text-xs"
+                                    class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm tabular-nums lg:shrink-0"
                                 >
                                     <span>
                                         Ordered:
@@ -2789,18 +2801,12 @@ function submitPoReceipt(): void {
                                             selectedPo.lines[index].qty_ordered
                                         }}</strong>
                                     </span>
-                                    <span>•</span>
                                     <span>
                                         Received:
-                                        <strong
-                                            class="text-emerald-600 dark:text-emerald-400"
-                                            >{{
-                                                selectedPo.lines[index]
-                                                    .qty_received
-                                            }}</strong
-                                        >
+                                        <strong class="text-status-success">{{
+                                            selectedPo.lines[index].qty_received
+                                        }}</strong>
                                     </span>
-                                    <span>•</span>
                                     <Badge variant="outline">
                                         Remaining:
                                         {{
@@ -2816,44 +2822,30 @@ function submitPoReceipt(): void {
                                     selectedPo.lines[index].qty_remaining > 0 &&
                                     poReceiveForm.lines[index]
                                 "
-                                class="mt-3 grid gap-3 md:grid-cols-4"
+                                class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
                             >
                                 <div
                                     v-if="
                                         poReceiveForm.lines[index]
                                             .product_type !== 'asset'
                                     "
-                                    class="grid gap-1.5"
+                                    class="grid min-w-0 content-start gap-2"
                                 >
-                                    <div
-                                        class="flex items-center justify-between"
+                                    <Label
+                                        :for="`po-mode-qty-${index}`"
+                                        class="leading-snug"
                                     >
-                                        <Label
-                                            :for="`po-mode-qty-${index}`"
-                                            class="text-xs font-medium"
-                                        >
-                                            Receiving now
-                                        </Label>
-                                        <button
-                                            type="button"
-                                            class="text-[11px] font-semibold text-primary hover:underline"
-                                            @click="fillPoLineRemaining(index)"
-                                        >
-                                            Max ({{
-                                                selectedPo.lines[index]
-                                                    .qty_remaining
-                                            }})
-                                        </button>
-                                    </div>
-                                    <div class="flex items-center gap-1">
+                                        Quantity to receive
+                                    </Label>
+                                    <div class="flex items-center gap-2">
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
+                                            aria-label="Decrease quantity"
                                             @click="adjustPoLineQty(index, -1)"
                                         >
-                                            <Minus class="size-3.5" />
+                                            <Minus class="size-4" />
                                         </Button>
                                         <Input
                                             :id="`po-mode-qty-${index}`"
@@ -2868,18 +2860,28 @@ function submitPoReceipt(): void {
                                                     .qty_remaining
                                             "
                                             placeholder="0"
-                                            class="text-center font-semibold"
+                                            class="text-center font-semibold tabular-nums"
                                         />
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
+                                            aria-label="Increase quantity"
                                             @click="adjustPoLineQty(index, 1)"
                                         >
-                                            <Plus class="size-3.5" />
+                                            <Plus class="size-4" />
                                         </Button>
                                     </div>
+                                    <button
+                                        type="button"
+                                        class="min-h-11 cursor-pointer justify-self-start rounded-lg border border-border bg-muted/40 px-3 text-sm font-medium text-primary tabular-nums transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:text-xs"
+                                        @click="fillPoLineRemaining(index)"
+                                    >
+                                        Fill remaining ({{
+                                            selectedPo.lines[index]
+                                                .qty_remaining
+                                        }})
+                                    </button>
                                     <InputError
                                         :message="
                                             poReceiveErrors[
@@ -2889,12 +2891,12 @@ function submitPoReceipt(): void {
                                     />
                                 </div>
 
-                                <div class="grid gap-1.5">
+                                <div class="grid min-w-0 content-start gap-2">
                                     <Label
                                         :for="`po-mode-ref-${index}`"
-                                        class="text-xs font-medium"
+                                        class="leading-snug"
                                     >
-                                        Reference no.
+                                        Reference number (optional)
                                     </Label>
                                     <Input
                                         :id="`po-mode-ref-${index}`"
@@ -2903,7 +2905,7 @@ function submitPoReceipt(): void {
                                                 .reference_no
                                         "
                                         :placeholder="
-                                            poSharedRef || 'DR / Invoice'
+                                            poSharedRef || 'Receipt or invoice'
                                         "
                                     />
                                 </div>
@@ -2913,13 +2915,13 @@ function submitPoReceipt(): void {
                                         poReceiveForm.lines[index]
                                             .product_type === 'consumable'
                                     "
-                                    class="grid gap-1.5"
+                                    class="grid min-w-0 content-start gap-2"
                                 >
                                     <Label
                                         :for="`po-mode-exp-${index}`"
-                                        class="text-xs font-medium"
+                                        class="leading-snug"
                                     >
-                                        Expiry date
+                                        Expiry date (optional)
                                     </Label>
                                     <Input
                                         :id="`po-mode-exp-${index}`"
@@ -2931,19 +2933,19 @@ function submitPoReceipt(): void {
                                     />
                                 </div>
 
-                                <div class="grid gap-1.5">
+                                <div class="grid min-w-0 content-start gap-2">
                                     <Label
                                         :for="`po-mode-notes-${index}`"
-                                        class="text-xs font-medium"
+                                        class="leading-snug"
                                     >
-                                        Notes
+                                        Notes (optional)
                                     </Label>
                                     <Input
                                         :id="`po-mode-notes-${index}`"
                                         v-model="
                                             poReceiveForm.lines[index].notes
                                         "
-                                        placeholder="Condition / lot remarks"
+                                        placeholder="Condition or batch details"
                                     />
                                 </div>
                             </div>
@@ -2955,71 +2957,73 @@ function submitPoReceipt(): void {
                                     poReceiveForm.lines[index]?.product_type ===
                                         'asset'
                                 "
-                                class="mt-3 grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+                                class="mt-4 grid min-w-0 grid-cols-1 gap-2 rounded-lg border border-border bg-muted/30 p-3 sm:p-4"
                             >
                                 <div
-                                    class="flex flex-wrap items-center justify-between gap-2"
+                                    class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                                 >
                                     <Label
                                         :for="`po-mode-tags-${index}`"
-                                        class="text-xs font-semibold"
+                                        class="leading-snug tabular-nums"
                                     >
-                                        Asset tag codes ({{
+                                        Asset tags ({{
                                             parseTagCodes(
                                                 poReceiveForm.lines[index]
                                                     .tag_codes_text,
                                             ).length
                                         }}
-                                        /
+                                        of
                                         {{
                                             selectedPo.lines[index]
                                                 .qty_remaining
                                         }}
-                                        remaining)
+                                        entered)
                                     </Label>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        class="min-h-11 w-full sm:w-auto"
-                                        @click="
-                                            openQrScanner({
-                                                title: 'Scan PO asset tags',
-                                                description:
-                                                    'Scan serialized asset tags for this purchase order line.',
-                                                continuous: true,
-                                                closeOnScan: false,
-                                                onScanned: (value) =>
-                                                    appendPoAssetTag(
-                                                        index,
+                                    <div class="prism-actions">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            @click="
+                                                openQrScanner({
+                                                    title: 'Scan asset tags',
+                                                    description:
+                                                        'Scan the asset tags for this purchase order item.',
+                                                    continuous: true,
+                                                    closeOnScan: false,
+                                                    onScanned: (value) =>
+                                                        appendPoAssetTag(
+                                                            index,
+                                                            value,
+                                                        ),
+                                                })
+                                            "
+                                        >
+                                            <QrCode
+                                                aria-hidden="true"
+                                                class="size-4"
+                                            />
+                                            Scan asset tags
+                                        </Button>
+                                        <OcrAssistButton
+                                            label="Scan text from asset tags"
+                                            title="Scan text from asset tags"
+                                            description="Check the asset tags for this purchase order item. Don't enter serial numbers here."
+                                            field-label="Asset tags (one per line)"
+                                            submit-label="Add asset tags"
+                                            multiline
+                                            @reviewed="
+                                                (value) =>
+                                                    parseTagCodes(
                                                         value,
-                                                    ),
-                                            })
-                                        "
-                                    >
-                                        <QrCode
-                                            aria-hidden="true"
-                                            class="mr-2 size-4"
-                                        />
-                                        Scan Asset Tags
-                                    </Button>
-                                    <OcrAssistButton
-                                        label="Read printed tags"
-                                        title="Read PO receiving tags"
-                                        description="Review institutional asset tags for this PO line. Manufacturer serial numbers are separate and must not replace tags."
-                                        field-label="Institutional asset tags, one per line"
-                                        submit-label="Add reviewed tags"
-                                        multiline
-                                        @reviewed="
-                                            (value) =>
-                                                parseTagCodes(value).forEach(
-                                                    (tag) =>
+                                                    ).forEach((tag) =>
                                                         appendPoAssetTag(
                                                             index,
                                                             tag,
                                                         ),
-                                                )
-                                        "
-                                    />
+                                                    )
+                                            "
+                                        />
+                                    </div>
                                 </div>
                                 <textarea
                                     :id="`po-mode-tags-${index}`"
@@ -3029,7 +3033,7 @@ function submitPoReceipt(): void {
                                     "
                                     rows="2"
                                     placeholder="AST-0001&#10;AST-0002"
-                                    class="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+                                    class="prism-field font-mono"
                                 />
                                 <ReceivingSerialFields
                                     v-model="poReceiveForm.lines[index].serials"
@@ -3053,19 +3057,30 @@ function submitPoReceipt(): void {
 
                     <!-- PO Receipt Submit Bar -->
                     <div
-                        class="mt-5 flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+                        class="mt-6 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between"
                     >
-                        <div class="text-xs text-muted-foreground">
-                            Ready to receive on
-                            <strong>{{ selectedPo?.po_number }}</strong
+                        <div
+                            class="min-w-0 text-sm wrap-break-word text-muted-foreground tabular-nums"
+                        >
+                            Ready to receive for
+                            <strong class="text-foreground">{{
+                                selectedPo?.po_number
+                            }}</strong
                             >:
                             <strong class="text-foreground"
-                                >{{
-                                    poReceiptStats.activeLines
-                                }}
-                                line(s)</strong
+                                >{{ poReceiptStats.activeLines }}
+                                {{
+                                    poReceiptStats.activeLines === 1
+                                        ? 'item'
+                                        : 'items'
+                                }}</strong
                             >
-                            ({{ poReceiptStats.totalUnitsNow }} unit(s))
+                            ({{ poReceiptStats.totalUnitsNow }}
+                            {{
+                                poReceiptStats.totalUnitsNow === 1
+                                    ? 'unit'
+                                    : 'units'
+                            }})
                         </div>
 
                         <Button
@@ -3073,11 +3088,11 @@ function submitPoReceipt(): void {
                             :disabled="poReceiveForm.processing"
                             class="w-full sm:w-auto"
                         >
-                            <PackageCheck class="mr-1.5 size-4" />
+                            <PackageCheck aria-hidden="true" class="size-4" />
                             {{
                                 poReceiveForm.processing
-                                    ? 'Recording receipt…'
-                                    : 'Confirm Receipt'
+                                    ? 'Receiving items…'
+                                    : 'Receive items'
                             }}
                         </Button>
                     </div>
@@ -3090,10 +3105,10 @@ function submitPoReceipt(): void {
             v-model:open="isCatalogOpen"
             :title="
                 catalogTarget === 'single'
-                    ? 'Select product to receive'
-                    : 'Browse products for batch receiving'
+                    ? 'Select a product to receive'
+                    : 'Select products to receive'
             "
-            description="Search by product name or SKU, filter by category or type, and select items to receive."
+            description="Search by name or product code, or filter by category or type."
             type-filter="all"
             :only-in-stock-default="false"
             :close-on-select="catalogTarget === 'single'"
@@ -3108,7 +3123,7 @@ function submitPoReceipt(): void {
             :title="activeQrScanner?.title ?? 'Scan QR code'"
             :description="
                 activeQrScanner?.description ??
-                'Point the camera at a QR code or enter it manually.'
+                'Point your camera at a QR code or enter the code manually.'
             "
             :continuous="activeQrScanner?.continuous ?? false"
             :close-on-scan="activeQrScanner?.closeOnScan"

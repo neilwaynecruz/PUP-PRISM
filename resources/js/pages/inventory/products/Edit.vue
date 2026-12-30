@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as productsIndex,
     show as productsShow,
@@ -73,7 +74,6 @@ defineOptions({
     name: 'InventoryProductEditPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: productsIndex() },
             { title: 'Products', href: productsIndex() },
             { title: 'Edit', href: productsIndex() },
         ],
@@ -97,30 +97,32 @@ function confirmDelete(): void {
 <template>
     <Head :title="`Edit ${product.name}`" />
 
-    <div
-        class="mx-auto flex max-w-4xl flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="product-edit-page"
-    >
+    <div class="prism-page" data-testid="product-edit-page">
         <!-- Header & Identity Context -->
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1.5">
+        <div class="prism-page-header">
+            <div class="min-w-0 space-y-3 wrap-break-word">
                 <div class="flex flex-wrap items-center gap-2">
                     <Heading
                         variant="small"
                         title="Edit product"
-                        :description="product.name"
+                        description="Update the details below, then save your changes."
                     />
                 </div>
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                    <AdminCodeBadge :value="product.sku" />
+                <div class="flex flex-wrap items-center gap-2">
                     <span
-                        class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wider uppercase"
+                        class="min-w-0 text-sm font-medium wrap-break-word text-foreground"
+                        >{{ product.name }}</span
+                    >
+                    <AdminCodeBadge
+                        :value="product.sku"
+                        class="max-w-full break-all"
+                    />
+                    <span
+                        class="prism-pill"
                         :class="
                             product.type === 'consumable'
-                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                                ? 'border-border bg-muted text-foreground'
+                                : 'border-status-info/25 bg-status-info/10 text-status-info'
                         "
                     >
                         <Boxes
@@ -128,22 +130,22 @@ function confirmDelete(): void {
                             class="h-3 w-3"
                         />
                         <Tag v-else class="h-3 w-3" />
-                        {{ product.type }}
+                        {{ statusLabel(product.type) }}
                     </span>
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
+                        class="prism-pill"
                         :class="
                             product.is_active
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-muted text-muted-foreground'
+                                ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                : 'border-border bg-muted text-muted-foreground'
                         "
                     >
                         <span
                             class="h-1.5 w-1.5 rounded-full"
                             :class="
                                 product.is_active
-                                    ? 'bg-emerald-500'
-                                    : 'bg-muted-foreground/40'
+                                    ? 'bg-status-success'
+                                    : 'bg-muted-foreground'
                             "
                         />
                         {{ product.is_active ? 'Active' : 'Inactive' }}
@@ -152,27 +154,17 @@ function confirmDelete(): void {
             </div>
 
             <!-- Quick Navigation -->
-            <div class="flex items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-lg text-xs"
-                >
+            <div class="prism-actions">
+                <Button variant="outline" as-child>
                     <Link :href="productsShow(product.id)">
                         <Eye class="h-3.5 w-3.5" />
                         <span>View details</span>
                     </Link>
                 </Button>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-lg text-xs text-muted-foreground hover:text-foreground"
-                >
+                <Button variant="ghost" as-child>
                     <Link :href="productsIndex()">
                         <ArrowLeft class="h-3.5 w-3.5" />
-                        <span>Catalog</span>
+                        <span>Back to products</span>
                     </Link>
                 </Button>
             </div>
@@ -181,25 +173,23 @@ function confirmDelete(): void {
         <!-- Edit Form -->
         <Form
             v-bind="ProductController.update.form(product.id)"
-            class="flex flex-col gap-6"
+            class="flex w-full max-w-5xl min-w-0 flex-col gap-5 sm:gap-6"
             v-slot="{ errors, processing }"
         >
             <!-- Form Validation Summary Banner -->
             <div
                 v-if="Object.keys(errors).length > 0"
-                class="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
+                class="rounded-xl border border-status-danger/30 bg-status-danger/10 p-4 text-sm wrap-break-word text-status-danger"
                 role="alert"
             >
-                <div class="flex items-center gap-2 font-semibold">
-                    <AlertCircle class="h-4 w-4 shrink-0" />
+                <div class="flex items-start gap-2 font-semibold">
+                    <AlertCircle class="mt-0.5 size-4 shrink-0" />
                     <span
-                        >Unable to save changes. Please review the errors
-                        below:</span
+                        >We couldn't save your changes. Please fix the errors
+                        below and try again.</span
                     >
                 </div>
-                <ul
-                    class="mt-2 list-inside list-disc space-y-1 text-xs text-destructive/90"
-                >
+                <ul class="mt-2 list-inside list-disc space-y-1 text-sm">
                     <li v-for="(errMsg, errField) in errors" :key="errField">
                         {{ errMsg }}
                     </li>
@@ -207,31 +197,30 @@ function confirmDelete(): void {
             </div>
 
             <!-- Section 1: Product Identity -->
-            <div
-                class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/[0.02] dark:border-border/60 dark:bg-card/90 dark:ring-white/[0.03]"
-            >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
+            <div class="prism-panel overflow-hidden">
+                <div
+                    class="border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
                     <div class="flex items-center gap-2">
-                        <Package class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            1. Product Identity
-                        </h2>
+                        <Package class="size-4 shrink-0 text-primary" />
+                        <h2 class="prism-section-title">1. Product details</h2>
                     </div>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Update the unique SKU identifier or product catalog
-                        title.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Update the product code or name.
                     </p>
                 </div>
 
-                <div class="grid gap-5 p-5">
+                <div
+                    class="prism-panel-body grid grid-cols-1 gap-5 lg:grid-cols-2"
+                >
                     <!-- SKU / QR Identifier -->
-                    <div class="grid gap-2">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="sku"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            SKU / QR Identifier
-                            <span class="text-rose-500">*</span>
+                            Product code
+                            <span class="text-status-danger">*</span>
                         </Label>
                         <Input
                             id="sku"
@@ -239,24 +228,23 @@ function confirmDelete(): void {
                             data-testid="product-sku-input"
                             required
                             :default-value="product.sku"
-                            class="h-10 rounded-lg font-mono text-sm uppercase focus-visible:ring-2"
+                            class="rounded-lg font-mono uppercase"
                         />
                         <p class="text-xs text-muted-foreground">
-                            Unique alphanumeric code identifying this item.
-                            Modifying this affects future QR label printing and
-                            scanning.
+                            Each product needs its own code. If you change it,
+                            print new QR labels so scanning keeps working.
                         </p>
                         <InputError :message="errors.sku" />
                     </div>
 
                     <!-- Product Name -->
-                    <div class="grid gap-2">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="name"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            Product Name
-                            <span class="text-rose-500">*</span>
+                            Product name
+                            <span class="text-status-danger">*</span>
                         </Label>
                         <Input
                             id="name"
@@ -264,7 +252,7 @@ function confirmDelete(): void {
                             data-testid="product-name-input"
                             required
                             :default-value="product.name"
-                            class="h-10 rounded-lg text-sm focus-visible:ring-2"
+                            class="rounded-lg"
                         />
                         <InputError :message="errors.name" />
                     </div>
@@ -272,29 +260,30 @@ function confirmDelete(): void {
             </div>
 
             <!-- Section 2: Classification -->
-            <div
-                class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/[0.02] dark:border-border/60 dark:bg-card/90 dark:ring-white/[0.03]"
-            >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
+            <div class="prism-panel overflow-hidden">
+                <div
+                    class="border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
                     <div class="flex items-center gap-2">
-                        <Tag class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            2. Classification & Status
+                        <Tag class="size-4 shrink-0 text-primary" />
+                        <h2 class="prism-section-title">
+                            2. Type and category
                         </h2>
                     </div>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Category classification and active availability.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Update where this product belongs and whether it is
+                        available.
                     </p>
                 </div>
 
-                <div class="grid gap-5 p-5">
+                <div class="prism-panel-body grid grid-cols-1 gap-5">
                     <!-- Type (Disabled with clear explanation) -->
-                    <div class="grid gap-2">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="type-disabled"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            Product Type (Locked)
+                            Product type
                         </Label>
                         <input
                             type="hidden"
@@ -303,40 +292,42 @@ function confirmDelete(): void {
                         />
                         <Input
                             id="type-disabled"
-                            :default-value="product.type"
+                            :default-value="statusLabel(product.type)"
                             data-testid="product-type-input"
                             disabled
-                            class="h-10 cursor-not-allowed rounded-lg bg-muted/50 font-medium text-foreground capitalize opacity-90"
+                            class="cursor-not-allowed rounded-lg bg-muted/50 font-medium text-foreground opacity-90"
                         />
                         <p class="text-xs text-muted-foreground">
-                            Product classification (Consumable vs Asset) cannot
-                            be changed after creation because existing inventory
-                            stock lots and property tags depend on it.
+                            You can't change the product type after adding a
+                            product, because its stock batches and asset tags
+                            depend on it.
                         </p>
                         <InputError :message="errors.type" />
                     </div>
 
                     <!-- Category & Origin Grid -->
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="category_id"
-                                class="text-xs font-semibold text-foreground"
+                                class="gap-1 leading-snug text-foreground"
                             >
-                                Category
+                                Category (optional)
                             </Label>
                             <select
                                 id="category_id"
                                 name="category_id"
                                 data-testid="product-category-input"
-                                class="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="prism-field truncate"
                                 :value="product.category_id ?? ''"
                             >
                                 <option
                                     value=""
                                     :selected="!product.category_id"
                                 >
-                                    None (uncategorized)
+                                    Select a category
                                 </option>
                                 <option
                                     v-for="c in categories"
@@ -350,22 +341,24 @@ function confirmDelete(): void {
                             <InputError :message="errors.category_id" />
                         </div>
 
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="origin_id"
-                                class="text-xs font-semibold text-foreground"
+                                class="gap-1 leading-snug text-foreground"
                             >
-                                Origin / Acquisition Source
+                                Source (optional)
                             </Label>
                             <select
                                 id="origin_id"
                                 name="origin_id"
                                 data-testid="product-origin-input"
-                                class="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="prism-field truncate"
                                 :value="product.origin_id ?? ''"
                             >
                                 <option value="" :selected="!product.origin_id">
-                                    None (unspecified)
+                                    Select a source
                                 </option>
                                 <option
                                     v-for="s in origins"
@@ -380,24 +373,26 @@ function confirmDelete(): void {
                         </div>
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2">
-                        <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="unit_of_measurement_id"
-                                class="text-xs font-semibold text-foreground"
-                                >Unit of measurement</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Unit (optional)</Label
                             >
                             <select
                                 id="unit_of_measurement_id"
                                 name="unit_of_measurement_id"
                                 :value="product.unit_of_measurement_id ?? ''"
-                                class="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="prism-field truncate"
                             >
                                 <option
                                     value=""
                                     :selected="!product.unit_of_measurement_id"
                                 >
-                                    Not specified
+                                    Select a unit
                                 </option>
                                 <option
                                     v-for="unit in unitsOfMeasurement"
@@ -415,77 +410,87 @@ function confirmDelete(): void {
                                 :message="errors.unit_of_measurement_id"
                             />
                         </div>
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="variant"
-                                class="text-xs font-semibold text-foreground"
-                                >Variant or specification</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Variant or specification (optional)</Label
                             >
                             <Input
                                 id="variant"
                                 name="variant"
                                 :default-value="product.variant ?? ''"
-                                placeholder="e.g. A4 · 80 gsm · 500 sheets"
-                                class="h-10 rounded-lg"
+                                placeholder="e.g. A4, 80 gsm, 500 sheets"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.variant" />
                         </div>
                     </div>
 
-                    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <div class="grid gap-2">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="brand"
-                                class="text-xs font-semibold text-foreground"
-                                >Brand</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Brand (optional)</Label
                             >
                             <Input
                                 id="brand"
                                 name="brand"
                                 :default-value="product.brand ?? ''"
-                                class="h-10 rounded-lg"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.brand" />
                         </div>
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="model"
-                                class="text-xs font-semibold text-foreground"
-                                >Model</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Model (optional)</Label
                             >
                             <Input
                                 id="model"
                                 name="model"
                                 :default-value="product.model ?? ''"
-                                class="h-10 rounded-lg"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.model" />
                         </div>
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="color"
-                                class="text-xs font-semibold text-foreground"
-                                >Color</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Color (optional)</Label
                             >
                             <Input
                                 id="color"
                                 name="color"
                                 :default-value="product.color ?? ''"
-                                class="h-10 rounded-lg"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.color" />
                         </div>
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="size"
-                                class="text-xs font-semibold text-foreground"
-                                >Size / capacity</Label
+                                class="gap-1 leading-snug text-foreground"
+                                >Size or capacity (optional)</Label
                             >
                             <Input
                                 id="size"
                                 name="size"
                                 :default-value="product.size ?? ''"
-                                class="h-10 rounded-lg"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.size" />
                         </div>
@@ -493,7 +498,7 @@ function confirmDelete(): void {
 
                     <label
                         v-if="product.type === 'asset'"
-                        class="flex min-h-11 items-center gap-3 rounded-lg border border-border/70 bg-muted/20 px-3 text-sm"
+                        class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3 text-sm"
                     >
                         <input type="hidden" name="is_bookable" value="0" />
                         <input
@@ -501,41 +506,41 @@ function confirmDelete(): void {
                             name="is_bookable"
                             value="1"
                             :checked="product.is_bookable"
-                            class="size-4 accent-primary"
+                            class="size-4 shrink-0 accent-primary"
                         />
                         <span
                             ><strong class="font-medium"
-                                >Bookable resource</strong
-                            ><span class="block text-xs text-muted-foreground"
-                                >Allow availability-managed use when individual
-                                assets are serviceable.</span
+                                >Available for booking</strong
+                            ><span
+                                class="mt-0.5 block text-xs text-muted-foreground"
+                                >Let users book these assets when they are
+                                usable and available.</span
                             ></span
                         >
                     </label>
 
                     <!-- Status -->
-                    <div class="grid gap-2">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="is_active"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            Record Status
-                            <span class="text-rose-500">*</span>
+                            Status
+                            <span class="text-status-danger">*</span>
                         </Label>
                         <select
                             id="is_active"
                             name="is_active"
                             data-testid="product-status-input"
-                            class="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="prism-field truncate"
                             :value="product.is_active ? '1' : '0'"
                             required
                         >
                             <option value="1" :selected="product.is_active">
-                                Active (available for requisitions and
-                                receiving)
+                                Active (available to select)
                             </option>
                             <option value="0" :selected="!product.is_active">
-                                Inactive (hidden from standard selection)
+                                Inactive (hidden from selection)
                             </option>
                         </select>
                         <InputError :message="errors.is_active" />
@@ -544,30 +549,30 @@ function confirmDelete(): void {
             </div>
 
             <!-- Section 3: Inventory & Replenishment -->
-            <div
-                class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/[0.02] dark:border-border/60 dark:bg-card/90 dark:ring-white/[0.03]"
-            >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
+            <div class="prism-panel overflow-hidden">
+                <div
+                    class="border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
                     <div class="flex items-center gap-2">
-                        <Building2 class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            3. Procurement & Replenishment
+                        <Building2 class="size-4 shrink-0 text-primary" />
+                        <h2 class="prism-section-title">
+                            3. Purchasing and restocking
                         </h2>
                     </div>
-                    <p class="mt-0.5 text-xs text-muted-foreground">
-                        Configure low-stock alert thresholds, supplier
-                        relationships, and default procurement pricing.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Set a reorder level, choose a supplier, and add a
+                        default price.
                     </p>
                 </div>
 
-                <div class="grid gap-5 p-5">
-                    <!-- Reorder Threshold -->
-                    <div class="grid gap-2">
+                <div class="prism-panel-body grid grid-cols-1 gap-5">
+                    <!-- Reorder level (optional) -->
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="reorder_threshold"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            Reorder Threshold
+                            Reorder level (optional)
                         </Label>
                         <Input
                             id="reorder_threshold"
@@ -578,35 +583,37 @@ function confirmDelete(): void {
                             :default-value="
                                 String(product.reorder_threshold ?? 0)
                             "
-                            class="h-10 rounded-lg text-sm focus-visible:ring-2"
+                            class="rounded-lg tabular-nums"
                         />
                         <p class="text-xs text-muted-foreground">
-                            Consumable inventory is flagged as low stock when
-                            on-hand quantity falls to or below this count.
+                            PRISM marks this supply as low stock when available
+                            stock is at or below this number.
                         </p>
                         <InputError :message="errors.reorder_threshold" />
                     </div>
 
-                    <!-- Preferred Supplier & Lead Time -->
-                    <div class="grid gap-4 sm:grid-cols-3">
-                        <div class="grid gap-2 sm:col-span-2">
+                    <!-- Preferred supplier (optional) & Lead Time -->
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="supplier_id"
-                                class="text-xs font-semibold text-foreground"
+                                class="gap-1 leading-snug text-foreground"
                             >
-                                Preferred Supplier
+                                Preferred supplier (optional)
                             </Label>
                             <select
                                 id="supplier_id"
                                 name="supplier_id"
-                                class="h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition-colors focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="prism-field truncate"
                                 :value="product.supplier_id ?? ''"
                             >
                                 <option
                                     value=""
                                     :selected="!product.supplier_id"
                                 >
-                                    None (no preferred supplier)
+                                    Select a supplier
                                 </option>
                                 <option
                                     v-for="supplier in suppliers"
@@ -622,12 +629,14 @@ function confirmDelete(): void {
                             <InputError :message="errors.supplier_id" />
                         </div>
 
-                        <div class="grid gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label
                                 for="lead_time_days"
-                                class="text-xs font-semibold text-foreground"
+                                class="gap-1 leading-snug text-foreground"
                             >
-                                Lead Time (Days)
+                                Delivery time in days (optional)
                             </Label>
                             <div class="relative">
                                 <Input
@@ -640,10 +649,10 @@ function confirmDelete(): void {
                                             ? String(product.lead_time_days)
                                             : ''
                                     "
-                                    class="h-10 rounded-lg pr-12 text-sm focus-visible:ring-2"
+                                    class="rounded-lg pr-14 tabular-nums"
                                 />
                                 <span
-                                    class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted-foreground"
+                                    class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-xs text-muted-foreground"
                                 >
                                     days
                                 </span>
@@ -653,16 +662,16 @@ function confirmDelete(): void {
                     </div>
 
                     <!-- Default Unit Price -->
-                    <div class="grid gap-2">
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
                         <Label
                             for="unit_price"
-                            class="text-xs font-semibold text-foreground"
+                            class="gap-1 leading-snug text-foreground"
                         >
-                            Default Unit Price (PHP)
+                            Default unit price in PHP (optional)
                         </Label>
                         <div class="relative">
                             <span
-                                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-mono text-sm text-muted-foreground"
+                                class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground"
                             >
                                 ₱
                             </span>
@@ -677,7 +686,7 @@ function confirmDelete(): void {
                                         ? String(product.unit_price)
                                         : ''
                                 "
-                                class="h-10 rounded-lg pl-8 text-sm focus-visible:ring-2"
+                                class="rounded-lg pl-8 tabular-nums"
                             />
                         </div>
                         <InputError :message="errors.unit_price" />
@@ -687,13 +696,9 @@ function confirmDelete(): void {
 
             <!-- Primary Form Actions -->
             <div
-                class="flex items-center justify-end gap-3 border-t border-border/40 pt-4"
+                class="prism-actions border-t border-border pt-4 sm:justify-end"
             >
-                <Button
-                    variant="outline"
-                    as-child
-                    class="h-10 rounded-lg px-4 text-xs font-medium"
-                >
+                <Button variant="outline" as-child>
                     <Link :href="productsIndex()">Cancel</Link>
                 </Button>
                 <Button
@@ -701,12 +706,10 @@ function confirmDelete(): void {
                     :disabled="processing"
                     data-test="save-product-button"
                     data-testid="save-product-button"
-                    class="h-10 min-h-[44px] gap-2 rounded-lg px-6 text-sm font-semibold shadow-xs sm:min-h-10"
+                    class="px-6"
                 >
                     <Save class="h-4 w-4" />
-                    <span>{{
-                        processing ? 'Saving changes…' : 'Save changes'
-                    }}</span>
+                    <span>{{ processing ? 'Saving…' : 'Save changes' }}</span>
                 </Button>
             </div>
         </Form>
@@ -714,28 +717,26 @@ function confirmDelete(): void {
         <!-- Danger Zone (Visually Separated) -->
         <div
             v-if="can.delete"
-            class="overflow-hidden rounded-xl border border-rose-500/30 bg-rose-50/20 shadow-2xs dark:border-rose-950 dark:bg-rose-950/20"
+            class="prism-panel w-full max-w-5xl overflow-hidden border-status-danger/30"
         >
             <div
-                class="border-b border-rose-500/20 px-5 py-3.5 dark:border-rose-950"
+                class="border-b border-status-danger/25 bg-status-danger/5 px-4 py-4 sm:px-6"
             >
-                <h3
-                    class="text-sm font-semibold text-rose-700 dark:text-rose-400"
-                >
-                    Danger Zone
-                </h3>
+                <h2 class="prism-section-title text-status-danger">
+                    Remove this product
+                </h2>
             </div>
             <div
-                class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+                class="prism-panel-body flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1">
                     <p class="text-sm font-medium text-foreground">
                         Move product to trash
                     </p>
-                    <p class="text-xs text-muted-foreground">
-                        Remove this product from the active catalog. It can be
-                        restored or permanently removed from the trash by an
-                        administrator.
+                    <p class="text-sm text-muted-foreground">
+                        This removes the product from your product list. An
+                        administrator can restore it or delete it permanently
+                        from Deleted products.
                     </p>
                 </div>
 
@@ -745,66 +746,61 @@ function confirmDelete(): void {
                             type="button"
                             variant="destructive"
                             data-testid="delete-product-button"
-                            class="h-10 min-h-[44px] shrink-0 gap-2 rounded-lg px-4 text-xs font-semibold sm:min-h-10"
                         >
                             <Trash2 class="h-3.5 w-3.5" />
                             <span>Move to trash</span>
                         </Button>
                     </DialogTrigger>
                     <DialogContent class="sm:max-w-md">
-                        <DialogHeader class="space-y-2">
+                        <DialogHeader class="min-w-0">
                             <DialogTitle
-                                class="flex items-center gap-2 text-rose-600 dark:text-rose-400"
+                                class="flex items-start gap-2 leading-snug text-status-danger"
                             >
-                                <Trash2 class="h-5 w-5" />
-                                <span>Move product to trash?</span>
+                                <Trash2 class="mt-0.5 size-5 shrink-0" />
+                                <span>Move this product to trash?</span>
                             </DialogTitle>
                             <DialogDescription
                                 class="text-sm text-muted-foreground"
                             >
-                                This will move
-                                <strong class="text-foreground">{{
+                                <strong class="text-foreground tabular-nums">{{
                                     product.name
                                 }}</strong>
                                 <span class="font-mono text-xs">
                                     ({{ product.sku }})</span
                                 >
-                                to trash. You may optionally provide a reason
-                                for records auditing.
+                                will be removed from your product list. You can
+                                restore it later from Deleted products.
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div class="grid gap-4 py-2">
-                            <div class="grid gap-2">
+                        <div class="grid min-w-0 grid-cols-1 gap-4 py-2">
+                            <div
+                                class="grid min-w-0 grid-cols-1 content-start gap-2"
+                            >
                                 <Label
                                     for="deletion_reason"
-                                    class="text-xs font-semibold"
+                                    class="leading-snug"
                                 >
-                                    Reason for deletion (optional)
+                                    Reason (optional)
                                 </Label>
                                 <textarea
                                     id="deletion_reason"
                                     v-model="reason"
-                                    placeholder="e.g. Discontinued model, replaced by newer standard..."
+                                    placeholder="e.g. Replaced by a newer model"
                                     rows="3"
-                                    class="flex min-h-[80px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                    class="prism-field min-h-20"
                                 />
                             </div>
                         </div>
 
-                        <DialogFooter class="gap-2 sm:justify-end">
+                        <DialogFooter>
                             <DialogClose as-child>
-                                <Button
-                                    variant="outline"
-                                    class="rounded-lg"
-                                    @click="reason = ''"
-                                >
+                                <Button variant="outline" @click="reason = ''">
                                     Cancel
                                 </Button>
                             </DialogClose>
                             <Button
                                 variant="destructive"
-                                class="rounded-lg"
                                 @click="confirmDelete"
                             >
                                 Move to trash

@@ -54,15 +54,15 @@ const modalConfig = computed<TwoFactorConfigContent>(() => {
         return {
             title: 'Two-factor authentication enabled',
             description:
-                'Two-factor authentication is now enabled. Scan the QR code or enter the setup key in your authenticator app.',
+                'Your account now has extra protection. If needed, scan the QR code or enter the setup key in your authenticator app.',
             buttonText: 'Close',
         };
     }
 
     if (showVerificationStep.value) {
         return {
-            title: 'Verify authentication code',
-            description: 'Enter the 6-digit code from your authenticator app',
+            title: 'Verify your code',
+            description: 'Enter the 6-digit code from your authenticator app.',
             buttonText: 'Continue',
         };
     }
@@ -70,7 +70,7 @@ const modalConfig = computed<TwoFactorConfigContent>(() => {
     return {
         title: 'Enable two-factor authentication',
         description:
-            'To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app',
+            'Scan the QR code or enter the setup key in your authenticator app.',
         buttonText: 'Continue',
     };
 });
@@ -117,55 +117,33 @@ watch(
 
 <template>
     <Dialog :open="isOpen" @update:open="isOpen = $event">
-        <DialogContent class="sm:max-w-md">
-            <DialogHeader class="flex items-center justify-center">
-                <div
-                    class="mb-3 w-auto rounded-full border border-border bg-card p-0.5 shadow-sm"
-                >
-                    <div
-                        class="relative overflow-hidden rounded-full border border-border bg-muted p-2.5"
-                    >
-                        <div
-                            class="absolute inset-0 grid grid-cols-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`col-${i}`"
-                                class="border-r border-border last:border-r-0"
-                            />
-                        </div>
-                        <div
-                            class="absolute inset-0 grid grid-rows-5 opacity-50"
-                        >
-                            <div
-                                v-for="i in 5"
-                                :key="`row-${i}`"
-                                class="border-b border-border last:border-b-0"
-                            />
-                        </div>
-                        <ScanLine
-                            class="relative z-20 size-6 text-foreground"
-                        />
-                    </div>
+        <DialogContent
+            class="pr-(--prism-card-space) sm:max-w-md sm:pr-(--prism-card-space)"
+        >
+            <DialogHeader class="flex items-center justify-center px-8 sm:px-6">
+                <div class="prism-icon-box mb-2">
+                    <ScanLine class="size-5" aria-hidden="true" />
                 </div>
-                <DialogTitle>{{ modalConfig.title }}</DialogTitle>
+                <DialogTitle class="text-center">{{
+                    modalConfig.title
+                }}</DialogTitle>
                 <DialogDescription class="text-center">
                     {{ modalConfig.description }}
                 </DialogDescription>
             </DialogHeader>
 
             <div
-                class="relative flex w-auto flex-col items-center justify-center space-y-5"
+                class="relative flex min-w-0 flex-col items-center justify-center gap-5"
             >
                 <template v-if="!showVerificationStep">
                     <div v-if="errors?.length" class="w-full">
                         <AlertError :errors="errors" />
                     </div>
                     <div
-                        class="relative mx-auto flex max-w-md items-center overflow-hidden"
+                        class="relative mx-auto flex w-full max-w-64 items-center overflow-hidden"
                     >
                         <div
-                            class="relative mx-auto aspect-square w-64 overflow-hidden rounded-lg border border-border"
+                            class="relative mx-auto aspect-square w-full overflow-hidden rounded-lg border border-border"
                         >
                             <div
                                 v-if="!qrCodeSvg"
@@ -175,12 +153,12 @@ watch(
                             </div>
                             <div
                                 v-else
-                                class="relative z-10 overflow-hidden border p-5"
+                                class="relative z-10 size-full overflow-hidden p-4"
                             >
                                 <div
                                     data-testid="two-factor-qr-code"
                                     v-html="qrCodeSvg"
-                                    class="flex aspect-square size-full items-center justify-center"
+                                    class="flex aspect-square size-full items-center justify-center [&>svg]:size-full"
                                     :style="{
                                         filter:
                                             resolvedAppearance === 'dark'
@@ -192,7 +170,7 @@ watch(
                         </div>
                     </div>
 
-                    <div class="flex w-full items-center space-x-5">
+                    <div class="flex w-full items-center gap-3">
                         <Button class="w-full" @click="handleModalNextStep">
                             {{ modalConfig.buttonText }}
                         </Button>
@@ -204,43 +182,50 @@ watch(
                         <div
                             class="absolute inset-0 top-1/2 h-px w-full bg-border"
                         />
-                        <span class="relative bg-card px-2 py-1"
-                            >or, enter the code manually</span
+                        <span
+                            class="relative bg-card px-2 py-1 text-center text-sm text-muted-foreground"
+                            >Or enter the setup key manually</span
                         >
                     </div>
 
-                    <div
-                        class="flex w-full items-center justify-center space-x-2"
-                    >
+                    <div class="flex w-full items-center justify-center">
                         <div
-                            class="flex w-full items-stretch overflow-hidden rounded-xl border border-border"
+                            class="flex w-full min-w-0 items-stretch overflow-hidden rounded-lg border border-border"
                         >
                             <div
                                 v-if="!manualSetupKey"
-                                class="flex h-full w-full items-center justify-center bg-muted p-3 text-center text-sm text-muted-foreground"
+                                class="flex min-h-11 w-full items-center justify-center bg-muted p-3 text-center text-sm text-muted-foreground"
                             >
                                 <Spinner v-if="!errors?.length" />
-                                <span v-else>
-                                    Setup key unavailable right now.
-                                </span>
+                                <span v-else>Setup key is unavailable.</span>
                             </div>
                             <template v-else>
                                 <input
                                     data-testid="two-factor-setup-key"
                                     type="text"
                                     readonly
+                                    aria-label="Setup key"
                                     :value="manualSetupKey"
-                                    class="h-full w-full bg-background p-3 text-foreground"
+                                    class="min-h-11 w-full min-w-0 flex-1 bg-background p-3 font-mono text-sm text-foreground"
                                 />
                                 <button
+                                    type="button"
+                                    :aria-label="
+                                        copied
+                                            ? 'Setup key copied'
+                                            : 'Copy setup key'
+                                    "
+                                    :title="
+                                        copied ? 'Copied' : 'Copy setup key'
+                                    "
                                     @click="copy(manualSetupKey || '')"
-                                    class="relative block h-auto border-l border-border px-3 hover:bg-muted"
+                                    class="relative flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-border hover:bg-muted"
                                 >
                                     <Check
                                         v-if="copied"
-                                        class="w-4 text-green-500"
+                                        class="size-4 text-status-success"
                                     />
-                                    <Copy v-else class="w-4" />
+                                    <Copy v-else class="size-4" />
                                 </button>
                             </template>
                         </div>
@@ -252,6 +237,7 @@ watch(
                         v-bind="confirm.form()"
                         error-bag="confirmTwoFactorAuthentication"
                         reset-on-error
+                        class="w-full min-w-0"
                         @finish="code = ''"
                         @success="isOpen = false"
                         v-slot="{ errors, processing }"
@@ -259,10 +245,10 @@ watch(
                         <input type="hidden" name="code" :value="code" />
                         <div
                             ref="pinInputContainerRef"
-                            class="relative w-full space-y-3"
+                            class="relative flex w-full flex-col gap-4"
                         >
                             <div
-                                class="flex w-full flex-col items-center justify-center space-y-3 py-2"
+                                class="flex w-full flex-col items-center justify-center gap-3 py-2 text-center"
                             >
                                 <InputOTP
                                     id="otp"
@@ -275,13 +261,14 @@ watch(
                                             v-for="index in 6"
                                             :key="index"
                                             :index="index - 1"
+                                            class="h-11 w-10"
                                         />
                                     </InputOTPGroup>
                                 </InputOTP>
                                 <InputError :message="errors?.code" />
                             </div>
 
-                            <div class="flex w-full items-center space-x-5">
+                            <div class="flex w-full items-center gap-3">
                                 <Button
                                     type="button"
                                     variant="outline"

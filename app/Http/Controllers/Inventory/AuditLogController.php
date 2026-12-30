@@ -10,9 +10,12 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLog\AuditLogPresenter;
 use App\Services\AuditLogService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -35,46 +38,48 @@ class AuditLogController extends Controller
 
         $logs = $paginator->through(fn (AuditLog $log): array => $this->presenter->present($log));
 
-        $actions = AuditLog::query()
-            ->distinct()
-            ->pluck('action')
-            ->map(fn (string $action): array => [
-                'value' => $action,
-                'label' => AuditLogPresenter::actionLabel($action),
-            ])
-            ->sortBy('label')
-            ->values();
-
-        $modelTypes = AuditLog::query()
-            ->distinct()
-            ->pluck('model_type')
-            ->map(fn (string $modelType): array => [
-                'value' => $modelType,
-                'label' => AuditLogPresenter::modelLabel($modelType),
-            ])
-            ->sortBy('label')
-            ->values();
-
-        $actors = User::query()
-            ->whereIn('id', AuditLog::query()->whereNotNull('user_id')->select('user_id'))
-            ->orderBy('name')
-            ->get(['id', 'name', 'email'])
-            ->map(fn ($user): array => [
-                'id' => (int) $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ])
-            ->values();
-
         return Inertia::render('inventory/AuditLog', [
             'logs' => $logs,
             'filters' => $filters,
-            'filterOptions' => [
-                'actions' => $actions,
-                'modelTypes' => $modelTypes,
-                'users' => $actors,
-            ],
-            'alerts' => $this->detectRiskAlerts(),
+            'filterOptions' => fn (): array => Cache::remember('audit_logs.filter_options', 60, static function (): array {
+                $actions = AuditLog::query()
+                    ->distinct()
+                    ->pluck('action')
+                    ->map(fn (string $action): array => [
+                        'value' => $action,
+                        'label' => AuditLogPresenter::actionLabel($action),
+                    ])
+                    ->sortBy('label')
+                    ->values();
+
+                $modelTypes = AuditLog::query()
+                    ->distinct()
+                    ->pluck('model_type')
+                    ->map(fn (string $modelType): array => [
+                        'value' => $modelType,
+                        'label' => AuditLogPresenter::modelLabel($modelType),
+                    ])
+                    ->sortBy('label')
+                    ->values();
+
+                $actors = User::query()
+                    ->whereIn('id', AuditLog::query()->whereNotNull('user_id')->select('user_id'))
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'email'])
+                    ->map(fn ($user): array => [
+                        'id' => (int) $user->id,
+                        'name' => $user->name,
+                        'email' => $user->email,
+                    ])
+                    ->values();
+
+                return [
+                    'actions' => $actions,
+                    'modelTypes' => $modelTypes,
+                    'users' => $actors,
+                ];
+            }),
+            'alerts' => fn (): array => $this->detectRiskAlerts(),
         ]);
     }
 
@@ -110,8 +115,8 @@ class AuditLogController extends Controller
             ->when($filters['action'] !== '', fn (Builder $query) => $query->where('action', $filters['action']))
             ->when($filters['model_type'] !== '', fn (Builder $query) => $query->where('model_type', $filters['model_type']))
             ->when($filters['user_id'] > 0, fn (Builder $query) => $query->where('user_id', $filters['user_id']))
-            ->when($filters['date_from'] !== '', fn (Builder $query) => $query->whereDate('created_at', '>=', $filters['date_from']))
-            ->when($filters['date_to'] !== '', fn (Builder $query) => $query->whereDate('created_at', '<=', $filters['date_to']))
+            ->when($filters['date_from'] !== '', fn (Builder $query) => $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'])->startOfDay()))
+            ->when($filters['date_to'] !== '', fn (Builder $query) => $query->where('created_at', '<=', CarbonImmutable::parse($filters['date_to'])->endOfDay()))
             ->orderBy('created_at', $direction)
             ->orderBy('id', $direction);
 
@@ -139,24 +144,31 @@ class AuditLogController extends Controller
 
         if ($massDeletions) {
             $alerts[] = [
-                'title' => 'Mass Deletion Detected',
-                'description' => 'A user has deleted 5+ items within the last hour.',
+                'title' => 'Many deletions in a short time',
+                'description' => 'One user deleted 5 or more records in the last hour.',
                 'severity' => 'high',
             ];
         }
 
         // After-hours deletions (10pm - 6am)
-        $afterHours = AuditLog::query()
+        $afterHoursQuery = AuditLog::query()
             ->where('action', 'delete')
-            ->where('created_at', '>=', now()->subDay())
-            ->get(['created_at'])
-            ->contains(fn ($log): bool => $log->created_at !== null
-                && ($log->created_at->hour >= 22 || $log->created_at->hour < 6));
+            ->where('created_at', '>=', now()->subDay());
+
+        $hourExpr = match (DB::connection()->getDriverName()) {
+            'pgsql' => 'EXTRACT(HOUR FROM created_at)',
+            'sqlite' => "CAST(strftime('%H', created_at) AS INTEGER)",
+            default => 'HOUR(created_at)',
+        };
+
+        $afterHours = $afterHoursQuery
+            ->whereRaw("({$hourExpr} >= 22 OR {$hourExpr} < 6)")
+            ->exists();
 
         if ($afterHours) {
             $alerts[] = [
-                'title' => 'After-Hours Deletion Activity',
-                'description' => 'Deletions detected between 10 PM and 6 AM in the last 24 hours.',
+                'title' => 'Deletions after hours',
+                'description' => 'Records were deleted between 10 PM and 6 AM in the last 24 hours.',
                 'severity' => 'medium',
             ];
         }
@@ -194,8 +206,8 @@ class AuditLogController extends Controller
 
         if ($deleteRestorePairs) {
             $alerts[] = [
-                'title' => 'Rapid Delete-Restore Pattern',
-                'description' => 'Items deleted then restored within 30 minutes. Check for accidental deletions.',
+                'title' => 'Records deleted and quickly restored',
+                'description' => 'Records were deleted and restored within 30 minutes. Check whether they were deleted by accident.',
                 'severity' => 'low',
             ];
         }
@@ -225,6 +237,8 @@ class AuditLogController extends Controller
                 return;
             }
 
+            fwrite($output, "\xEF\xBB\xBF");
+
             fputcsv($output, [
                 'Date', 'User', 'Email', 'Action', 'Action Code', 'Record Type', 'Record ID',
                 'Description', 'Changes', 'IP Address',
@@ -234,7 +248,7 @@ class AuditLogController extends Controller
                 $actor = $log->user;
 
                 fputcsv($output, array_map($this->csvSafe(...), [
-                    $log->created_at?->format('Y-m-d H:i:s') ?? '',
+                    $log->created_at?->format('Y-m-d H:i:s T') ?? '',
                     $actor !== null ? $actor->name : 'System',
                     $actor !== null ? $actor->email : '',
                     AuditLogPresenter::actionLabel($log->action),
@@ -261,7 +275,20 @@ class AuditLogController extends Controller
     {
         $value = (string) $value;
 
-        if ($value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
+        if ($value === '') {
+            return '';
+        }
+
+        if (is_numeric($value) && str_starts_with(trim($value), '-')) {
+            return $value;
+        }
+
+        $trimmedLeft = ltrim($value, " \t\r\n");
+        if ($trimmedLeft !== '' && in_array($trimmedLeft[0], ['=', '+', '-', '@'], true)) {
+            return "'".$value;
+        }
+
+        if (in_array($value[0], ["\t", "\r", "\n"], true)) {
             return "'".$value;
         }
 

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Inventory\AssetLifecycleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -44,7 +45,11 @@ class AssetController extends Controller
         return Inertia::render('inventory/assets/Index', [
             'assets' => $assets,
             'filters' => ['search' => $search, 'location_id' => $locationId, 'lifecycle_status' => $lifecycleStatus],
-            'locations' => Location::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'locations' => fn () => Cache::remember(
+                Location::OPTIONS_CACHE_KEY,
+                now()->addMinutes(5),
+                static fn () => Location::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            ),
         ]);
     }
 
@@ -64,9 +69,17 @@ class AssetController extends Controller
 
         return Inertia::render('inventory/assets/Show', [
             'asset' => $asset,
-            'locations' => Location::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
-            'positions' => Position::query()->where('is_active', true)->with('department:id,name')->orderBy('title')->get(['id', 'department_id', 'title', 'code']),
-            'users' => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'locations' => fn () => Cache::remember(
+                Location::OPTIONS_CACHE_KEY,
+                now()->addMinutes(5),
+                static fn () => Location::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            ),
+            'positions' => fn () => Cache::remember(
+                Position::OPTIONS_CACHE_KEY,
+                now()->addMinutes(5),
+                static fn () => Position::query()->where('is_active', true)->with('department:id,name')->orderBy('title')->get(['id', 'department_id', 'title', 'code']),
+            ),
+            'users' => fn () => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'can' => [
                 'createMaintenance' => request()->user()->can('create', AssetMaintenance::class),
                 'createTransfer' => request()->user()->can('create', AssetTransfer::class),
@@ -96,7 +109,7 @@ class AssetController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => __('Asset returned to stock successfully.'),
+            'message' => __('Asset returned to stock.'),
         ]);
 
         return back();

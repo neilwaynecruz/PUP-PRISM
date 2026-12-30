@@ -21,7 +21,7 @@ class AssetTransferController extends Controller
             return back()->withErrors(['to_location_id' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The asset transfer has been submitted for approval.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset transfer submitted for approval.')]);
 
         return back();
     }
@@ -34,7 +34,7 @@ class AssetTransferController extends Controller
             return back()->withErrors(['transfer' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The asset has been transferred successfully.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset transferred.')]);
 
         return back();
     }
@@ -47,7 +47,7 @@ class AssetTransferController extends Controller
             return back()->withErrors(['transfer' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The asset transfer has been rejected.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset transfer rejected.')]);
 
         return back();
     }
@@ -63,7 +63,7 @@ class AssetTransferController extends Controller
             return back()->withErrors(['transfer' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The asset transfer has been cancelled.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset transfer cancelled.')]);
 
         return back();
     }

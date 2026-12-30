@@ -11,19 +11,16 @@ defineProps<{ title: string; message: string; can_switch: boolean }>();
 </script>
 
 <template>
-    <main
-        class="mx-auto w-full max-w-2xl p-4 sm:p-8"
-        data-testid="handover-recovery-page"
-    >
+    <div class="prism-page" data-testid="handover-recovery-page">
         <Head :title="title" />
         <section
-            class="space-y-5 rounded-xl border bg-card p-5 sm:p-8"
+            class="prism-panel prism-panel-body w-full max-w-2xl space-y-4"
             aria-labelledby="recovery-title"
         >
-            <p class="text-sm font-medium text-primary">Handover access</p>
+            <p class="text-sm font-medium text-primary">Handover</p>
             <h1
                 id="recovery-title"
-                class="text-2xl font-semibold tracking-tight"
+                class="font-display text-2xl leading-tight font-normal tracking-[-0.02em] text-balance wrap-break-word"
             >
                 {{ title }}
             </h1>
@@ -31,30 +28,24 @@ defineProps<{ title: string; message: string; can_switch: boolean }>();
                 {{ message }}
             </p>
             <p v-if="can_switch" class="text-sm text-muted-foreground">
-                Switching signs out this account. The next person must sign in
-                with their own credentials. No handover will be accepted
+                Switching accounts signs you out. The recipient must then sign
+                in with their own account. The handover won't be accepted
                 automatically.
             </p>
-            <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <div class="prism-actions">
                 <Button
                     v-if="can_switch"
                     type="button"
-                    class="min-h-11"
                     @click="performAccountSwitch(true)"
                     >Switch account</Button
                 >
-                <Button
-                    as-child
-                    :variant="can_switch ? 'outline' : 'default'"
-                    class="min-h-11"
-                    ><Link :href="mine()">My Pending Handovers</Link></Button
+                <Button as-child :variant="can_switch ? 'outline' : 'default'"
+                    ><Link :href="mine()">Go to my handovers</Link></Button
                 >
-                <Button as-child variant="outline" class="min-h-11"
-                    ><Link :href="dashboard()"
-                        >Return to dashboard</Link
-                    ></Button
+                <Button as-child variant="outline"
+                    ><Link :href="dashboard()">Back to dashboard</Link></Button
                 >
             </div>
         </section>
-    </main>
+    </div>
 </template>

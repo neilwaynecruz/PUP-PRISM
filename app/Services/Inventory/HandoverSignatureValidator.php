@@ -19,7 +19,7 @@ class HandoverSignatureValidator
     {
         if (! str_starts_with($signature, self::Prefix)) {
             throw ValidationException::withMessages([
-                'signature_png' => __('The signature must be a valid PNG image.'),
+                'signature_png' => __('We couldn\'t read your signature. Please sign again.'),
             ]);
         }
 
@@ -27,7 +27,7 @@ class HandoverSignatureValidator
 
         if ($encoded === '') {
             throw ValidationException::withMessages([
-                'signature_png' => __('The signature must be a valid PNG image.'),
+                'signature_png' => __('We couldn\'t read your signature. Please sign again.'),
             ]);
         }
 
@@ -35,7 +35,7 @@ class HandoverSignatureValidator
 
         if ($decoded === false) {
             throw ValidationException::withMessages([
-                'signature_png' => __('The signature must be a valid PNG image.'),
+                'signature_png' => __('We couldn\'t read your signature. Please sign again.'),
             ]);
         }
 
@@ -47,7 +47,7 @@ class HandoverSignatureValidator
 
         if (! str_starts_with($decoded, self::PngSignature)) {
             throw ValidationException::withMessages([
-                'signature_png' => __('The signature must be a valid PNG image.'),
+                'signature_png' => __('We couldn\'t read your signature. Please sign again.'),
             ]);
         }
 

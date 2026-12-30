@@ -5,6 +5,8 @@ import {
     Building2,
     Calendar,
     Eye,
+    FileSpreadsheet,
+    FileText,
     Plus,
     RotateCcw,
     Search,
@@ -21,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDisplayDate } from '@/lib/dateFormatting';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import { formatPhilippinePeso } from '@/lib/utils';
 import {
     create as purchaseOrdersCreate,
@@ -73,6 +76,10 @@ const props = defineProps<{
     purchaseOrders: Paginated<PurchaseOrderRow>;
     suppliers: Option[];
     statuses: StatusOption[];
+    exportUrls?: {
+        csv: string;
+        pdf: string;
+    };
     can: {
         create: boolean;
     };
@@ -83,8 +90,7 @@ defineOptions({
     inheritAttrs: false,
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: purchaseOrdersIndex() },
-            { title: 'Purchase Orders', href: purchaseOrdersIndex() },
+            { title: 'Purchase orders', href: purchaseOrdersIndex() },
         ],
     },
 });
@@ -106,6 +112,26 @@ const hasActiveFilters = computed(
         dateFrom.value !== '' ||
         dateTo.value !== '',
 );
+
+const isFiltered = computed(() =>
+    Object.values(props.filters).some(
+        (value) => value !== null && value !== undefined && value !== '',
+    ),
+);
+
+const emptyTitle = computed(() =>
+    isFiltered.value ? 'No matching purchase orders' : 'No purchase orders yet',
+);
+
+const emptyDescription = computed(() => {
+    if (isFiltered.value) {
+        return 'Try a different search or clear your filters.';
+    }
+
+    return props.can.create
+        ? 'Create your first purchase order to start buying from a supplier.'
+        : 'Purchase orders will appear here once they are created.';
+});
 
 function resetFilters(): void {
     search.value = '';
@@ -138,6 +164,7 @@ watch([search, status, supplierId, dateFrom, dateTo], () => {
                 date_to: dateTo.value || undefined,
             },
             {
+                only: ['purchaseOrders', 'filters', 'exportUrls'],
                 preserveState: true,
                 preserveScroll: true,
                 replace: true,
@@ -188,15 +215,15 @@ function generateFromForecasts(): void {
 function statusToneClass(statusValue: string): string {
     switch (statusValue.toLowerCase()) {
         case 'received':
-            return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300';
+            return 'border-status-success/25 bg-status-success/10 text-status-success';
         case 'sent':
-            return 'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:border-blue-400/20 dark:bg-blue-400/10 dark:text-blue-300';
+            return 'border-status-info/25 bg-status-info/10 text-status-info';
         case 'partial':
-            return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300';
+            return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
         case 'cancelled':
-            return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300';
+            return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
         default:
-            return 'border-border/60 bg-muted/60 text-muted-foreground';
+            return 'border-border bg-muted text-muted-foreground';
     }
 }
 
@@ -210,71 +237,72 @@ function formatDate(iso: string | null): string {
 </script>
 
 <template>
-    <Head title="Purchase Orders" />
+    <Head title="Purchase orders" />
 
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="purchase-orders-index-page"
-    >
+    <div class="prism-page" data-testid="purchase-orders-index-page">
         <!-- Header & Action Toolbar -->
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1">
+        <div class="prism-page-header">
+            <div class="min-w-0">
                 <Heading
                     variant="small"
                     title="Purchase orders"
-                    description="Track supplier procurement orders, expected delivery dates, and receiving fulfillment."
+                    description="Create purchase orders for suppliers and track their delivery dates and received items."
                 />
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="prism-actions">
                 <!-- Automated Draft Actions -->
-                <div
-                    class="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 p-0.5"
-                >
+                <div class="prism-actions">
                     <Button
-                        variant="ghost"
-                        size="sm"
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        variant="outline"
                         :disabled="generatingSource !== null"
+                        title="Create draft purchase orders for supplies that are forecast to run out"
                         @click="generateFromForecasts"
                     >
-                        <TrendingUp
-                            class="h-3.5 w-3.5 text-violet-600 dark:text-violet-400"
-                        />
+                        <TrendingUp class="size-4 text-primary" />
                         <span>{{
                             generatingSource === 'forecasts'
-                                ? 'Creating Drafts…'
-                                : 'Drafts from Forecasts'
+                                ? 'Creating drafts…'
+                                : 'Create drafts from forecasts'
                         }}</span>
                     </Button>
                     <Button
-                        variant="ghost"
-                        size="sm"
-                        class="h-8 gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                        variant="outline"
                         :disabled="generatingSource !== null"
+                        title="Create draft purchase orders for supplies at or below their reorder level"
                         @click="generateDrafts"
                     >
-                        <Sparkles
-                            class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400"
-                        />
+                        <Sparkles class="size-4 text-primary" />
                         <span>{{
                             generatingSource === 'alerts'
-                                ? 'Creating Drafts…'
-                                : 'Drafts from Alerts'
+                                ? 'Creating drafts…'
+                                : 'Create drafts for low stock'
                         }}</span>
                     </Button>
                 </div>
 
-                <Button
-                    v-if="can.create"
-                    as-child
-                    size="sm"
-                    class="h-9 gap-1.5 rounded-lg px-3 text-xs"
-                >
+                <Button v-if="exportUrls" variant="outline" as-child>
+                    <a :href="exportUrls.csv">
+                        <FileSpreadsheet
+                            aria-hidden="true"
+                            class="size-4 text-muted-foreground"
+                        />
+                        Export CSV
+                    </a>
+                </Button>
+                <Button v-if="exportUrls" variant="outline" as-child>
+                    <a :href="exportUrls.pdf">
+                        <FileText
+                            aria-hidden="true"
+                            class="size-4 text-primary"
+                        />
+                        Export PDF
+                    </a>
+                </Button>
+
+                <Button v-if="can.create" as-child>
                     <Link :href="purchaseOrdersCreate()">
-                        <Plus class="h-3.5 w-3.5" />
+                        <Plus class="size-4" />
                         New purchase order
                     </Link>
                 </Button>
@@ -282,18 +310,17 @@ function formatDate(iso: string | null): string {
         </div>
 
         <!-- Filter Bar Card -->
-        <div class="rounded-xl border border-border/70 bg-card p-4 shadow-xs">
-            <div class="mb-3 flex items-center justify-between">
+        <div class="prism-panel prism-panel-body">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <div
-                    class="flex items-center gap-2 text-xs font-semibold tracking-wide text-foreground uppercase"
+                    class="flex min-w-0 flex-wrap items-center gap-2 text-sm font-semibold text-foreground"
                 >
-                    <SlidersHorizontal class="h-3.5 w-3.5 text-primary" />
-                    <span>Search & Filters</span>
+                    <SlidersHorizontal class="size-4 shrink-0 text-primary" />
+                    <span>Search and filters</span>
                     <span
                         v-if="hasActiveFilters"
-                        class="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-bold text-primary"
-                    >
-                        Active
+                        class="prism-pill border-primary/20 bg-primary/10 text-primary"
+                        >Filtered
                     </span>
                 </div>
 
@@ -301,56 +328,55 @@ function formatDate(iso: string | null): string {
                     v-if="hasActiveFilters"
                     variant="ghost"
                     size="sm"
-                    class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    class="text-muted-foreground hover:text-foreground"
                     @click="resetFilters"
                 >
-                    <RotateCcw class="h-3 w-3" />
+                    <RotateCcw class="size-4" />
                     Clear filters
                 </Button>
             </div>
 
             <fieldset
-                class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5"
+                class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-6"
             >
                 <legend class="sr-only">Filter purchase orders</legend>
-                <div class="grid gap-1">
+                <div class="grid min-w-0 grid-cols-1 gap-1.5 sm:col-span-2">
                     <label
                         for="po-search"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
+                        >Search purchase orders</label
                     >
-                        Search
-                    </label>
                     <div class="relative">
                         <Search
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             id="po-search"
                             v-model="search"
                             name="purchase_order_search"
                             autocomplete="off"
-                            placeholder="PO number or supplier…"
-                            class="h-10 rounded-lg pl-9 text-sm"
+                            placeholder="Search by order number or supplier"
+                            class="pl-9"
                         />
                     </div>
                 </div>
 
-                <div class="grid gap-1">
+                <div class="grid min-w-0 grid-cols-1 gap-1.5">
                     <label
                         for="po-status"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
                         Status
                     </label>
                     <div class="relative">
                         <Activity
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <select
                             id="po-status"
                             v-model="status"
                             name="purchase_order_status"
-                            class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field truncate pl-9 sm:h-9 sm:py-1"
                         >
                             <option value="">All statuses</option>
                             <option
@@ -358,28 +384,28 @@ function formatDate(iso: string | null): string {
                                 :key="statusOption.value"
                                 :value="statusOption.value"
                             >
-                                {{ statusOption.label }}
+                                {{ statusLabel(statusOption.value) }}
                             </option>
                         </select>
                     </div>
                 </div>
 
-                <div class="grid gap-1">
+                <div class="grid min-w-0 grid-cols-1 gap-1.5">
                     <label
                         for="po-supplier"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
                         Supplier
                     </label>
                     <div class="relative">
                         <Building2
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <select
                             id="po-supplier"
                             v-model="supplierId"
                             name="purchase_order_supplier"
-                            class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field truncate pl-9 sm:h-9 sm:py-1"
                         >
                             <option value="">All suppliers</option>
                             <option
@@ -393,44 +419,44 @@ function formatDate(iso: string | null): string {
                     </div>
                 </div>
 
-                <div class="grid gap-1">
+                <div class="grid min-w-0 grid-cols-1 gap-1.5">
                     <label
                         for="po-expected-from"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
-                        Expected on or after
+                        Created on or after
                     </label>
                     <div class="relative">
                         <Calendar
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             id="po-expected-from"
                             v-model="dateFrom"
                             name="expected_date_from"
                             type="date"
-                            class="h-10 rounded-lg pl-9 text-sm"
+                            class="pl-9"
                         />
                     </div>
                 </div>
 
-                <div class="grid gap-1">
+                <div class="grid min-w-0 grid-cols-1 gap-1.5">
                     <label
                         for="po-expected-to"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
-                        Expected on or before
+                        Created on or before
                     </label>
                     <div class="relative">
                         <Calendar
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             id="po-expected-to"
                             v-model="dateTo"
                             name="expected_date_to"
                             type="date"
-                            class="h-10 rounded-lg pl-9 text-sm"
+                            class="pl-9"
                         />
                     </div>
                 </div>
@@ -438,73 +464,81 @@ function formatDate(iso: string | null): string {
         </div>
 
         <!-- Mobile Cards Presentation -->
-        <div class="grid gap-3 md:hidden">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:hidden">
             <div
                 v-if="purchaseOrders.data.length === 0"
-                class="rounded-xl border border-dashed border-border/70 p-8 text-center"
+                class="rounded-xl border border-dashed border-border px-4 py-10 text-center sm:col-span-2"
             >
                 <p class="text-sm font-semibold text-foreground">
-                    No purchase orders found
+                    {{ emptyTitle }}
                 </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Try changing your search keywords, supplier, status, or
-                    expected delivery dates.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{ emptyDescription }}
                 </p>
                 <Button
                     v-if="hasActiveFilters"
                     variant="outline"
                     size="sm"
-                    class="mt-3 gap-1 rounded-lg text-xs"
+                    class="mt-4"
                     @click="resetFilters"
                 >
-                    <RotateCcw class="h-3 w-3" />
+                    <RotateCcw class="size-4" />
                     Clear filters
                 </Button>
             </div>
             <article
                 v-for="purchaseOrder in purchaseOrders.data"
                 :key="purchaseOrder.id"
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                class="prism-panel prism-panel-body"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="max-w-full min-w-0">
                         <AdminCodeBadge :value="purchaseOrder.po_number" />
                         <p
                             class="mt-1.5 truncate text-sm font-medium text-foreground"
+                            :title="purchaseOrder.supplier?.name"
                         >
                             {{
                                 purchaseOrder.supplier?.name ??
-                                'Supplier not listed'
+                                'No supplier listed'
                             }}
                         </p>
                     </div>
                     <span
-                        class="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                        class="prism-pill"
                         :class="statusToneClass(purchaseOrder.status)"
                     >
-                        <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                        {{ purchaseOrder.status_label }}
+                        <span
+                            class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                        />
+                        <span>{{ statusLabel(purchaseOrder.status) }}</span>
                     </span>
                 </div>
-                <dl class="mt-4 grid gap-2 text-xs sm:grid-cols-2">
+                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
                     <div>
-                        <dt class="text-muted-foreground">Expected delivery</dt>
-                        <dd class="mt-0.5 font-medium text-foreground">
+                        <dt class="text-xs text-muted-foreground">
+                            Expected delivery
+                        </dt>
+                        <dd
+                            class="mt-0.5 font-medium text-foreground tabular-nums"
+                        >
                             {{ formatDate(purchaseOrder.expected_delivery_at) }}
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-muted-foreground">Order total</dt>
+                        <dt class="text-xs text-muted-foreground">
+                            Order total
+                        </dt>
                         <dd
-                            class="mt-0.5 font-mono font-semibold text-foreground"
+                            class="mt-0.5 font-mono font-semibold wrap-break-word text-foreground tabular-nums"
                         >
                             {{
                                 formatPhilippinePeso(purchaseOrder.total_amount)
                             }}
                         </dd>
                     </div>
-                    <div class="sm:col-span-2">
-                        <dt class="text-muted-foreground">
+                    <div class="col-span-2">
+                        <dt class="text-xs text-muted-foreground">
                             Receiving progress
                         </dt>
                         <dd class="mt-1 flex items-center gap-2">
@@ -530,39 +564,31 @@ function formatDate(iso: string | null): string {
                         </dd>
                     </div>
                 </dl>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="mt-4 h-9 w-full gap-1.5 text-xs"
-                >
+                <Button variant="outline" as-child class="mt-4 w-full">
                     <Link :href="purchaseOrdersShow(purchaseOrder.id)">
-                        <Eye class="h-3.5 w-3.5" />
-                        View Details
+                        <Eye class="size-4" />
+                        View details
                     </Link>
                 </Button>
             </article>
         </div>
 
         <!-- Desktop Table Presentation -->
-        <div
-            class="hidden overflow-hidden rounded-xl border border-border/70 bg-card shadow-xs md:block"
-        >
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+        <div class="prism-panel hidden overflow-hidden md:block">
+            <div class="prism-table-scroll">
+                <table
+                    class="w-full text-sm"
+                    :class="purchaseOrders.data.length ? 'min-w-[1080px]' : ''"
+                >
                     <caption class="sr-only">
                         Purchase orders with suppliers, expected delivery dates,
                         totals, statuses, and receiving progress
                     </caption>
-                    <thead
-                        class="border-b border-border/60 bg-muted/40 text-left"
-                    >
-                        <tr
-                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase [&>th]:px-4 [&>th]:py-3"
-                        >
-                            <th scope="col">PO number</th>
+                    <thead class="border-b border-border text-left">
+                        <tr class="[&>th]:px-4 [&>th]:py-3">
+                            <th scope="col">Order number</th>
                             <th scope="col">Supplier</th>
-                            <th scope="col">Requester</th>
+                            <th scope="col">Requested by</th>
                             <th scope="col">Expected delivery</th>
                             <th scope="col">Status</th>
                             <th scope="col" class="text-right">Total</th>
@@ -572,14 +598,16 @@ function formatDate(iso: string | null): string {
                             <th scope="col" class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/60">
+                    <tbody class="divide-y divide-border">
                         <tr v-if="purchaseOrders.data.length === 0">
                             <td
                                 colspan="8"
                                 class="px-4 py-12 text-center text-sm text-muted-foreground"
                             >
-                                No purchase orders are available in this view.
-                                Try changing your search or filter parameters.
+                                <p class="font-semibold text-foreground">
+                                    {{ emptyTitle }}
+                                </p>
+                                <p class="mt-1">{{ emptyDescription }}</p>
                             </td>
                         </tr>
 
@@ -588,39 +616,47 @@ function formatDate(iso: string | null): string {
                             :key="purchaseOrder.id"
                             class="transition-colors hover:bg-muted/30 [&>td]:px-4 [&>td]:py-3.5"
                         >
-                            <td>
+                            <td class="whitespace-nowrap">
                                 <AdminCodeBadge
                                     :value="purchaseOrder.po_number"
                                 />
                             </td>
-                            <td class="font-medium text-foreground">
+                            <td
+                                class="max-w-64 font-medium wrap-break-word text-foreground"
+                            >
                                 {{ purchaseOrder.supplier?.name ?? '—' }}
                             </td>
-                            <td class="text-xs text-muted-foreground">
+                            <td
+                                class="max-w-48 wrap-break-word text-muted-foreground"
+                            >
                                 {{ purchaseOrder.requester?.name ?? '—' }}
                             </td>
-                            <td class="text-xs text-muted-foreground">
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {{
                                     formatDate(
                                         purchaseOrder.expected_delivery_at,
                                     )
                                 }}
                             </td>
-                            <td>
+                            <td class="whitespace-nowrap">
                                 <span
-                                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                                    class="prism-pill"
                                     :class="
                                         statusToneClass(purchaseOrder.status)
                                     "
                                 >
                                     <span
-                                        class="h-1.5 w-1.5 rounded-full bg-current"
+                                        class="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
                                     />
-                                    {{ purchaseOrder.status_label }}
+                                    <span>{{
+                                        statusLabel(purchaseOrder.status)
+                                    }}</span>
                                 </span>
                             </td>
                             <td
-                                class="text-right font-mono font-semibold text-foreground"
+                                class="text-right font-mono font-semibold whitespace-nowrap text-foreground tabular-nums"
                             >
                                 {{
                                     formatPhilippinePeso(
@@ -661,15 +697,15 @@ function formatDate(iso: string | null): string {
                                     variant="ghost"
                                     size="sm"
                                     as-child
-                                    class="h-8 gap-1 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                                    class="text-muted-foreground hover:text-foreground"
                                 >
                                     <Link
                                         :href="
                                             purchaseOrdersShow(purchaseOrder.id)
                                         "
                                     >
-                                        <Eye class="h-3.5 w-3.5" />
-                                        <span>View</span>
+                                        <Eye class="size-4" />
+                                        <span>View details</span>
                                     </Link>
                                 </Button>
                             </td>

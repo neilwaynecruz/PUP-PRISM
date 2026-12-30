@@ -24,18 +24,18 @@ enum LocationType: string
         return match ($this) {
             self::Classroom => 'Classroom',
             self::Laboratory => 'Laboratory',
-            self::AdministrativeOffice => 'Administrative Office',
-            self::FacultyOffice => 'Faculty Office',
-            self::ConferenceRoom => 'Conference Room',
+            self::AdministrativeOffice => 'Administrative office',
+            self::FacultyOffice => 'Faculty office',
+            self::ConferenceRoom => 'Conference room',
             self::Library => 'Library',
-            self::AudioVisualRoom => 'Audio Visual Room',
-            self::MultipurposeHall => 'Multipurpose Hall',
-            self::MiniHall => 'Mini Hall',
+            self::AudioVisualRoom => 'Audiovisual room',
+            self::MultipurposeHall => 'Multipurpose hall',
+            self::MiniHall => 'Mini hall',
             self::Gymnasium => 'Gymnasium',
             self::Stockroom => 'Stockroom',
-            self::StorageArea => 'Storage Area',
+            self::StorageArea => 'Storage area',
             self::Workshop => 'Workshop',
-            self::ServerRoom => 'Server Room',
+            self::ServerRoom => 'Server room',
         };
     }
 

@@ -6,6 +6,7 @@ use App\Models\ForecastProfile;
 use App\Models\ForecastSnapshot;
 use App\Models\InventoryAlert;
 use App\Models\Product;
+use App\Services\DashboardStatsCache;
 use App\Services\Forecasting\Data\ForecastResult;
 use App\Services\Forecasting\DemandForecaster;
 use App\Services\NotificationService;
@@ -24,6 +25,7 @@ class GenerateDemandForecasts extends Command
         DemandForecaster $forecaster,
         NotificationService $notificationService,
         InventoryOptimizationCache $optimizationCache,
+        DashboardStatsCache $dashboardStatsCache,
     ): int {
         $productId = $this->option('product') !== null
             ? (int) $this->option('product')
@@ -39,6 +41,7 @@ class GenerateDemandForecasts extends Command
         $this->persistProfiles($results, $optimizationCache);
         $this->persistSnapshots($results);
         $this->syncForecastAlerts($results, $asOf, $productId, $notificationService);
+        $dashboardStatsCache->invalidate();
 
         $this->components->info(sprintf('Generated %d demand forecast snapshot(s).', count($results)));
 
@@ -193,10 +196,10 @@ class GenerateDemandForecasts extends Command
 
         foreach ($atRiskResults as $riskProductId => $result) {
             $message = sprintf(
-                'Forecasted stockout in %d day(s). Reorder %d unit(s) before %s.',
+                'This product may run out of stock in %d day(s). Reorder %d unit(s) before %s.',
                 $result->predictedDaysUntilStockout,
                 $result->recommendedReorderQty,
-                $result->predictedStockoutDate?->toFormattedDateString() ?? 'the next review cycle',
+                $result->predictedStockoutDate?->toFormattedDateString() ?? 'the next review',
             );
 
             /** @var InventoryAlert|null $existingAlert */

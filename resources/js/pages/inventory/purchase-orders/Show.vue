@@ -32,6 +32,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDate, manilaCalendarDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as purchaseOrdersIndex,
     show as purchaseOrdersShow,
@@ -105,9 +106,8 @@ defineOptions({
     name: 'InventoryPurchaseOrderShowPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: purchaseOrdersIndex() },
-            { title: 'Purchase Orders', href: purchaseOrdersIndex() },
-            { title: 'View', href: purchaseOrdersShow(0) },
+            { title: 'Purchase orders', href: purchaseOrdersIndex() },
+            { title: 'Details', href: purchaseOrdersShow(0) },
         ],
     },
 });
@@ -256,7 +256,7 @@ function appendLineAssetTag(index: number, rawCode: string): void {
 
     if (currentTags.includes(cleaned)) {
         showReceiveFeedback(
-            `Asset tag "${cleaned}" is already listed for this item.`,
+            `Asset tag "${cleaned}" is already entered for this item.`,
             'warning',
         );
 
@@ -265,7 +265,7 @@ function appendLineAssetTag(index: number, rawCode: string): void {
 
     if (currentTags.length >= lineState.qty_remaining) {
         showReceiveFeedback(
-            `Cannot add more tags: all ${lineState.qty_remaining} remaining unit(s) for this line are already accounted for.`,
+            `You have already entered all remaining asset tags for this item (${lineState.qty_remaining}).`,
             'warning',
         );
 
@@ -273,7 +273,7 @@ function appendLineAssetTag(index: number, rawCode: string): void {
     }
 
     lineState.tag_codes_text = [...currentTags, cleaned].join('\n');
-    showReceiveFeedback(`Captured asset tag "${cleaned}".`, 'success');
+    showReceiveFeedback(`Asset tag "${cleaned}" added.`, 'success');
 }
 
 function fillLineRemaining(index: number): void {
@@ -320,12 +320,12 @@ function fillAllRemainingQuantities(): void {
 
     if (updatedCount > 0) {
         showReceiveFeedback(
-            `Populated remaining quantities for ${updatedCount} consumable line(s).`,
+            `Remaining quantities filled in for ${updatedCount} ${updatedCount === 1 ? 'supply item' : 'supply items'}.`,
             'success',
         );
     } else {
         showReceiveFeedback(
-            'Asset lines require individual tag codes. Consumable lines have no remaining quantity.',
+            'There are no remaining supplies to fill in. For assets, enter one asset tag each.',
             'info',
         );
     }
@@ -336,7 +336,7 @@ function clearAllReceivingQuantities(): void {
         line.qty_received = '';
         line.tag_codes_text = '';
     });
-    showReceiveFeedback('Cleared all pending receipt quantities.', 'info');
+    showReceiveFeedback('Quantities and asset tags cleared.', 'info');
 }
 
 function applySharedMetadataToAll(): void {
@@ -352,7 +352,7 @@ function applySharedMetadataToAll(): void {
         }
     });
     showReceiveFeedback(
-        'Applied delivery reference and received date to all open lines.',
+        'Reference number and date received applied to all remaining items.',
         'success',
     );
 }
@@ -372,7 +372,7 @@ function handleProductScanOrQuickMatch(rawCode: string): void {
 
     if (matchedIndex === -1) {
         showReceiveFeedback(
-            `No product on this purchase order matched "${cleaned}".`,
+            `"${cleaned}" doesn't match any item on this purchase order. Enter the exact product code or name.`,
             'warning',
         );
 
@@ -384,7 +384,7 @@ function handleProductScanOrQuickMatch(rawCode: string): void {
 
     if (poLine.qty_remaining <= 0) {
         showReceiveFeedback(
-            `${poLine.product?.sku} is already fully received (${poLine.qty_received}/${poLine.qty_ordered}).`,
+            `${poLine.product?.sku} has already been fully received (${poLine.qty_received} of ${poLine.qty_ordered}).`,
             'warning',
         );
 
@@ -394,7 +394,7 @@ function handleProductScanOrQuickMatch(rawCode: string): void {
     if (formLine.product_type === 'asset') {
         receiveSearchQuery.value = poLine.product?.sku ?? '';
         showReceiveFeedback(
-            `Matched asset ${poLine.product?.sku}. Scan or enter its asset tag codes below.`,
+            `Found ${poLine.product?.sku}. Enter or scan its asset tags below.`,
             'info',
         );
 
@@ -405,7 +405,7 @@ function handleProductScanOrQuickMatch(rawCode: string): void {
 
     if (currentQty >= poLine.qty_remaining) {
         showReceiveFeedback(
-            `${poLine.product?.sku} is already set to receive the maximum remaining quantity (${poLine.qty_remaining}).`,
+            `${poLine.product?.sku} is already at the maximum remaining quantity (${poLine.qty_remaining}).`,
             'warning',
         );
 
@@ -415,7 +415,7 @@ function handleProductScanOrQuickMatch(rawCode: string): void {
     const nextQty = currentQty + 1;
     formLine.qty_received = String(nextQty);
     showReceiveFeedback(
-        `Matched ${poLine.product?.sku} (${poLine.product?.name}) — receiving quantity set to ${nextQty} of ${poLine.qty_remaining}.`,
+        `${poLine.product?.name} (${poLine.product?.sku}) updated. You are receiving ${nextQty} of ${poLine.qty_remaining}.`,
         'success',
     );
 }
@@ -466,7 +466,7 @@ function submitReceipt(): void {
     if (lines.length === 0) {
         receiveForm.setError(
             'lines',
-            'Enter at least one received quantity or asset tag before submitting.',
+            'Enter at least one quantity or asset tag before you continue.',
         );
 
         return;
@@ -525,25 +525,25 @@ const lifecycleSteps = computed(() => {
     return [
         {
             key: 'draft',
-            label: 'Draft Created',
+            label: 'Draft',
             done: true,
             active: status === 'draft',
         },
         {
             key: 'sent',
-            label: 'Sent to Supplier',
+            label: 'Sent',
             done: ['sent', 'partial', 'received'].includes(status),
             active: status === 'sent',
         },
         {
             key: 'partial',
-            label: 'Receiving Goods',
+            label: 'Partially received',
             done: ['partial', 'received'].includes(status),
             active: status === 'partial',
         },
         {
             key: 'received',
-            label: 'Fully Received',
+            label: 'Received',
             done: status === 'received',
             active: status === 'received',
         },
@@ -552,223 +552,216 @@ const lifecycleSteps = computed(() => {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6">
+    <div class="prism-page">
         <Head :title="purchaseOrder.po_number" />
 
-        <!-- Top Hero Card -->
-        <div
-            class="relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-        >
-            <div
-                class="pointer-events-none absolute -top-16 -right-16 size-56 rounded-full bg-primary/5 blur-2xl"
-            />
+        <div class="prism-page-header">
+            <div class="flex min-w-0 flex-wrap items-start gap-3">
+                <Heading
+                    variant="small"
+                    :title="purchaseOrder.po_number"
+                    description="Review this purchase order and track its delivery."
+                    class="min-w-0 wrap-break-word"
+                /><Badge
+                    :variant="statusVariant(purchaseOrder.status)"
+                    class="sm:mt-2"
+                    >{{ statusLabel(purchaseOrder.status) }}</Badge
+                >
+            </div>
+            <div class="prism-actions">
+                <Form
+                    v-if="can.send && purchaseOrder.status === 'draft'"
+                    v-bind="PurchaseOrderController.send.form(purchaseOrder.id)"
+                    v-slot="{ processing }"
+                >
+                    <Button
+                        type="submit"
+                        :disabled="processing"
+                        class="w-full sm:w-auto"
+                    >
+                        <Send class="size-4" />
+                        {{ processing ? 'Sending…' : 'Send to supplier' }}
+                    </Button>
+                </Form>
 
+                <Button
+                    v-if="
+                        can.receive &&
+                        ['sent', 'partial'].includes(purchaseOrder.status)
+                    "
+                    as-child
+                    variant="default"
+                    class="tabular-nums"
+                >
+                    <a href="#po-receive-section">
+                        <PackageCheck class="size-4" />
+                        Receive items ({{ totalRemainingUnits }} left)
+                    </a>
+                </Button>
+
+                <Button
+                    v-if="
+                        can.receive &&
+                        ['sent', 'partial'].includes(purchaseOrder.status)
+                    "
+                    as-child
+                    variant="secondary"
+                >
+                    <Link
+                        :href="`${receivingIndex().url}?purchase_order_id=${purchaseOrder.id}`"
+                    >
+                        <Truck class="size-4" />
+                        Open in Receiving
+                    </Link>
+                </Button>
+
+                <Button as-child variant="outline">
+                    <Link :href="purchaseOrdersIndex()">
+                        <ArrowLeft class="size-4" />
+                        Back to purchase orders
+                    </Link>
+                </Button>
+            </div>
+        </div>
+
+        <!-- Order progress -->
+        <div class="prism-panel prism-panel-body">
             <div
-                class="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+                v-if="purchaseOrder.status === 'cancelled'"
+                class="flex items-start gap-2 rounded-lg border border-status-danger/30 bg-status-danger/10 px-4 py-3 text-sm font-medium text-status-danger"
             >
-                <div class="flex items-start gap-3.5">
-                    <div
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-2xs"
-                    >
-                        <FileSpreadsheet class="size-5" />
-                    </div>
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2.5">
-                            <Heading
-                                :title="purchaseOrder.po_number"
-                                :description="
-                                    purchaseOrder.supplier?.name ??
-                                    'Purchase order details'
-                                "
-                            />
-                            <Badge
-                                :variant="statusVariant(purchaseOrder.status)"
-                                class="text-xs capitalize"
-                            >
-                                {{
-                                    purchaseOrder.status_label ??
-                                    purchaseOrder.status
-                                }}
-                            </Badge>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <Form
-                        v-if="can.send && purchaseOrder.status === 'draft'"
-                        v-bind="
-                            PurchaseOrderController.send.form(purchaseOrder.id)
-                        "
-                        v-slot="{ processing }"
-                    >
-                        <Button type="submit" :disabled="processing">
-                            <Send class="mr-1.5 size-4" />
-                            {{ processing ? 'Sending…' : 'Send to supplier' }}
-                        </Button>
-                    </Form>
-
-                    <Button
-                        v-if="
-                            can.receive &&
-                            ['sent', 'partial'].includes(purchaseOrder.status)
-                        "
-                        as-child
-                        variant="default"
-                    >
-                        <a href="#po-receive-section">
-                            <PackageCheck class="mr-1.5 size-4" />
-                            Receive items ({{ totalRemainingUnits }} left)
-                        </a>
-                    </Button>
-
-                    <Button
-                        v-if="
-                            can.receive &&
-                            ['sent', 'partial'].includes(purchaseOrder.status)
-                        "
-                        as-child
-                        variant="secondary"
-                    >
-                        <Link
-                            :href="`${receivingIndex().url}?purchase_order_id=${purchaseOrder.id}`"
-                        >
-                            <Truck class="mr-1.5 size-4" />
-                            Open in Receiving
-                        </Link>
-                    </Button>
-
-                    <Button as-child variant="outline">
-                        <Link :href="purchaseOrdersIndex()">
-                            <ArrowLeft class="mr-1.5 size-4" />
-                            Back to purchase orders
-                        </Link>
-                    </Button>
-                </div>
+                <XCircle class="mt-0.5 size-4 shrink-0" />
+                <span>
+                    This purchase order was cancelled. You can no longer receive
+                    items for it.
+                </span>
             </div>
 
-            <!-- Lifecycle Stepper & Fulfillment Progress Bar -->
-            <div class="mt-5 border-t border-border/60 pt-4">
+            <div
+                v-else
+                class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-center"
+            >
                 <div
-                    v-if="purchaseOrder.status === 'cancelled'"
-                    class="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+                    class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-4"
                 >
-                    <XCircle class="size-4 shrink-0" />
-                    <span>
-                        This purchase order has been cancelled and can no longer
-                        accept deliveries.
-                    </span>
+                    <div
+                        v-for="(step, idx) in lifecycleSteps"
+                        :key="step.key"
+                        class="flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-sm"
+                        :aria-current="step.active ? 'step' : undefined"
+                        :class="
+                            step.active
+                                ? 'border-primary/40 bg-primary/10 font-semibold text-primary'
+                                : step.done
+                                  ? 'border-status-success/30 bg-status-success/5 font-medium text-status-success'
+                                  : 'border-border bg-muted/20 text-muted-foreground'
+                        "
+                    >
+                        <span
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
+                            :class="
+                                step.active
+                                    ? 'bg-primary text-primary-foreground'
+                                    : step.done
+                                      ? 'bg-status-success text-card'
+                                      : 'bg-muted text-muted-foreground'
+                            "
+                        >
+                            {{ idx + 1 }}
+                        </span>
+                        <span class="min-w-0 leading-snug">{{
+                            step.label
+                        }}</span>
+                    </div>
                 </div>
 
                 <div
-                    v-else
-                    class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-center"
+                    class="min-w-0 rounded-lg border border-border bg-muted/20 px-4 py-3"
                 >
-                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                        <div
-                            v-for="(step, idx) in lifecycleSteps"
-                            :key="step.key"
-                            class="flex items-center gap-2 rounded-xl border px-3 py-2 text-xs transition"
-                            :class="
-                                step.active
-                                    ? 'border-primary/40 bg-primary/10 font-semibold text-primary'
-                                    : step.done
-                                      ? 'border-emerald-500/30 bg-emerald-500/5 font-medium text-emerald-700 dark:text-emerald-300'
-                                      : 'border-border/60 bg-muted/20 text-muted-foreground'
-                            "
-                        >
-                            <span
-                                class="flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold"
-                                :class="
-                                    step.active
-                                        ? 'bg-primary text-primary-foreground'
-                                        : step.done
-                                          ? 'bg-emerald-600 text-white'
-                                          : 'bg-muted text-muted-foreground'
-                                "
-                            >
-                                {{ idx + 1 }}
-                            </span>
-                            <span class="truncate">{{ step.label }}</span>
-                        </div>
-                    </div>
-
                     <div
-                        class="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5"
+                        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm"
                     >
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="font-medium text-muted-foreground"
-                                >Fulfillment progress</span
-                            >
-                            <span class="font-mono font-semibold">
-                                {{ totalReceivedUnits }} /
-                                {{ totalOrderedUnits }} units ({{
-                                    purchaseOrder.progress_pct
-                                }}%)
-                            </span>
-                        </div>
-                        <div
-                            class="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted"
+                        <span class="font-medium text-muted-foreground"
+                            >Receiving progress</span
                         >
-                            <div
-                                class="h-full rounded-full bg-primary transition-all duration-300"
-                                :style="{
-                                    width: `${Math.min(100, Math.max(0, purchaseOrder.progress_pct))}%`,
-                                }"
-                            />
-                        </div>
+                        <span
+                            class="font-mono text-xs font-semibold tabular-nums"
+                            >{{ totalReceivedUnits }} of
+                            {{ totalOrderedUnits }} ({{
+                                purchaseOrder.progress_pct
+                            }}%)</span
+                        >
+                    </div>
+                    <div
+                        class="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted"
+                    >
+                        <div
+                            class="h-full rounded-full bg-primary transition-all duration-300"
+                            :style="{
+                                width: `${Math.min(100, Math.max(0, purchaseOrder.progress_pct))}%`,
+                            }"
+                        />
                     </div>
                 </div>
             </div>
         </div>
 
         <!-- Overview Cards Grid (Supplier, Schedule/Audit, Financials) -->
-        <div class="grid gap-4 lg:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <!-- Card 1: Supplier Information -->
-            <section
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
+            <section class="prism-panel prism-panel-body">
                 <div
-                    class="flex items-center justify-between border-b border-border/60 pb-3"
+                    class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"
                 >
                     <div class="flex items-center gap-2">
-                        <Building2 class="size-4 text-primary" />
-                        <h2 class="text-sm font-semibold">Supplier details</h2>
+                        <Building2 class="size-4 shrink-0 text-primary" />
+                        <h2 class="prism-section-title">Supplier</h2>
                     </div>
                     <Link
                         v-if="purchaseOrder.supplier"
                         :href="
                             SupplierController.show(purchaseOrder.supplier.id)
                         "
-                        class="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline sm:-my-1.5 sm:min-h-8"
                     >
-                        <span>View vendor</span>
-                        <ExternalLink class="size-3" />
+                        <span>View details</span
+                        ><ExternalLink class="size-3.5" />
                     </Link>
                 </div>
 
-                <dl class="mt-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Company</dt>
-                        <dd class="truncate font-semibold text-foreground">
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">Name</dt>
+                        <dd
+                            class="min-w-0 text-right font-semibold wrap-break-word text-foreground"
+                        >
                             {{ purchaseOrder.supplier?.name ?? '—' }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Contact person</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Contact person
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ purchaseOrder.supplier?.contact_person ?? '—' }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Email</dt>
-                        <dd class="truncate font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">Email</dt>
+                        <dd
+                            class="min-w-0 truncate font-medium text-foreground"
+                            :title="purchaseOrder.supplier?.email ?? undefined"
+                        >
                             {{ purchaseOrder.supplier?.email ?? '—' }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Phone</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">Phone</dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ purchaseOrder.supplier?.phone ?? '—' }}
                         </dd>
                     </div>
@@ -776,34 +769,42 @@ const lifecycleSteps = computed(() => {
             </section>
 
             <!-- Card 2: Order Timeline & Personnel -->
-            <section
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-            >
+            <section class="prism-panel prism-panel-body">
                 <div
-                    class="flex items-center gap-2 border-b border-border/60 pb-3"
+                    class="flex items-center gap-2 border-b border-border pb-3"
                 >
-                    <UserCheck class="size-4 text-primary" />
-                    <h2 class="text-sm font-semibold">
-                        Authorization &amp; schedule
-                    </h2>
+                    <UserCheck class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">Approval and dates</h2>
                 </div>
 
-                <dl class="mt-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Requested by</dt>
-                        <dd class="font-medium text-foreground">
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Requested by
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ purchaseOrder.requester?.name ?? '—' }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Approved by</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Approved by
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ purchaseOrder.approver?.name ?? '—' }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Expected delivery</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Expected delivery
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{
                                 formatDisplayDate(
                                     purchaseOrder.expected_delivery_at,
@@ -811,15 +812,23 @@ const lifecycleSteps = computed(() => {
                             }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Sent at</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Date sent
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ formatDate(purchaseOrder.sent_at) }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Received at</dt>
-                        <dd class="font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Date received
+                        </dt>
+                        <dd
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                        >
                             {{ formatDate(purchaseOrder.received_at) }}
                         </dd>
                     </div>
@@ -828,40 +837,51 @@ const lifecycleSteps = computed(() => {
 
             <!-- Card 3: Financial Breakdown -->
             <section
-                class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
+                class="prism-panel prism-panel-body lg:col-span-2 xl:col-span-1"
             >
                 <div
-                    class="flex items-center justify-between border-b border-border/60 pb-3"
+                    class="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"
                 >
                     <div class="flex items-center gap-2">
-                        <FileSpreadsheet class="size-4 text-primary" />
-                        <h2 class="text-sm font-semibold">Financial summary</h2>
+                        <FileSpreadsheet class="size-4 shrink-0 text-primary" />
+                        <h2 class="prism-section-title">Cost summary</h2>
                     </div>
-                    <Badge variant="outline" class="text-[11px]">
-                        {{ purchaseOrder.lines.length }} line(s)
+                    <Badge variant="outline"
+                        >{{ purchaseOrder.lines.length }}
+                        {{
+                            purchaseOrder.lines.length === 1 ? 'item' : 'items'
+                        }}
                     </Badge>
                 </div>
 
-                <dl class="mt-3.5 space-y-2 text-xs">
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Subtotal</dt>
-                        <dd class="font-mono font-medium text-foreground">
+                <dl class="mt-4 space-y-3 text-sm">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">Subtotal</dt>
+                        <dd
+                            class="text-right font-mono font-medium text-foreground tabular-nums"
+                        >
                             {{ formatMoney(purchaseOrder.subtotal) }}
                         </dd>
                     </div>
-                    <div class="flex items-center justify-between gap-2">
-                        <dt class="text-muted-foreground">Tax / adjustments</dt>
-                        <dd class="font-mono font-medium text-foreground">
+                    <div class="flex items-start justify-between gap-3">
+                        <dt class="shrink-0 text-muted-foreground">
+                            Tax or shipping
+                        </dt>
+                        <dd
+                            class="text-right font-mono font-medium text-foreground tabular-nums"
+                        >
                             {{ formatMoney(purchaseOrder.tax) }}
                         </dd>
                     </div>
                     <div
-                        class="flex items-center justify-between gap-2 border-t border-border/60 pt-2.5"
+                        class="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3"
                     >
                         <dt class="text-sm font-semibold text-foreground">
-                            Total amount
+                            Total
                         </dt>
-                        <dd class="font-mono text-base font-bold text-primary">
+                        <dd
+                            class="font-mono text-base font-bold text-primary tabular-nums"
+                        >
                             {{ formatMoney(purchaseOrder.total_amount) }}
                         </dd>
                     </div>
@@ -869,10 +889,10 @@ const lifecycleSteps = computed(() => {
 
                 <div
                     v-if="purchaseOrder.notes"
-                    class="mt-3 rounded-lg border border-border/60 bg-muted/25 p-2.5 text-xs text-muted-foreground"
+                    class="mt-4 rounded-lg border border-border bg-muted/25 p-3 text-sm text-muted-foreground"
                 >
-                    <span class="font-semibold text-foreground">Notes:</span>
-                    <p class="mt-0.5 whitespace-pre-line">
+                    <span class="font-semibold text-foreground">Notes</span>
+                    <p class="mt-1 wrap-break-word whitespace-pre-line">
                         {{ purchaseOrder.notes }}
                     </p>
                 </div>
@@ -880,22 +900,18 @@ const lifecycleSteps = computed(() => {
         </div>
 
         <!-- Ordered Line Items Section -->
-        <section
-            class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-        >
+        <section class="prism-panel prism-panel-body">
             <div
-                class="flex flex-col gap-2 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between"
             >
-                <div>
-                    <h2 class="text-base font-semibold">
-                        Ordered products &amp; fulfillment status
-                    </h2>
-                    <p class="text-xs text-muted-foreground">
-                        Breakdown of ordered quantities, received deliveries,
-                        remaining balances, and unit pricing.
+                <div class="min-w-0">
+                    <h2 class="prism-section-title">Items</h2>
+                    <p class="mt-0.5 text-sm text-muted-foreground">
+                        See what was ordered, what has arrived, and what is
+                        still expected.
                     </p>
                 </div>
-                <div class="flex items-center gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">
                         Ordered: {{ totalOrderedUnits }}
                     </Badge>
@@ -913,30 +929,34 @@ const lifecycleSteps = computed(() => {
             </div>
 
             <!-- Desktop Table -->
-            <div class="mt-4 hidden overflow-x-auto md:block">
-                <table class="w-full text-left text-sm">
+            <div
+                class="prism-table-scroll mt-4 hidden rounded-lg border border-border md:block"
+            >
+                <table class="w-full min-w-[860px] text-left text-sm">
                     <thead>
                         <tr
-                            class="border-b border-border/60 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            class="border-b border-border [&>th]:px-3 [&>th]:py-3"
                         >
-                            <th class="pr-4 pb-3">Product</th>
-                            <th class="px-3 pb-3 text-center">Type</th>
-                            <th class="px-3 pb-3 text-right">Ordered</th>
-                            <th class="px-3 pb-3 text-right">Received</th>
-                            <th class="px-3 pb-3 text-right">Remaining</th>
-                            <th class="px-3 pb-3 text-right">Unit price</th>
-                            <th class="px-3 pb-3 text-right">Subtotal</th>
-                            <th class="pb-3 pl-3 text-right">Progress</th>
+                            <th>Product</th>
+                            <th class="text-center">Type</th>
+                            <th class="text-right">Ordered</th>
+                            <th class="text-right">Received</th>
+                            <th class="text-right">Remaining</th>
+                            <th class="text-right">Unit price</th>
+                            <th class="text-right">Subtotal</th>
+                            <th class="text-right">Progress</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/50">
+                    <tbody class="divide-y divide-border">
                         <tr
                             v-for="line in purchaseOrder.lines"
                             :key="line.id"
-                            class="hover:bg-muted/20"
+                            class="hover:bg-muted/20 [&>td]:px-3 [&>td]:py-3.5"
                         >
-                            <td class="py-3.5 pr-4">
-                                <div class="font-medium text-foreground">
+                            <td class="min-w-48">
+                                <div
+                                    class="font-medium wrap-break-word text-foreground"
+                                >
                                     {{
                                         line.product?.name ??
                                         `Product #${line.product_id}`
@@ -946,7 +966,7 @@ const lifecycleSteps = computed(() => {
                                     class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                                 >
                                     <span class="font-mono">{{
-                                        line.product?.sku ?? 'N/A'
+                                        line.product?.sku ?? 'No product code'
                                     }}</span>
                                     <span v-if="line.product?.variant">
                                         • {{ line.product.variant }}
@@ -955,7 +975,7 @@ const lifecycleSteps = computed(() => {
                                         • {{ line.product.category }}
                                     </span>
                                     <span v-if="line.product?.unit">
-                                        • per {{ line.product.unit }}
+                                        • Unit: {{ line.product.unit }}
                                     </span>
                                     <span
                                         v-if="
@@ -965,32 +985,38 @@ const lifecycleSteps = computed(() => {
                                                 undefined
                                         "
                                     >
-                                        • Stock on hand:
-                                        <strong class="text-foreground">{{
-                                            line.product.on_hand_qty
-                                        }}</strong>
+                                        • In stock:
+                                        <strong
+                                            class="text-foreground tabular-nums"
+                                            >{{
+                                                line.product.on_hand_qty
+                                            }}</strong
+                                        >
                                     </span>
                                 </div>
                             </td>
-                            <td class="px-3 py-3.5 text-center">
-                                <Badge
-                                    variant="outline"
-                                    class="text-[11px] capitalize"
-                                >
-                                    {{ line.product?.type ?? 'consumable' }}
+                            <td class="text-center">
+                                <Badge variant="outline"
+                                    >{{
+                                        statusLabel(
+                                            line.product?.type ?? 'consumable',
+                                        )
+                                    }}
                                 </Badge>
                             </td>
                             <td
-                                class="px-3 py-3.5 text-right font-mono font-medium"
+                                class="text-right font-mono font-medium whitespace-nowrap tabular-nums"
                             >
                                 {{ line.qty_ordered }}
                             </td>
                             <td
-                                class="px-3 py-3.5 text-right font-mono text-emerald-600 dark:text-emerald-400"
+                                class="text-right font-mono whitespace-nowrap text-status-success tabular-nums"
                             >
                                 {{ line.qty_received }}
                             </td>
-                            <td class="px-3 py-3.5 text-right font-mono">
+                            <td
+                                class="text-right font-mono whitespace-nowrap tabular-nums"
+                            >
                                 <Badge
                                     :variant="
                                         line.qty_remaining === 0
@@ -1002,20 +1028,21 @@ const lifecycleSteps = computed(() => {
                                 </Badge>
                             </td>
                             <td
-                                class="px-3 py-3.5 text-right font-mono text-xs"
+                                class="text-right font-mono text-xs whitespace-nowrap tabular-nums"
                             >
                                 {{ formatMoney(line.unit_price) }}
                             </td>
                             <td
-                                class="px-3 py-3.5 text-right font-mono font-semibold"
+                                class="text-right font-mono font-semibold whitespace-nowrap tabular-nums"
                             >
                                 {{ formatMoney(line.subtotal) }}
                             </td>
-                            <td class="py-3.5 pl-3 text-right">
+                            <td class="text-right">
                                 <div
                                     class="ml-auto flex w-28 flex-col items-end gap-1"
                                 >
-                                    <span class="font-mono text-xs font-medium"
+                                    <span
+                                        class="font-mono text-xs font-medium tabular-nums"
                                         >{{ line.progress_pct }}%</span
                                     >
                                     <div
@@ -1040,11 +1067,13 @@ const lifecycleSteps = computed(() => {
                 <div
                     v-for="line in purchaseOrder.lines"
                     :key="line.id"
-                    class="rounded-xl border border-border/70 bg-background p-4"
+                    class="min-w-0 rounded-lg border border-border bg-background p-3 sm:p-4"
                 >
                     <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="font-medium text-foreground">
+                        <div class="min-w-0 wrap-break-word">
+                            <div
+                                class="font-medium wrap-break-word text-foreground"
+                            >
                                 {{
                                     line.product?.name ??
                                     `Product #${line.product_id}`
@@ -1053,7 +1082,7 @@ const lifecycleSteps = computed(() => {
                             <div
                                 class="mt-0.5 font-mono text-xs text-muted-foreground"
                             >
-                                {{ line.product?.sku ?? 'N/A' }}
+                                {{ line.product?.sku ?? 'No product code' }}
                             </div>
                             <div
                                 v-if="
@@ -1068,18 +1097,20 @@ const lifecycleSteps = computed(() => {
                                         : ''
                                 }}{{
                                     line.product?.unit
-                                        ? `per ${line.product.unit}`
+                                        ? `Unit: ${line.product.unit}`
                                         : ''
                                 }}
                             </div>
                         </div>
-                        <Badge variant="outline" class="capitalize">
-                            {{ line.product?.type ?? 'consumable' }}
+                        <Badge variant="outline"
+                            >{{
+                                statusLabel(line.product?.type ?? 'consumable')
+                            }}
                         </Badge>
                     </div>
 
                     <div
-                        class="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/30 p-2.5 text-center text-xs"
+                        class="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-muted/40 px-1 py-2.5 text-center text-xs wrap-break-word tabular-nums"
                     >
                         <div>
                             <div class="text-muted-foreground">Ordered</div>
@@ -1090,7 +1121,7 @@ const lifecycleSteps = computed(() => {
                         <div>
                             <div class="text-muted-foreground">Received</div>
                             <div
-                                class="font-mono font-semibold text-emerald-600 dark:text-emerald-400"
+                                class="font-mono font-semibold text-status-success"
                             >
                                 {{ line.qty_received }}
                             </div>
@@ -1104,9 +1135,9 @@ const lifecycleSteps = computed(() => {
                     </div>
 
                     <div
-                        class="mt-2.5 flex items-center justify-between text-xs text-muted-foreground"
+                        class="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums"
                     >
-                        <span>{{ formatMoney(line.unit_price) }} / unit</span>
+                        <span>{{ formatMoney(line.unit_price) }} per unit</span>
                         <span class="font-mono font-semibold text-foreground"
                             >Subtotal: {{ formatMoney(line.subtotal) }}</span
                         >
@@ -1122,36 +1153,34 @@ const lifecycleSteps = computed(() => {
                 ['sent', 'partial'].includes(purchaseOrder.status)
             "
             id="po-receive-section"
-            class="rounded-2xl border border-primary/25 bg-card p-5 shadow-xs sm:p-6"
+            class="prism-panel prism-panel-body scroll-mt-20 border-primary/25"
         >
-            <form class="grid gap-5" @submit.prevent="submitReceipt">
+            <form
+                class="grid min-w-0 grid-cols-1 gap-5"
+                @submit.prevent="submitReceipt"
+            >
                 <div
-                    class="flex flex-col gap-3 border-b border-border/60 pb-4 lg:flex-row lg:items-center lg:justify-between"
+                    class="flex flex-col gap-4 border-b border-border pb-4 xl:flex-row xl:items-center xl:justify-between"
                 >
-                    <div class="flex items-start gap-3">
-                        <div
-                            class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                        >
+                    <div class="flex min-w-0 items-start gap-3">
+                        <div class="prism-icon-box">
                             <PackageCheck class="size-5" />
                         </div>
-                        <div>
-                            <h2 class="text-base font-semibold">
-                                Receive delivered items
-                            </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Scan product QR codes, search by SKU/name, or
-                                enter partial/full quantities delivered by the
-                                supplier.
+                        <div class="min-w-0">
+                            <h2 class="prism-section-title">Receive items</h2>
+                            <p class="mt-0.5 text-sm text-muted-foreground">
+                                Enter what the supplier delivered. You can
+                                receive all or only some of the items.
                             </p>
                         </div>
                     </div>
 
-                    <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <div class="prism-actions xl:shrink-0">
                         <QrScannerDialog
-                            button-label="Scan Product QR / SKU"
+                            button-label="Scan QR code"
                             button-size="sm"
-                            title="Scan delivered product"
-                            description="Scan a product label to locate the matching PO line and increment its received quantity."
+                            title="Scan product QR code"
+                            description="Scan a product label to find the item on this order and add 1 to its quantity."
                             :continuous="true"
                             :close-on-scan="false"
                             @scanned="handleProductScanOrQuickMatch"
@@ -1160,36 +1189,34 @@ const lifecycleSteps = computed(() => {
                             type="button"
                             variant="secondary"
                             size="sm"
+                            class="sm:min-h-11"
                             @click="fillAllRemainingQuantities"
                         >
-                            <CheckCheck class="mr-1.5 size-4" />
-                            Receive All Remaining
+                            <CheckCheck class="size-4" />
+                            Fill all remaining
                         </Button>
                         <Button
                             type="button"
                             variant="ghost"
                             size="sm"
+                            class="sm:min-h-11"
                             @click="clearAllReceivingQuantities"
                         >
-                            <RotateCcw class="mr-1.5 size-4" />
-                            Clear
+                            <RotateCcw class="size-4" />Clear entries
                         </Button>
                     </div>
                 </div>
 
                 <!-- Search / Quick SKU Match & Shared Delivery Reference Bar -->
                 <div
-                    class="grid gap-4 rounded-xl border border-border/60 bg-muted/20 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+                    class="grid grid-cols-1 gap-4 rounded-lg border border-border bg-muted/20 p-3 sm:p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"
                 >
-                    <div class="grid gap-1.5">
-                        <Label
-                            for="po-receive-search"
-                            class="text-xs font-semibold"
-                        >
-                            Filter lines or type SKU + Enter to increment
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                        <Label for="po-receive-search" class="font-medium"
+                            >Search items
                         </Label>
-                        <div class="flex gap-2">
-                            <div class="relative flex-1">
+                        <div class="flex flex-col gap-2 sm:flex-row">
+                            <div class="relative min-w-0 sm:flex-1">
                                 <Search
                                     class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                 />
@@ -1197,8 +1224,9 @@ const lifecycleSteps = computed(() => {
                                     id="po-receive-search"
                                     v-model="receiveSearchQuery"
                                     type="search"
-                                    placeholder="Search product name or scan/type SKU…"
-                                    class="bg-background pl-9"
+                                    placeholder="Name or product code"
+                                    aria-describedby="po-receive-search-help"
+                                    class="pl-9"
                                     @keydown.enter.prevent="
                                         handleProductScanOrQuickMatch(
                                             receiveSearchQuery,
@@ -1215,43 +1243,61 @@ const lifecycleSteps = computed(() => {
                                     )
                                 "
                             >
-                                Match +1
-                            </Button>
+                                Find and add 1</Button
+                            >
                         </div>
+                        <p
+                            id="po-receive-search-help"
+                            class="text-xs text-muted-foreground"
+                        >
+                            Enter an exact product code or name and press Enter
+                            to add 1 to its quantity.
+                        </p>
                     </div>
 
-                    <div class="grid gap-1.5">
-                        <Label
-                            for="shared-po-reference"
-                            class="text-xs font-semibold"
-                        >
-                            Default delivery reference &amp; date (applied to
-                            lines)
-                        </Label>
-                        <div
-                            class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_auto]"
-                        >
+                    <div
+                        class="grid min-w-0 grid-cols-1 content-start gap-3 sm:grid-cols-[minmax(0,1fr)_170px] sm:items-end sm:gap-2 lg:grid-cols-[minmax(0,1fr)_170px_auto]"
+                    >
+                        <div class="grid min-w-0 grid-cols-1 gap-1.5">
+                            <Label
+                                for="shared-po-reference"
+                                class="font-medium"
+                            >
+                                Shared reference number
+                            </Label>
                             <Input
                                 id="shared-po-reference"
                                 v-model="sharedReferenceNo"
                                 placeholder="e.g. DR-2026-0041"
-                                class="bg-background"
+                                aria-describedby="shared-po-help"
                             />
+                        </div>
+                        <div class="grid min-w-0 grid-cols-1 gap-1.5">
+                            <Label for="shared-po-date" class="font-medium">
+                                Shared date received
+                            </Label>
                             <Input
                                 id="shared-po-date"
                                 v-model="sharedReceivedAt"
                                 type="date"
-                                aria-label="Default received date"
-                                class="bg-background"
+                                aria-describedby="shared-po-help"
                             />
-                            <Button
-                                type="button"
-                                variant="outline"
-                                @click="applySharedMetadataToAll"
-                            >
-                                Apply to all
-                            </Button>
                         </div>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="sm:col-span-2 lg:col-span-1"
+                            @click="applySharedMetadataToAll"
+                        >
+                            Apply to all items
+                        </Button>
+                        <p
+                            id="shared-po-help"
+                            class="-mt-1 text-xs text-muted-foreground sm:col-span-full sm:mt-0"
+                        >
+                            Items without their own reference number or date
+                            will use these.
+                        </p>
                     </div>
                 </div>
 
@@ -1260,11 +1306,11 @@ const lifecycleSteps = computed(() => {
                     v-if="receiveFeedback"
                     role="status"
                     aria-live="polite"
-                    class="flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium"
+                    class="flex items-start gap-2 rounded-lg border px-3 py-2 text-sm font-medium"
                     :class="{
-                        'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300':
+                        'border-status-success/30 bg-status-success/10 text-status-success':
                             receiveFeedback.type === 'success',
-                        'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300':
+                        'border-status-warning/30 bg-status-warning/10 text-status-warning':
                             receiveFeedback.type === 'warning',
                         'border-primary/30 bg-primary/10 text-primary':
                             receiveFeedback.type === 'info',
@@ -1272,10 +1318,13 @@ const lifecycleSteps = computed(() => {
                 >
                     <AlertCircle
                         v-if="receiveFeedback.type === 'warning'"
-                        class="size-4 shrink-0"
-                    />
-                    <CheckCircle2 v-else class="size-4 shrink-0" />
-                    <span>{{ receiveFeedback.text }}</span>
+                        class="mt-0.5 size-4 shrink-0"
+                    /><CheckCircle2
+                        v-else
+                        class="mt-0.5 size-4 shrink-0"
+                    /><span class="min-w-0 wrap-break-word">{{
+                        receiveFeedback.text
+                    }}</span>
                 </div>
 
                 <InputError :message="receiveErrors.lines" />
@@ -1283,12 +1332,30 @@ const lifecycleSteps = computed(() => {
                 <!-- Per-Line Receiving Cards -->
                 <div class="space-y-3">
                     <div
+                        v-if="filteredReceiveIndices.length === 0"
+                        class="rounded-lg border border-dashed border-border px-4 py-8 text-center text-sm"
+                    >
+                        <p class="font-semibold text-foreground">
+                            No matching items
+                        </p>
+                        <p class="mt-1 text-muted-foreground">
+                            Try a different search or clear it to see all items.
+                        </p>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            class="mt-4"
+                            @click="receiveSearchQuery = ''"
+                            >Clear search</Button
+                        >
+                    </div>
+                    <div
                         v-for="index in filteredReceiveIndices"
                         :key="purchaseOrder.lines[index].id"
-                        class="rounded-xl border p-4 transition"
+                        class="min-w-0 rounded-lg border p-3 transition-colors sm:p-4"
                         :class="
                             purchaseOrder.lines[index].qty_remaining === 0
-                                ? 'border-border/50 bg-muted/20 opacity-70'
+                                ? 'border-border bg-muted/30'
                                 : Number(
                                         receiveForm.lines[index].qty_received ||
                                             0,
@@ -1297,42 +1364,45 @@ const lifecycleSteps = computed(() => {
                                         receiveForm.lines[index].tag_codes_text,
                                     ).length > 0
                                   ? 'border-primary/40 bg-primary/[0.02] shadow-2xs'
-                                  : 'border-border/70 bg-background'
+                                  : 'border-border bg-background'
                         "
                     >
                         <div
-                            class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                            class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between"
                         >
-                            <div>
+                            <div class="min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-semibold">{{
-                                        purchaseOrder.lines[index].product
-                                            ?.name ??
-                                        `Product #${purchaseOrder.lines[index].product_id}`
-                                    }}</span>
+                                    <span
+                                        class="min-w-0 font-semibold wrap-break-word"
+                                        >{{
+                                            purchaseOrder.lines[index].product
+                                                ?.name ??
+                                            `Product #${purchaseOrder.lines[index].product_id}`
+                                        }}</span
+                                    >
                                     <Badge
                                         variant="outline"
-                                        class="font-mono text-xs"
+                                        class="max-w-full font-mono"
+                                        title="Product code"
                                     >
                                         {{
                                             purchaseOrder.lines[index].product
-                                                ?.sku ?? 'N/A'
+                                                ?.sku ?? 'No product code'
                                         }}
                                     </Badge>
-                                    <Badge
-                                        variant="secondary"
-                                        class="text-[11px] capitalize"
-                                    >
-                                        {{
-                                            receiveForm.lines[index]
-                                                .product_type
+                                    <Badge variant="secondary"
+                                        >{{
+                                            statusLabel(
+                                                receiveForm.lines[index]
+                                                    .product_type,
+                                            )
                                         }}
                                     </Badge>
                                 </div>
                             </div>
 
                             <div
-                                class="flex flex-wrap items-center gap-2 text-xs"
+                                class="flex flex-wrap items-center gap-2 text-xs tabular-nums"
                             >
                                 <span class="text-muted-foreground">
                                     Ordered:
@@ -1342,14 +1412,10 @@ const lifecycleSteps = computed(() => {
                                 </span>
                                 <span class="text-muted-foreground">•</span>
                                 <span class="text-muted-foreground">
-                                    Prev. received:
-                                    <strong
-                                        class="text-emerald-600 dark:text-emerald-400"
-                                        >{{
-                                            purchaseOrder.lines[index]
-                                                .qty_received
-                                        }}</strong
-                                    >
+                                    Already received:
+                                    <strong class="text-status-success">{{
+                                        purchaseOrder.lines[index].qty_received
+                                    }}</strong>
                                 </span>
                                 <span class="text-muted-foreground">•</span>
                                 <Badge
@@ -1372,52 +1438,41 @@ const lifecycleSteps = computed(() => {
                             v-if="
                                 purchaseOrder.lines[index].qty_remaining === 0
                             "
-                            class="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                            class="mt-2 flex items-center gap-1.5 text-xs font-medium text-status-success"
                         >
-                            <CheckCircle2 class="size-4" />
-                            <span>
-                                This line item has already been completely
-                                received.
-                            </span>
+                            <CheckCircle2 class="size-4 shrink-0" /><span
+                                >This item has been fully received.</span
+                            >
                         </div>
 
                         <template v-else>
-                            <div class="mt-3.5 grid gap-3 md:grid-cols-4">
+                            <div
+                                class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                            >
                                 <!-- Consumable Quantity Input + Steppers -->
                                 <div
                                     v-if="
                                         receiveForm.lines[index]
                                             .product_type !== 'asset'
                                     "
-                                    class="grid content-start gap-1.5"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5"
                                 >
                                     <div
                                         class="flex items-center justify-between gap-1"
                                     >
                                         <Label
                                             :for="`receive-qty-${index}`"
-                                            class="text-xs font-medium"
+                                            class="text-sm font-medium"
                                         >
-                                            Quantity received
+                                            Quantity to receive
                                         </Label>
-                                        <button
-                                            type="button"
-                                            class="text-[11px] font-semibold text-primary hover:underline"
-                                            @click="fillLineRemaining(index)"
-                                        >
-                                            Max ({{
-                                                purchaseOrder.lines[index]
-                                                    .qty_remaining
-                                            }})
-                                        </button>
                                     </div>
                                     <div class="flex items-center gap-1">
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
-                                            aria-label="Decrease received quantity"
+                                            aria-label="Decrease quantity to receive"
                                             @click="adjustReceiveQty(index, -1)"
                                         >
                                             <Minus class="size-3.5" />
@@ -1435,19 +1490,27 @@ const lifecycleSteps = computed(() => {
                                                     .qty_remaining
                                             "
                                             placeholder="0"
-                                            class="px-2 text-center font-semibold"
+                                            class="px-2 text-center font-semibold tabular-nums"
                                         />
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
-                                            aria-label="Increase received quantity"
+                                            aria-label="Increase quantity to receive"
                                             @click="adjustReceiveQty(index, 1)"
-                                        >
-                                            <Plus class="size-3.5" />
-                                        </Button>
+                                            ><Plus class="size-3.5"
+                                        /></Button>
                                     </div>
+                                    <button
+                                        type="button"
+                                        class="min-h-11 justify-self-start rounded-lg text-left text-xs font-medium text-primary tabular-nums hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
+                                        @click="fillLineRemaining(index)"
+                                    >
+                                        Fill remaining ({{
+                                            purchaseOrder.lines[index]
+                                                .qty_remaining
+                                        }})
+                                    </button>
                                     <p
                                         v-if="
                                             Number(
@@ -1457,12 +1520,14 @@ const lifecycleSteps = computed(() => {
                                             purchaseOrder.lines[index]
                                                 .qty_remaining
                                         "
-                                        class="text-[11px] font-medium text-destructive"
+                                        class="text-xs font-medium text-destructive"
                                     >
-                                        Exceeds remaining quantity ({{
+                                        Enter
+                                        {{
                                             purchaseOrder.lines[index]
                                                 .qty_remaining
-                                        }}).
+                                        }}
+                                        or fewer.
                                     </p>
                                     <InputError
                                         :message="
@@ -1473,12 +1538,14 @@ const lifecycleSteps = computed(() => {
                                     />
                                 </div>
 
-                                <div class="grid content-start gap-1.5">
+                                <div
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5"
+                                >
                                     <Label
                                         :for="`receive-ref-${index}`"
-                                        class="text-xs font-medium"
+                                        class="text-sm font-medium"
                                     >
-                                        Reference no.
+                                        Reference number (optional)
                                     </Label>
                                     <Input
                                         :id="`receive-ref-${index}`"
@@ -1488,7 +1555,7 @@ const lifecycleSteps = computed(() => {
                                         "
                                         :placeholder="
                                             sharedReferenceNo ||
-                                            'DR / invoice no.'
+                                            'Delivery receipt or invoice'
                                         "
                                     />
                                     <InputError
@@ -1500,12 +1567,14 @@ const lifecycleSteps = computed(() => {
                                     />
                                 </div>
 
-                                <div class="grid content-start gap-1.5">
+                                <div
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5"
+                                >
                                     <Label
                                         :for="`receive-date-${index}`"
-                                        class="text-xs font-medium"
+                                        class="text-sm font-medium"
                                     >
-                                        Received date
+                                        Date received (optional)
                                     </Label>
                                     <Input
                                         :id="`receive-date-${index}`"
@@ -1528,11 +1597,11 @@ const lifecycleSteps = computed(() => {
                                         receiveForm.lines[index]
                                             .product_type === 'consumable'
                                     "
-                                    class="grid content-start gap-1.5"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5"
                                 >
                                     <Label
                                         :for="`receive-expiry-${index}`"
-                                        class="text-xs font-medium"
+                                        class="text-sm font-medium"
                                     >
                                         Expiry date (optional)
                                     </Label>
@@ -1559,22 +1628,22 @@ const lifecycleSteps = computed(() => {
                                     receiveForm.lines[index].product_type ===
                                     'asset'
                                 "
-                                class="mt-3 grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3"
+                                class="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:p-4"
                             >
                                 <div
-                                    class="flex flex-wrap items-center justify-between gap-2"
+                                    class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
                                 >
-                                    <div>
+                                    <div class="min-w-0">
                                         <Label
                                             :for="`receive-tags-${index}`"
-                                            class="text-xs font-semibold"
-                                        >
-                                            Asset tag codes (one per line or
-                                            comma-separated)
+                                            class="font-medium"
+                                            >Asset tags
                                         </Label>
                                         <p
-                                            class="text-[11px] text-muted-foreground"
+                                            class="mt-1 text-xs text-muted-foreground tabular-nums"
                                         >
+                                            Enter one asset tag per line, or
+                                            separate them with commas.
                                             {{
                                                 parseTagCodes(
                                                     receiveForm.lines[index]
@@ -1586,13 +1655,13 @@ const lifecycleSteps = computed(() => {
                                                 purchaseOrder.lines[index]
                                                     .qty_remaining
                                             }}
-                                            remaining asset tag(s) entered
+                                            entered.
                                         </p>
                                     </div>
                                     <QrScannerDialog
-                                        button-label="Scan Asset Tags"
-                                        title="Scan asset tag codes"
-                                        description="Scan each serialized asset tag to append it to this purchase order line."
+                                        button-label="Scan asset tags"
+                                        title="Scan asset tags"
+                                        description="Scan one or more asset tags to add them to this item."
                                         :continuous="true"
                                         :close-on-scan="false"
                                         @scanned="
@@ -1607,7 +1676,7 @@ const lifecycleSteps = computed(() => {
                                     "
                                     rows="3"
                                     placeholder="AST-0001&#10;AST-0002"
-                                    class="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+                                    class="prism-field font-mono"
                                 />
                                 <InputError
                                     :message="
@@ -1618,17 +1687,17 @@ const lifecycleSteps = computed(() => {
                                 />
                             </div>
 
-                            <div class="mt-3 grid gap-1.5">
+                            <div class="mt-4 grid grid-cols-1 gap-1.5">
                                 <Label
                                     :for="`receive-notes-${index}`"
-                                    class="text-xs font-medium"
+                                    class="text-sm font-medium"
                                 >
-                                    Line notes (optional)
+                                    Notes (optional)
                                 </Label>
                                 <Input
                                     :id="`receive-notes-${index}`"
                                     v-model="receiveForm.lines[index].notes"
-                                    placeholder="Inspection remarks, lot batch code, or condition notes"
+                                    placeholder="e.g. condition, batch number, or inspection notes"
                                 />
                                 <InputError
                                     :message="
@@ -1642,35 +1711,33 @@ const lifecycleSteps = computed(() => {
 
                 <!-- Submission Footer -->
                 <div
-                    class="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col gap-3 rounded-lg border border-border bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
                 >
-                    <div class="text-xs text-muted-foreground">
-                        Ready to record:
+                    <div class="text-sm text-muted-foreground tabular-nums">
+                        Ready to receive:
                         <strong class="text-foreground"
-                            >{{
-                                pendingReceiptSummary.activeLines
-                            }}
-                            line(s)</strong
+                            >{{ pendingReceiptSummary.activeLines }}
+                            {{
+                                pendingReceiptSummary.activeLines === 1
+                                    ? 'item'
+                                    : 'items'
+                            }}</strong
                         >
-                        totalling
-                        <strong class="text-primary"
-                            >{{
-                                pendingReceiptSummary.totalReceivingNow
-                            }}
-                            unit(s)</strong
-                        >
+                        · Total quantity:
+                        <strong class="text-primary">{{
+                            pendingReceiptSummary.totalReceivingNow
+                        }}</strong>
                     </div>
-
                     <Button
                         type="submit"
                         :disabled="receiveForm.processing"
                         class="w-full sm:w-auto"
                     >
-                        <PackageCheck class="mr-1.5 size-4" />
+                        <PackageCheck class="size-4" />
                         {{
                             receiveForm.processing
-                                ? 'Recording receipt…'
-                                : 'Record receipt'
+                                ? 'Receiving items…'
+                                : 'Receive items'
                         }}
                     </Button>
                 </div>
@@ -1686,36 +1753,38 @@ const lifecycleSteps = computed(() => {
             "
             v-bind="PurchaseOrderController.cancel.form(purchaseOrder.id)"
             v-slot="{ errors, processing }"
-            class="rounded-2xl border border-destructive/30 bg-destructive/5 p-5"
+            class="prism-panel prism-panel-body border-status-danger/30 bg-status-danger/5"
         >
-            <div class="flex items-center gap-2 text-destructive">
-                <XCircle class="size-4" />
-                <h2 class="text-sm font-semibold">Cancel purchase order</h2>
+            <div class="flex items-center gap-2 text-status-danger">
+                <XCircle class="size-4 shrink-0" />
+                <h2 class="prism-section-title text-status-danger">
+                    Cancel purchase order
+                </h2>
             </div>
-            <p class="mt-1 text-xs text-muted-foreground">
-                Provide an audit reason before cancelling this purchase order.
-                Once cancelled, no further items can be received.
+            <p class="mt-2 text-sm text-muted-foreground">
+                Once you cancel this purchase order, you can no longer receive
+                items for it. The supplier is not notified automatically.
             </p>
 
-            <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-start">
-                <div class="flex-1">
-                    <Label for="cancel_reason" class="sr-only">Reason</Label>
+            <div
+                class="mt-4 flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-start"
+            >
+                <div class="grid min-w-0 flex-1 grid-cols-1 gap-1.5">
+                    <Label for="cancel_reason">Reason for cancelling</Label>
                     <Input
                         id="cancel_reason"
                         name="reason"
                         required
-                        placeholder="State why this purchase order is being cancelled…"
-                        class="bg-background"
+                        placeholder="e.g. The items are no longer needed"
                     />
-                    <InputError :message="errors.reason" class="mt-1" />
+                    <InputError :message="errors.reason" />
                 </div>
                 <Button
                     type="submit"
                     variant="destructive"
                     :disabled="processing"
-                    class="shrink-0"
-                >
-                    Cancel purchase order
+                    class="sm:mt-6.5"
+                    >{{ processing ? 'Cancelling…' : 'Cancel purchase order' }}
                 </Button>
             </div>
         </Form>

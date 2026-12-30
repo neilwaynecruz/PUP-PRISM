@@ -58,7 +58,7 @@ class BatchReceiveStockRequest extends FormRequest
 
             if (! $product) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.sku" => "Product with SKU {$sku} not found.",
+                    "lines.{$index}.sku" => "No product matches product code {$sku}.",
                 ]);
             }
 
@@ -67,7 +67,7 @@ class BatchReceiveStockRequest extends FormRequest
 
                 if ($qty === null || $qty < 1) {
                     throw ValidationException::withMessages([
-                        "lines.{$index}.qty" => 'Quantity is required for consumable products.',
+                        "lines.{$index}.qty" => 'Enter a quantity for supplies.',
                     ]);
                 }
 
@@ -86,7 +86,7 @@ class BatchReceiveStockRequest extends FormRequest
 
                 if (empty($rawTagCodes)) {
                     throw ValidationException::withMessages([
-                        "lines.{$index}.tag_codes" => 'At least one asset tag code is required for asset products.',
+                        "lines.{$index}.tag_codes" => 'Enter at least one asset tag.',
                     ]);
                 }
 
@@ -96,13 +96,13 @@ class BatchReceiveStockRequest extends FormRequest
 
                     if ($tagCode === '') {
                         throw ValidationException::withMessages([
-                            "lines.{$index}.tag_codes.{$tagIndex}" => __('Asset tag codes cannot be blank.'),
+                            "lines.{$index}.tag_codes.{$tagIndex}" => __('Asset tags cannot be blank.'),
                         ]);
                     }
 
                     if (isset($seenTagCodes[$tagCode])) {
                         throw ValidationException::withMessages([
-                            "lines.{$index}.tag_codes.{$tagIndex}" => __('Duplicate asset tag code :tag in the submitted batch.', ['tag' => $tagCode]),
+                            "lines.{$index}.tag_codes.{$tagIndex}" => __('Asset tag :tag is entered more than once.', ['tag' => $tagCode]),
                         ]);
                     }
 
@@ -119,7 +119,7 @@ class BatchReceiveStockRequest extends FormRequest
                     if ($serial !== null) {
                         if (isset($seenSerialNumbers[$serial])) {
                             throw ValidationException::withMessages([
-                                "lines.{$index}.serial_numbers.{$serialIndex}" => __('Duplicate serial number :serial in the submitted batch.', ['serial' => $serial]),
+                                "lines.{$index}.serial_numbers.{$serialIndex}" => __('Serial number :serial is entered more than once.', ['serial' => $serial]),
                             ]);
                         }
 

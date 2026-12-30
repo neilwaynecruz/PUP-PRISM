@@ -38,7 +38,7 @@ test('SMTP acceptance is tracked without a Resend header and repeated jobs do no
     expect($calls)->toBe(1)->and(EmailDelivery::query()->sole()->status)->toBe('accepted')
         ->and(EmailDelivery::query()->sole()->provider_id)->toStartWith('smtp:');
     $check = collect(app(SystemHealthService::class)->report()['checks'])->firstWhere('key', 'email');
-    expect(json_encode($check))->toContain('Accepted by transport (not proof of delivery)')->not->toContain('Synthetic message');
+    expect(json_encode($check))->toContain('Accepted by mail server (delivery not confirmed)')->not->toContain('Synthetic message');
 });
 
 test('SMTP rejects permanent errors and retries only explicit temporary rejections', function (int $code, string $category, bool $permanent) {

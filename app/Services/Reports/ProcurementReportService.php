@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Models\PurchaseOrder;
+use App\Models\Supplier;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -12,15 +13,18 @@ class ProcurementReportService extends AbstractTableReportService
 {
     public function build(Request $request): TableReport
     {
+        $validated = $this->validateReportFilters($request, ['date_from', 'date_to']);
         $status = $request->string('status')->trim()->toString();
-        $dateFrom = $request->string('date_from')->trim()->toString();
-        $dateTo = $request->string('date_to')->trim()->toString();
+        $supplierId = $request->integer('supplier_id') ?: null;
+        $dateFrom = $validated['date_from'] ?? null;
+        $dateTo = $validated['date_to'] ?? null;
 
         $query = PurchaseOrder::query()
             ->with(['supplier:id,name', 'lines.product:id,sku,name,category_id', 'lines.product.category:id,name'])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($dateFrom !== '', fn ($query) => $query->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo !== '', fn ($query) => $query->whereDate('created_at', '<=', $dateTo))
+            ->when($supplierId !== null, fn ($query) => $query->where('supplier_id', $supplierId))
+            ->when($dateFrom !== null, fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== null, fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->orderByDesc('created_at');
 
         $rows = (function () use ($query) {
@@ -46,23 +50,24 @@ class ProcurementReportService extends AbstractTableReportService
             title: 'Procurement Report',
             filenameBase: 'procurement-report',
             filters: $this->normalizeFilters([
-                'Status' => $status !== '' ? $status : 'All',
-                'Date from' => $dateFrom !== '' ? $dateFrom : null,
-                'Date to' => $dateTo !== '' ? $dateTo : null,
+                'Status' => $status !== '' ? ucfirst(str_replace('_', ' ', $status)) : 'All',
+                'Supplier' => $supplierId !== null ? Supplier::query()->whereKey($supplierId)->value('name') : null,
+                'Date from' => $dateFrom,
+                'Date to' => $dateTo,
             ]),
             columns: [
-                'reference_no' => 'PO reference',
+                'reference_no' => 'PO Number',
                 'status' => 'Status',
                 'supplier' => 'Supplier',
-                'created_at' => 'Created at',
-                'received_at' => 'Received at',
+                'created_at' => 'Order Date',
+                'received_at' => 'Date Received',
                 'category' => 'Category',
-                'product_sku' => 'Product SKU',
-                'product_name' => 'Product name',
-                'qty_ordered' => 'Qty ordered',
-                'qty_received' => 'Qty received',
-                'unit_price' => 'Unit price',
-                'subtotal' => 'Line total',
+                'product_sku' => 'Item Code (SKU)',
+                'product_name' => 'Item Name',
+                'qty_ordered' => 'Qty Ordered',
+                'qty_received' => 'Qty Received',
+                'unit_price' => 'Unit Price (PHP)',
+                'subtotal' => 'Line Total (PHP)',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),
@@ -77,7 +82,7 @@ class ProcurementReportService extends AbstractTableReportService
     {
         return [
             'reference_no' => $purchaseOrder->po_number ?? (string) $purchaseOrder->id,
-            'status' => $purchaseOrder->status->value,
+            'status' => $purchaseOrder->status->label(),
             'supplier' => $purchaseOrder->supplier->name ?? '',
             'created_at' => optional($purchaseOrder->created_at)?->format('Y-m-d H:i:s T') ?? '',
             'received_at' => $purchaseOrder->received_at !== null
@@ -88,8 +93,8 @@ class ProcurementReportService extends AbstractTableReportService
             'product_name' => $line?->product->name ?? '',
             'qty_ordered' => $line->qty_ordered ?? '',
             'qty_received' => $line->qty_received ?? '',
-            'unit_price' => isset($line->unit_price) ? (float) $line->unit_price : null,
-            'subtotal' => isset($line->subtotal) ? (float) $line->subtotal : null,
+            'unit_price' => isset($line->unit_price) ? '₱'.number_format((float) $line->unit_price, 2) : '',
+            'subtotal' => isset($line->subtotal) ? '₱'.number_format((float) $line->subtotal, 2) : '',
         ];
     }
 }

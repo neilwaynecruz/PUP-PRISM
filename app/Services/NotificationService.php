@@ -121,17 +121,43 @@ class NotificationService
      */
     public function lowStockAlert(Product $product, int $currentStock): void
     {
+        $this->lowStockAlertsBatch([
+            ['product' => $product, 'current_stock' => $currentStock],
+        ]);
+    }
+
+    /**
+     * Send low-stock alerts for a batch of products without repeated recipient lookups.
+     *
+     * @param  array<int, array{product: Product, current_stock: int}>  $items
+     */
+    public function lowStockAlertsBatch(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
         $recipients = $this->usersWithRoles(['Admin', 'Supply Head']);
 
         if ($recipients->isEmpty()) {
             return;
         }
 
-        $this->notifyUsers(
-            $recipients,
-            new LowStockAlertNotification($product, $currentStock),
-            NotificationEventType::LowStock->value,
-        );
+        $eventType = NotificationEventType::LowStock->value;
+        $eligibleRecipients = $recipients
+            ->filter(fn (User $user): bool => $this->shouldDeliverToUser($user, $eventType))
+            ->values();
+
+        if ($eligibleRecipients->isEmpty()) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            NotificationFacade::send(
+                $eligibleRecipients,
+                new LowStockAlertNotification($item['product'], $item['current_stock']),
+            );
+        }
     }
 
     /**
@@ -139,17 +165,43 @@ class NotificationService
      */
     public function expiringStockAlert(StockLot $lot, int $daysUntilExpiration): void
     {
+        $this->expiringStockAlertsBatch([
+            ['lot' => $lot, 'days_until_expiration' => $daysUntilExpiration],
+        ]);
+    }
+
+    /**
+     * Send expiring-stock alerts for a batch of stock lots without repeated recipient lookups.
+     *
+     * @param  array<int, array{lot: StockLot, days_until_expiration: int}>  $items
+     */
+    public function expiringStockAlertsBatch(array $items): void
+    {
+        if ($items === []) {
+            return;
+        }
+
         $recipients = $this->usersWithRoles(['Admin', 'Supply Head']);
 
         if ($recipients->isEmpty()) {
             return;
         }
 
-        $this->notifyUsers(
-            $recipients,
-            new ExpiringStockAlertNotification($lot, $daysUntilExpiration),
-            NotificationEventType::ExpiringStock->value,
-        );
+        $eventType = NotificationEventType::ExpiringStock->value;
+        $eligibleRecipients = $recipients
+            ->filter(fn (User $user): bool => $this->shouldDeliverToUser($user, $eventType))
+            ->values();
+
+        if ($eligibleRecipients->isEmpty()) {
+            return;
+        }
+
+        foreach ($items as $item) {
+            NotificationFacade::send(
+                $eligibleRecipients,
+                new ExpiringStockAlertNotification($item['lot'], $item['days_until_expiration']),
+            );
+        }
     }
 
     /**

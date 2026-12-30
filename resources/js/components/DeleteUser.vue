@@ -22,25 +22,31 @@ const passwordInput = useTemplateRef('passwordInput');
 </script>
 
 <template>
-    <div class="space-y-6">
+    <div class="flex max-w-2xl min-w-0 flex-col gap-6">
         <Heading
             variant="small"
             :level="2"
             title="Delete account"
-            description="Delete your account and all of its resources"
+            description="Permanently remove your PRISM account."
         />
         <div
-            class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10"
+            class="prism-panel prism-panel-body flex flex-col gap-4 border-status-danger/30 bg-status-danger/5"
         >
-            <div class="relative space-y-0.5 text-red-600 dark:text-red-100">
-                <p class="font-medium">Warning</p>
-                <p class="text-sm">
-                    Please proceed with caution, this cannot be undone.
+            <div class="flex flex-col gap-1">
+                <p class="font-medium text-status-danger">
+                    This cannot be undone
+                </p>
+                <p class="text-sm text-foreground">
+                    Deleting your account removes your access to PRISM right
+                    away.
                 </p>
             </div>
             <Dialog>
                 <DialogTrigger as-child>
-                    <Button variant="destructive" data-test="delete-user-button"
+                    <Button
+                        variant="destructive"
+                        class="w-full sm:w-fit"
+                        data-test="delete-user-button"
                         >Delete account</Button
                     >
                 </DialogTrigger>
@@ -49,35 +55,28 @@ const passwordInput = useTemplateRef('passwordInput');
                         v-bind="ProfileController.destroy.form()"
                         reset-on-success
                         @error="() => passwordInput?.focus()"
-                        :options="{
-                            preserveScroll: true,
-                        }"
-                        class="space-y-6"
+                        :options="{ preserveScroll: true }"
+                        class="flex min-w-0 flex-col gap-6"
                         v-slot="{ errors, processing, reset, clearErrors }"
                     >
-                        <DialogHeader class="space-y-3">
+                        <DialogHeader>
                             <DialogTitle
-                                >Are you sure you want to delete your
-                                account?</DialogTitle
+                                >Delete your account permanently?</DialogTitle
                             >
                             <DialogDescription>
-                                Once your account is deleted, all of its
-                                resources and data will also be permanently
-                                deleted. Please enter your password to confirm
-                                you would like to permanently delete your
-                                account.
+                                You will be signed out and will lose access to
+                                this account. This cannot be undone. Enter your
+                                password to confirm.
                             </DialogDescription>
                         </DialogHeader>
 
-                        <div class="grid gap-2">
-                            <Label for="password" class="sr-only"
-                                >Password</Label
-                            >
+                        <div class="grid grid-cols-1 gap-2">
+                            <Label for="password">Password</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
                                 ref="passwordInput"
-                                placeholder="Password"
+                                placeholder="Enter your password"
                             />
                             <InputError :message="errors.password" />
                         </div>
@@ -103,7 +102,11 @@ const passwordInput = useTemplateRef('passwordInput');
                                 :disabled="processing"
                                 data-test="confirm-delete-user-button"
                             >
-                                Delete account
+                                {{
+                                    processing
+                                        ? 'Deleting…'
+                                        : 'Delete permanently'
+                                }}
                             </Button>
                         </DialogFooter>
                     </Form>

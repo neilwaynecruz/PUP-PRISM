@@ -1,0 +1,204 @@
+.fc {
+    --fc-border-color: color-mix(in srgb, var(--color-border) 80%, transparent);
+    --fc-button-bg-color: var(--color-primary);
+    --fc-button-border-color: var(--color-primary);
+    --fc-button-hover-bg-color: color-mix(
+        in srgb,
+        var(--color-primary) 90%,
+        white
+    );
+    --fc-button-hover-border-color: color-mix(
+        in srgb,
+        var(--color-primary) 90%,
+        white
+    );
+    --fc-button-active-bg-color: color-mix(
+        in srgb,
+        var(--color-primary) 85%,
+        black
+    );
+    --fc-button-active-border-color: color-mix(
+        in srgb,
+        var(--color-primary) 85%,
+        black
+    );
+    --fc-page-bg-color: transparent;
+    --fc-neutral-bg-color: color-mix(
+        in srgb,
+        var(--color-muted) 50%,
+        transparent
+    );
+    --fc-list-event-hover-bg-color: color-mix(
+        in srgb,
+        var(--color-accent) 60%,
+        transparent
+    );
+    --fc-event-bg-color: var(--color-primary);
+    --fc-event-border-color: var(--color-primary);
+    --fc-event-text-color: var(--color-primary-foreground);
+    --fc-today-bg-color: color-mix(
+        in srgb,
+        var(--color-primary) 8%,
+        transparent
+    );
+    min-width: 0;
+    max-width: 100%;
+}
+
+.dark .fc {
+    --fc-today-bg-color: color-mix(
+        in srgb,
+        var(--color-primary) 12%,
+        transparent
+    );
+}
+
+.fc .fc-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+    .fc .fc-toolbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}
+
+.fc .fc-toolbar-title {
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+}
+
+@media (min-width: 640px) {
+    .fc .fc-toolbar-title {
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+    }
+}
+
+.fc .fc-button {
+    border-radius: 0.5rem;
+    border: none;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    box-shadow: none;
+    transition:
+        color 150ms,
+        background-color 150ms,
+        border-color 150ms;
+}
+
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+    box-shadow: inset 0 2px 4px 0 rgb(0 0 0 / 0.05);
+}
+
+.fc .fc-toolbar.fc-header-toolbar {
+    flex-wrap: wrap;
+}
+
+.fc .fc-toolbar-chunk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+
+.fc .fc-daygrid-day-frame {
+    min-height: 5rem;
+}
+
+@media (min-width: 640px) {
+    .fc .fc-daygrid-day-frame {
+        min-height: 7rem;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .fc .fc-button {
+        min-height: 2.75rem;
+    }
+
+    .fc .fc-col-header-cell-cushion,
+    .fc .fc-daygrid-day-number {
+        padding: 0.25rem;
+    }
+}
+
+.fc .fc-daygrid-event {
+    border-radius: 0.375rem;
+    padding: 0.125rem 0.375rem;
+    font-size: 11px;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+}
+
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number {
+    padding: 0.5rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+}
+
+@media (min-width: 640px) {
+    .fc .fc-col-header-cell-cushion,
+    .fc .fc-daygrid-day-number {
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+    }
+}
+
+.fc .fc-day-today {
+    background-color: color-mix(in srgb, var(--color-primary) 5%, transparent);
+}
+
+.fc .fc-daygrid-day-top {
+    padding-bottom: 0.25rem;
+}
+
+.fc .fc-scrollgrid-section-header th {
+    background-color: color-mix(in srgb, var(--color-muted) 50%, transparent);
+}
+
+.fc .fc-day-other .fc-daygrid-day-top {
+    opacity: 0.4;
+}
+
+.fc .fc-daygrid-day-number {
+    color: var(--color-foreground);
+}
+
+.fc .fc-col-header-cell-cushion {
+    color: var(--color-muted-foreground);
+}
+
+.fc .fc-scrollgrid {
+    border-color: color-mix(in srgb, var(--color-border) 60%, transparent);
+}
+
+.fc .fc-scrollgrid-section-body td,
+.fc .fc-scrollgrid-section-header th {
+    border-color: color-mix(in srgb, var(--color-border) 40%, transparent);
+}
+
+.fc .fc-daygrid-day {
+    transition: background-color 150ms;
+}
+
+.fc .fc-daygrid-day:hover {
+    background-color: color-mix(in srgb, var(--color-muted) 40%, transparent);
+}
+
+.fc .fc-day-today .fc-daygrid-day-number {
+    font-weight: 600;
+    color: var(--color-primary);
+}

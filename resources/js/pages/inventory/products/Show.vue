@@ -16,6 +16,7 @@ import Heading from '@/components/Heading.vue';
 import ProductForecastPanel from '@/components/inventory/ProductForecastPanel.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import { formatPhilippinePeso } from '@/lib/utils';
 import {
     edit as productsEdit,
@@ -103,9 +104,8 @@ defineOptions({
     name: 'InventoryProductShowPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: productsIndex() },
             { title: 'Products', href: productsIndex() },
-            { title: 'View', href: productsIndex() },
+            { title: 'Details', href: productsIndex() },
         ],
     },
 });
@@ -149,102 +149,127 @@ function stockToneClass(): string {
     const label = stockLabel();
 
     if (label === 'Out of stock') {
-        return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300';
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
     }
 
     if (label === 'Low stock') {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300';
+        return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
     }
 
-    return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300';
+    return 'border-status-success/25 bg-status-success/10 text-status-success';
+}
+
+const movementLabels: Record<string, string> = {
+    receive: 'Received',
+    issue: 'Released',
+    transfer: 'Transferred',
+    return: 'Returned',
+    condemn: 'For disposal',
+    dispose: 'Disposed',
+    adjustment: 'Adjusted',
+    cycle_count: 'Counted',
+};
+
+function movementLabel(type: string): string {
+    return movementLabels[type] ?? statusLabel(type);
+}
+
+function movementToneClass(type: string): string {
+    if (type === 'receive') {
+        return 'border-status-success/25 bg-status-success/10 text-status-success';
+    }
+
+    if (type === 'issue') {
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
+    }
+
+    return 'border-border bg-muted text-muted-foreground';
+}
+
+function movementSourceLabel(source: string): string {
+    const labels: Record<string, string> = {
+        'Requisition issuance': 'Request',
+        'Inventory update': 'Stock update',
+    };
+
+    return labels[source] ?? source;
 }
 </script>
 
 <template>
     <Head :title="product.name" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="product-show-page"
-    >
+    <div class="prism-page" data-testid="product-show-page">
         <!-- Trashed Banner -->
         <div
             v-if="isDeleted"
-            class="flex flex-col gap-3 rounded-xl border border-rose-500/30 bg-rose-50/60 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-rose-900/60 dark:bg-rose-950/40"
+            class="flex flex-col gap-3 rounded-xl border border-status-danger/30 bg-status-danger/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
-            <div class="flex items-center gap-3">
-                <Trash2
-                    class="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400"
-                />
-                <div>
-                    <span
-                        class="font-semibold text-rose-900 dark:text-rose-200"
+            <div class="flex min-w-0 items-start gap-3">
+                <Trash2 class="mt-0.5 size-5 shrink-0 text-status-danger" />
+                <div class="min-w-0">
+                    <span class="font-semibold text-foreground"
+                        >This product is in the trash.</span
                     >
-                        This product is currently in the trash.
-                    </span>
-                    <p class="text-xs text-rose-700/80 dark:text-rose-300/80">
-                        It has been soft-deleted and is hidden from standard
-                        requisitioning and receiving catalogs.
+                    <p class="mt-0.5 text-sm text-foreground">
+                        It's hidden from your product list and can't be selected
+                        for requests or receiving.
                     </p>
                 </div>
             </div>
-
-            <Button
-                variant="outline"
-                size="sm"
-                as-child
-                class="border-rose-300 bg-white text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:border-rose-800 dark:bg-rose-900/40 dark:text-rose-200"
-            >
+            <Button variant="outline" as-child>
                 <Link :href="productsTrash.url()">
-                    <span>Manage in Trash</span>
+                    <span>View deleted products</span>
                 </Link>
             </Button>
         </div>
 
         <!-- Page Header & Action Controls -->
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1.5">
+        <div class="prism-page-header">
+            <div class="min-w-0 space-y-3 wrap-break-word">
                 <Heading
                     variant="small"
                     :title="product.name"
-                    :description="`SKU: ${product.sku}`"
+                    :description="
+                        product.type === 'consumable'
+                            ? 'Review this product\'s details, stock level, and stock history.'
+                            : 'Review this product\'s details and how many assets you have.'
+                    "
                 />
-
-                <div class="flex flex-wrap items-center gap-2 pt-1">
-                    <AdminCodeBadge :value="product.sku" />
-
+                <div class="flex flex-wrap items-center gap-2">
+                    <AdminCodeBadge
+                        :value="product.sku"
+                        class="max-w-full break-all"
+                    />
                     <span
-                        class="inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-xs font-semibold tracking-wider uppercase"
+                        class="prism-pill"
                         :class="
                             product.type === 'consumable'
-                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                                ? 'border-border bg-muted text-foreground'
+                                : 'border-status-info/25 bg-status-info/10 text-status-info'
                         "
                     >
                         <Boxes
                             v-if="product.type === 'consumable'"
-                            class="h-3.5 w-3.5"
+                            class="size-3.5"
                         />
-                        <Tag v-else class="h-3.5 w-3.5" />
-                        {{ product.type }}
+                        <Tag v-else class="size-3.5" />
+                        {{ statusLabel(product.type) }}
                     </span>
-
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+                        class="prism-pill"
                         :class="
                             product.is_active
-                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-muted text-muted-foreground'
+                                ? 'border-status-success/25 bg-status-success/10 text-status-success'
+                                : 'border-border bg-muted text-muted-foreground'
                         "
                     >
                         <span
-                            class="h-1.5 w-1.5 rounded-full"
+                            class="size-1.5 rounded-full"
                             :class="
                                 product.is_active
-                                    ? 'bg-emerald-500'
-                                    : 'bg-muted-foreground/40'
+                                    ? 'bg-status-success'
+                                    : 'bg-muted-foreground'
                             "
                         />
                         {{ product.is_active ? 'Active' : 'Inactive' }}
@@ -253,463 +278,445 @@ function stockToneClass(): string {
             </div>
 
             <!-- Action Buttons -->
-            <div class="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-lg text-xs"
-                >
+            <div class="prism-actions">
+                <Button variant="outline" as-child>
                     <Link :href="productsIndex()">
-                        <ArrowLeft class="h-3.5 w-3.5" />
-                        <span>Catalog</span>
+                        <ArrowLeft />
+                        <span>Back to products</span>
                     </Link>
                 </Button>
-
-                <Button
-                    v-if="can.printLabel"
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-lg text-xs"
-                >
+                <Button v-if="can.printLabel" variant="outline" as-child>
                     <Link :href="productLabel(product.id)">
-                        <Printer class="h-3.5 w-3.5 text-primary" />
+                        <Printer class="text-primary" />
                         <span>Print label</span>
                     </Link>
                 </Button>
-
                 <Button
                     v-if="can.edit"
                     as-child
-                    size="sm"
                     data-test="show-edit-product-button"
                     data-testid="show-edit-product-button"
-                    class="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold shadow-xs"
                 >
                     <Link :href="productsEdit(product.id)">
-                        <Pencil class="h-3.5 w-3.5" />
-                        <span>Edit product</span>
+                        <Pencil />
+                        <span>Edit</span>
                     </Link>
                 </Button>
             </div>
         </div>
 
-        <!-- Cohesive Information Cards -->
-        <div class="grid gap-6 lg:grid-cols-3">
-            <!-- Card 1: Overview & Classification -->
+        <!-- Information Cards -->
+        <div
+            class="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2 xl:grid-cols-3"
+        >
             <div
-                class="flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/2 dark:border-border/60 dark:bg-card/90 dark:ring-white/3"
+                class="prism-panel flex flex-col overflow-hidden lg:row-span-2 xl:row-span-1"
             >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
-                    <div class="flex items-center gap-2">
-                        <Tag class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            Classification
-                        </h2>
-                    </div>
+                <div
+                    class="flex items-center gap-2 border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
+                    <Tag class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">Details</h2>
                 </div>
-
-                <div class="grid divide-y divide-border/40 p-5 pt-1 text-sm">
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Product Type</span
+                <div
+                    class="grid grid-cols-1 divide-y divide-border px-4 py-1 text-sm sm:px-6 sm:py-2"
+                >
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Product code</span
                         >
-                        <span class="font-medium text-foreground capitalize">{{
-                            product.type
-                        }}</span>
-                    </div>
-
-                    <div class="flex items-center justify-between gap-4 py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Unit of measurement</span
+                        <span
+                            class="min-w-0 text-right font-mono font-medium wrap-break-word text-foreground"
+                            >{{ product.sku }}</span
                         >
-                        <span class="text-right font-medium text-foreground">{{
-                            product.unit_of_measurement
-                                ? `${product.unit_of_measurement.name} (${product.unit_of_measurement.abbreviation})`
-                                : 'Not specified'
-                        }}</span>
                     </div>
-
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Product type</span
+                        >
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{ statusLabel(product.type) }}</span
+                        >
+                    </div>
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground">Unit</span>
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{
+                                product.unit_of_measurement
+                                    ? `${product.unit_of_measurement.name} (${product.unit_of_measurement.abbreviation})`
+                                    : 'Not specified'
+                            }}</span
+                        >
+                    </div>
                     <div
                         v-if="product.variant"
-                        class="flex items-center justify-between gap-4 py-2.5"
+                        class="flex items-start justify-between gap-4 py-3"
                     >
-                        <span class="text-xs text-muted-foreground"
+                        <span class="shrink-0 text-muted-foreground"
                             >Variant</span
                         >
-                        <span class="text-right font-medium text-foreground">{{
-                            product.variant
-                        }}</span>
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{ product.variant }}</span
+                        >
                     </div>
-
                     <div
                         v-if="product.brand || product.model"
-                        class="flex items-center justify-between gap-4 py-2.5"
+                        class="flex items-start justify-between gap-4 py-3"
                     >
-                        <span class="text-xs text-muted-foreground"
-                            >Brand / model</span
+                        <span class="shrink-0 text-muted-foreground"
+                            >Brand and model</span
                         >
-                        <span class="text-right font-medium text-foreground">{{
-                            [product.brand, product.model]
-                                .filter(Boolean)
-                                .join(' · ')
-                        }}</span>
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{
+                                [product.brand, product.model]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                            }}</span
+                        >
                     </div>
-
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
                             >Category</span
                         >
-                        <span class="font-medium text-foreground">{{
-                            product.category ?? 'Not assigned'
-                        }}</span>
-                    </div>
-
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Origin</span
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{ product.category ?? 'Not specified' }}</span
                         >
-                        <span class="font-medium text-foreground">{{
-                            product.origin ?? 'Not specified'
-                        }}</span>
                     </div>
-
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Catalog Status</span
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Source</span
                         >
-                        <span class="font-medium text-foreground">{{
-                            product.is_active ? 'Active' : 'Inactive'
-                        }}</span>
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{ product.origin ?? 'Not specified' }}</span
+                        >
+                    </div>
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Status</span
+                        >
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{
+                                product.is_active ? 'Active' : 'Inactive'
+                            }}</span
+                        >
                     </div>
                 </div>
             </div>
 
-            <!-- Card 2: Inventory & Stock Status -->
-            <div
-                class="flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/2 dark:border-border/60 dark:bg-card/90 dark:ring-white/3"
-            >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
-                    <div class="flex items-center gap-2">
-                        <Package class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            {{
-                                product.type === 'consumable'
-                                    ? 'Inventory Status'
-                                    : 'Asset Register'
-                            }}
-                        </h2>
-                    </div>
+            <div class="prism-panel flex flex-col overflow-hidden">
+                <div
+                    class="flex items-center gap-2 border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
+                    <Package class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">
+                        {{ product.type === 'consumable' ? 'Stock' : 'Assets' }}
+                    </h2>
                 </div>
-
                 <div
                     v-if="product.type === 'consumable'"
-                    class="flex flex-1 flex-col justify-between p-5"
+                    class="prism-panel-body flex flex-1 flex-col justify-between gap-4"
                 >
-                    <div>
-                        <div class="text-xs text-muted-foreground">
-                            Stock Status
-                        </div>
-                        <div class="mt-2 flex items-baseline gap-3">
-                            <span
-                                class="font-mono text-3xl font-bold tracking-tight text-foreground"
-                                data-testid="product-on-hand-value"
-                            >
-                                <span
-                                    class="font-sans text-xs font-medium text-muted-foreground"
-                                    >On hand: </span
-                                >{{ product.on_hand_qty ?? 0 }}
-                            </span>
-                            <span
-                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                                :class="stockToneClass()"
-                            >
-                                {{ stockLabel() }}
-                            </span>
-                        </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span
+                            class="text-3xl font-semibold tracking-tight text-foreground tabular-nums"
+                            data-testid="product-on-hand-value"
+                            ><span
+                                class="block text-sm font-normal tracking-normal text-muted-foreground"
+                                >In stock<span class="sr-only">: </span></span
+                            >{{ product.on_hand_qty ?? 0 }}</span
+                        >
+                        <span
+                            class="prism-pill self-end"
+                            :class="stockToneClass()"
+                            >{{ stockLabel() }}</span
+                        >
                     </div>
-
-                    <div class="mt-4 border-t border-border/40 pt-3">
-                        <div class="flex items-center justify-between text-xs">
+                    <div class="border-t border-border pt-4">
+                        <div
+                            class="flex items-center justify-between gap-4 text-sm"
+                        >
                             <span class="text-muted-foreground"
-                                >Reorder Threshold</span
+                                >Reorder level</span
                             >
                             <span
-                                class="font-mono font-semibold text-foreground"
+                                class="font-semibold text-foreground tabular-nums"
                                 data-testid="product-reorder-threshold-value"
                             >
                                 {{ product.reorder_threshold ?? 0 }} units
                             </span>
                         </div>
-                        <p class="mt-1 text-[11px] text-muted-foreground">
-                            Alert triggered when available inventory is at or
-                            below this number.
+                        <p class="mt-1 text-xs text-muted-foreground">
+                            PRISM marks this supply as low stock when available
+                            stock is at or below this number.
                         </p>
                     </div>
                 </div>
-
-                <div v-else class="flex flex-1 flex-col justify-between p-5">
+                <div
+                    v-else
+                    class="prism-panel-body flex flex-1 flex-col justify-between gap-4"
+                >
                     <div>
-                        <div class="text-xs text-muted-foreground">
-                            Registered Assets
+                        <div class="text-sm text-muted-foreground">
+                            Total assets
                         </div>
-                        <div class="mt-2 flex items-baseline gap-2">
+                        <div class="mt-2 flex flex-wrap items-baseline gap-2">
                             <span
-                                class="font-mono text-3xl font-bold tracking-tight text-foreground"
+                                class="text-3xl font-semibold tracking-tight text-foreground tabular-nums"
                                 data-testid="product-assets-count-value"
                             >
                                 {{ product.assets_count }}
                             </span>
                             <span
                                 class="text-sm font-medium text-muted-foreground"
-                                >individual items</span
+                                >{{
+                                    product.assets_count === 1
+                                        ? 'asset'
+                                        : 'assets'
+                                }}</span
                             >
                         </div>
                     </div>
-
                     <div
-                        class="mt-4 border-t border-border/40 pt-3 text-xs text-muted-foreground"
+                        class="border-t border-border pt-4 text-sm text-muted-foreground"
                     >
-                        Individual assets are tracked by property identifier and
-                        custodian assignment.
+                        Each asset has its own asset tag and can be assigned to
+                        a person responsible.
                     </div>
                 </div>
             </div>
 
-            <!-- Card 3: Procurement & Replenishment -->
-            <div
-                class="flex flex-col overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/2 dark:border-border/60 dark:bg-card/90 dark:ring-white/3"
-            >
-                <div class="border-b border-border/60 bg-muted/30 px-5 py-3.5">
-                    <div class="flex items-center gap-2">
-                        <Building2 class="h-4 w-4 text-primary" />
-                        <h2 class="text-sm font-semibold text-foreground">
-                            Procurement
-                        </h2>
-                    </div>
+            <div class="prism-panel flex flex-col overflow-hidden">
+                <div
+                    class="flex items-center gap-2 border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
+                >
+                    <Building2 class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">Purchasing</h2>
                 </div>
-
-                <div class="grid divide-y divide-border/40 p-5 pt-1 text-sm">
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Preferred Supplier</span
+                <div
+                    class="grid grid-cols-1 divide-y divide-border px-4 py-1 text-sm sm:px-6 sm:py-2"
+                >
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Preferred supplier</span
                         >
-                        <span class="font-medium text-foreground">{{
-                            product.supplier ?? 'No preferred supplier recorded'
-                        }}</span>
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                            >{{ product.supplier ?? 'Not specified' }}</span
+                        >
                     </div>
-
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Lead Time</span
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Delivery time</span
                         >
-                        <span class="font-medium text-foreground">
-                            {{
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                            >{{
                                 product.lead_time_days !== null
                                     ? `${product.lead_time_days} ${product.lead_time_days === 1 ? 'day' : 'days'}`
                                     : 'Not specified'
-                            }}
-                        </span>
-                    </div>
-
-                    <div class="flex items-center justify-between py-2.5">
-                        <span class="text-xs text-muted-foreground"
-                            >Default Unit Price</span
+                            }}</span
                         >
-                        <span class="font-mono font-medium text-foreground">
-                            {{
+                    </div>
+                    <div class="flex items-start justify-between gap-4 py-3">
+                        <span class="shrink-0 text-muted-foreground"
+                            >Default unit price</span
+                        >
+                        <span
+                            class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                            >{{
                                 product.unit_price !== null
                                     ? formatPhilippinePeso(product.unit_price)
-                                    : 'No unit price recorded'
-                            }}
-                        </span>
+                                    : 'Not specified'
+                            }}</span
+                        >
                     </div>
                 </div>
             </div>
         </div>
 
-        <!-- Demand Forecast Panel (Consumables) -->
+        <!-- Forecast Panel -->
         <ProductForecastPanel
             v-if="product.type === 'consumable'"
             :forecast="forecast"
         />
 
-        <!-- Stock Movement History (Consumables) -->
+        <!-- Stock History -->
         <div
             v-if="product.type === 'consumable'"
-            class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-2xs ring-1 ring-black/2 dark:border-border/60 dark:bg-card/90 dark:ring-white/3"
+            class="prism-panel overflow-hidden"
         >
             <div
-                class="flex items-center justify-between border-b border-border/60 bg-muted/30 px-5 py-3.5"
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-4 sm:px-6"
             >
-                <div class="flex items-center gap-2">
-                    <History class="h-4 w-4 text-primary" />
-                    <h2 class="text-sm font-semibold text-foreground">
-                        Stock Movement History
-                    </h2>
+                <div class="flex min-w-0 items-center gap-2">
+                    <History class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">Stock history</h2>
                 </div>
-                <Badge
-                    variant="secondary"
-                    class="h-5 px-2 text-[11px] font-normal"
-                >
+                <Badge variant="secondary" class="font-medium">
                     {{ stockMovements.length }}
-                    {{ stockMovements.length === 1 ? 'movement' : 'movements' }}
-                    recorded
+                    {{
+                        stockMovements.length === 1
+                            ? 'stock change'
+                            : 'stock changes'
+                    }}
                 </Badge>
             </div>
 
             <div
                 v-if="stockMovements.length === 0"
-                class="p-8 text-center text-sm text-muted-foreground"
+                class="px-4 py-10 text-center"
             >
-                No stock movements have been recorded yet for this product.
+                <p class="font-medium text-foreground">No stock changes yet</p>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Stock changes will appear here after you receive or release
+                    this supply.
+                </p>
             </div>
 
             <div v-else>
-                <!-- Mobile Stock Movements (< 768px) -->
-                <div class="grid divide-y divide-border/40 md:hidden">
+                <!-- Mobile Stock History (< 768px) -->
+                <div
+                    class="prism-scroll-area grid grid-cols-1 divide-y divide-border md:hidden"
+                >
                     <div
                         v-for="m in stockMovements"
                         :key="m.id"
-                        class="flex flex-col gap-2 p-4 text-xs"
+                        class="flex min-w-0 flex-col gap-3 p-4 text-sm"
                     >
                         <div class="flex items-start justify-between gap-2">
-                            <div>
+                            <div class="min-w-0">
                                 <span class="font-semibold text-foreground">{{
-                                    m.source
+                                    movementSourceLabel(m.source)
                                 }}</span>
-                                <div class="text-[11px] text-muted-foreground">
+                                <div
+                                    class="text-xs text-muted-foreground tabular-nums"
+                                >
                                     {{ formatDateTime(m.performed_at) }}
                                 </div>
                             </div>
                             <span
-                                class="inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase"
-                                :class="
-                                    m.movement_type === 'receive'
-                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                        : m.movement_type === 'issue'
-                                          ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-                                          : 'bg-slate-500/10 text-slate-700 dark:text-slate-400'
-                                "
+                                class="prism-pill"
+                                :class="movementToneClass(m.movement_type)"
+                                >{{ movementLabel(m.movement_type) }}</span
                             >
-                                {{ m.movement_type }}
-                            </span>
                         </div>
-
                         <div
-                            class="grid grid-cols-3 gap-2 rounded-lg bg-muted/30 p-2 text-center"
+                            class="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-3 text-center tabular-nums"
                         >
-                            <div>
-                                <span class="text-[10px] text-muted-foreground"
+                            <div class="min-w-0">
+                                <span class="text-xs text-muted-foreground"
                                     >Before</span
                                 >
-                                <div class="font-mono font-medium">
+                                <div class="font-medium">
                                     {{ m.qty_before ?? '—' }}
                                 </div>
                             </div>
-                            <div>
-                                <span class="text-[10px] text-muted-foreground"
-                                    >Delta</span
+                            <div class="min-w-0">
+                                <span class="text-xs text-muted-foreground"
+                                    >Change</span
                                 >
                                 <div
-                                    class="font-mono font-semibold"
+                                    class="font-semibold"
                                     :class="
                                         m.qty_delta > 0
-                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            ? 'text-status-success'
                                             : m.qty_delta < 0
-                                              ? 'text-rose-600 dark:text-rose-400'
-                                              : ''
+                                              ? 'text-status-danger'
+                                              : 'text-foreground'
                                     "
                                 >
                                     {{ m.qty_delta > 0 ? '+' : ''
                                     }}{{ m.qty_delta }}
                                 </div>
                             </div>
-                            <div>
-                                <span class="text-[10px] text-muted-foreground"
+                            <div class="min-w-0">
+                                <span class="text-xs text-muted-foreground"
                                     >After</span
                                 >
-                                <div class="font-mono font-medium">
+                                <div class="font-medium">
                                     {{ m.qty_after ?? '—' }}
                                 </div>
                             </div>
                         </div>
-
-                        <div class="text-[11px] text-muted-foreground">
-                            <span>By: </span>
+                        <div
+                            class="text-xs wrap-break-word text-muted-foreground"
+                        >
+                            <span>Done by: </span>
                             <span class="font-medium text-foreground">{{
                                 m.performed_by
                             }}</span>
                             <span v-if="m.reference">
-                                • Ref: {{ m.reference }}</span
+                                • Reference:
+                                {{ m.reference }}</span
                             >
                         </div>
                     </div>
                 </div>
 
-                <!-- Desktop Stock Movements Table (>= 768px) -->
-                <div class="hidden overflow-x-auto md:block">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-border/60 bg-muted/20 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                        >
+                <!-- Desktop Stock History Table (>= 768px) -->
+                <div class="prism-table-scroll hidden md:block">
+                    <table class="min-w-[960px] text-left">
+                        <thead class="border-b border-border">
                             <tr>
-                                <th class="px-4 py-3">Date / Time</th>
-                                <th class="px-4 py-3">Source</th>
+                                <th class="px-4 py-3">Date and time</th>
+                                <th class="px-4 py-3">Activity</th>
                                 <th class="px-4 py-3">Type</th>
                                 <th class="px-4 py-3 text-right">Before</th>
                                 <th class="px-4 py-3 text-right">Change</th>
                                 <th class="px-4 py-3 text-right">After</th>
-                                <th class="px-4 py-3">Performed By</th>
+                                <th class="px-4 py-3">Done by</th>
                                 <th class="px-4 py-3">
-                                    Reference / Accountability
+                                    Reference or responsibility
                                 </th>
                                 <th class="px-4 py-3">Notes</th>
                             </tr>
                         </thead>
-                        <tbody class="divide-y divide-border/40 text-xs">
+                        <tbody class="divide-y divide-border">
                             <tr
                                 v-for="m in stockMovements"
                                 :key="m.id"
                                 class="transition-colors hover:bg-muted/30"
                             >
                                 <td
-                                    class="px-4 py-3 whitespace-nowrap text-muted-foreground"
+                                    class="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
                                 >
                                     {{ formatDateTime(m.performed_at) }}
                                 </td>
                                 <td
                                     class="px-4 py-3 font-medium text-foreground"
                                 >
-                                    {{ m.source }}
+                                    {{ movementSourceLabel(m.source) }}
                                 </td>
                                 <td class="px-4 py-3">
                                     <span
-                                        class="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
+                                        class="prism-pill"
                                         :class="
-                                            m.movement_type === 'receive'
-                                                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                                : m.movement_type === 'issue'
-                                                  ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-                                                  : 'bg-slate-500/10 text-slate-700 dark:text-slate-400'
+                                            movementToneClass(m.movement_type)
                                         "
+                                        >{{
+                                            movementLabel(m.movement_type)
+                                        }}</span
                                     >
-                                        {{ m.movement_type }}
-                                    </span>
                                 </td>
                                 <td
-                                    class="px-4 py-3 text-right font-mono text-muted-foreground"
+                                    class="px-4 py-3 text-right text-muted-foreground tabular-nums"
                                 >
                                     {{ m.qty_before ?? '—' }}
                                 </td>
                                 <td
-                                    class="px-4 py-3 text-right font-mono font-semibold"
+                                    class="px-4 py-3 text-right font-semibold tabular-nums"
                                     :class="
                                         m.qty_delta > 0
-                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            ? 'text-status-success'
                                             : m.qty_delta < 0
-                                              ? 'text-rose-600 dark:text-rose-400'
+                                              ? 'text-status-danger'
                                               : 'text-foreground'
                                     "
                                 >
@@ -717,7 +724,7 @@ function stockToneClass(): string {
                                     }}{{ m.qty_delta }}
                                 </td>
                                 <td
-                                    class="px-4 py-3 text-right font-mono text-foreground"
+                                    class="px-4 py-3 text-right text-foreground tabular-nums"
                                 >
                                     {{ m.qty_after ?? '—' }}
                                 </td>
@@ -734,7 +741,7 @@ function stockToneClass(): string {
                                     }}
                                 </td>
                                 <td
-                                    class="px-4 py-3 text-muted-foreground italic"
+                                    class="min-w-40 px-4 py-3 wrap-break-word text-muted-foreground"
                                 >
                                     {{ m.notes ?? '—' }}
                                 </td>

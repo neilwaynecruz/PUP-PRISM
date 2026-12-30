@@ -32,7 +32,7 @@ class LocationTypeMatchesFacilityGroup implements ValidationRule
         }
 
         if (! $type->belongsToFacilityGroup($group)) {
-            $fail(__('A :type cannot be classified under the :group facility group.', [
+            $fail(__(':type is not available in the :group facility group.', [
                 'type' => $type->label(),
                 'group' => $group->label(),
             ]));

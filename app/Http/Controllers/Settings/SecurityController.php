@@ -52,7 +52,7 @@ class SecurityController extends Controller
         abort_if(
             $request->user()->two_factor_secret === null,
             404,
-            'Two factor authentication has not been enabled.',
+            'Two-factor authentication has not been enabled.',
         );
 
         return response()->json([

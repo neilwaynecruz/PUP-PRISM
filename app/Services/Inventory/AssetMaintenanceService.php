@@ -64,7 +64,7 @@ class AssetMaintenanceService
                 default => [],
             };
             if (! in_array($nextStatus, $allowed, true)) {
-                throw new \RuntimeException("Maintenance cannot move from {$maintenance->status->value} to {$nextStatus->value}.");
+                throw new \RuntimeException('Maintenance cannot move from '.str_replace('_', ' ', $maintenance->status->value).' to '.str_replace('_', ' ', $nextStatus->value).'.');
             }
 
             if ($nextStatus === MaintenanceStatus::Scheduled

@@ -54,44 +54,40 @@ const emit = defineEmits<{
             @update:open="emit('update:labelScopeDialogOpen', $event)"
         >
             <DialogContent class="sm:max-w-lg">
-                <DialogHeader class="space-y-2">
-                    <DialogTitle class="flex items-center gap-2">
-                        <Printer class="h-5 w-5 text-primary" />
-                        <span>Print labels for filtered products?</span>
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="flex items-start gap-2 leading-snug">
+                        <Printer class="mt-0.5 size-5 shrink-0 text-primary" />
+                        <span>Print labels for all matching products?</span>
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        No products are selected. This will prepare one QR label
-                        for every active product matching the current search,
-                        type, and category filters, up to the 500-label safety
-                        limit.
+                    <DialogDescription class="wrap-break-word">
+                        You haven't selected any products. We'll prepare one QR
+                        label for each product that matches your search, type,
+                        category, and status filters. Only active products are
+                        included unless you filter by status. You can print up
+                        to 500 labels at a time.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div
-                    class="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300"
+                    class="rounded-lg border border-status-warning/25 bg-status-warning/10 p-4 text-sm text-foreground"
                 >
                     <div class="flex items-start gap-2">
                         <AlertTriangle
-                            class="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                            class="mt-0.5 h-4 w-4 shrink-0 text-status-warning"
                         />
                         <div>
-                            To print only specific products, close this modal
-                            and use the row selection checkboxes first.
+                            To print labels for specific products, cancel and
+                            select them first.
                         </div>
                     </div>
                 </div>
 
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="outline" class="rounded-lg"
-                            >Cancel</Button
-                        >
+                        <Button variant="outline">Cancel</Button>
                     </DialogClose>
-                    <Button
-                        class="rounded-lg"
-                        @click="emit('confirmFilteredLabels')"
-                    >
-                        Continue to label preview
+                    <Button @click="emit('confirmFilteredLabels')">
+                        Preview labels
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -103,10 +99,12 @@ const emit = defineEmits<{
             @update:open="emit('update:bulkCategoryDialogOpen', $event)"
         >
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
-                    <DialogTitle>Change category</DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        Update the category for
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="leading-snug"
+                        >Change category</DialogTitle
+                    >
+                    <DialogDescription class="wrap-break-word">
+                        The category you select will apply to
                         <strong class="text-foreground"
                             >{{ selectedCount }} selected
                             {{
@@ -116,14 +114,11 @@ const emit = defineEmits<{
                     </DialogDescription>
                 </DialogHeader>
 
-                <div class="grid gap-4 py-2">
-                    <div class="grid gap-2">
-                        <Label
-                            for="bulk-category"
-                            class="text-xs font-semibold"
-                        >
+                <div class="grid min-w-0 grid-cols-1 gap-4 py-2">
+                    <div class="grid min-w-0 grid-cols-1 gap-2">
+                        <Label for="bulk-category" class="gap-1 leading-snug">
                             Category
-                            <span class="text-rose-500">*</span>
+                            <span class="text-status-danger">*</span>
                         </Label>
                         <Select
                             :model-value="bulkCategoryId"
@@ -136,11 +131,9 @@ const emit = defineEmits<{
                         >
                             <SelectTrigger
                                 id="bulk-category"
-                                class="h-10 rounded-lg text-sm"
+                                class="w-full min-w-0 rounded-lg"
                             >
-                                <SelectValue
-                                    placeholder="Select a category..."
-                                />
+                                <SelectValue placeholder="Select a category" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem
@@ -155,25 +148,23 @@ const emit = defineEmits<{
                     </div>
                 </div>
 
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button
                             variant="outline"
                             :disabled="bulkActionProcessing"
-                            class="rounded-lg"
                         >
                             Cancel
                         </Button>
                     </DialogClose>
                     <Button
                         :disabled="!bulkCategoryId || bulkActionProcessing"
-                        class="rounded-lg"
                         @click="emit('confirmBulkCategory')"
                     >
                         {{
                             bulkActionProcessing
                                 ? 'Updating…'
-                                : 'Update Category'
+                                : 'Change category'
                         }}
                     </Button>
                 </DialogFooter>
@@ -186,48 +177,48 @@ const emit = defineEmits<{
             @update:open="emit('update:bulkActionDialogOpen', $event)"
         >
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
-                    <DialogTitle>
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="leading-snug">
                         {{
                             pendingBulkAction === 'activate'
                                 ? 'Activate selected products?'
                                 : 'Deactivate selected products?'
                         }}
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        This will update the active status for
+                    <DialogDescription class="wrap-break-word">
                         <strong class="text-foreground"
                             >{{ selectedCount }} selected
                             {{
                                 selectedCount === 1 ? 'product' : 'products'
                             }}</strong
                         >
-                        while preserving current filter and page navigation
-                        states.
+                        {{
+                            pendingBulkAction === 'activate'
+                                ? 'will be available to select across PRISM.'
+                                : 'will be hidden when people select products. Existing records stay, and you can activate inactive products again later.'
+                        }}
                     </DialogDescription>
                 </DialogHeader>
 
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button
                             variant="outline"
                             :disabled="bulkActionProcessing"
-                            class="rounded-lg"
                         >
                             Cancel
                         </Button>
                     </DialogClose>
                     <Button
                         :disabled="bulkActionProcessing"
-                        class="rounded-lg"
                         @click="emit('confirmBulkAction')"
                     >
                         {{
                             bulkActionProcessing
                                 ? 'Updating…'
                                 : pendingBulkAction === 'activate'
-                                  ? 'Confirm activate'
-                                  : 'Confirm deactivate'
+                                  ? 'Activate'
+                                  : 'Deactivate'
                         }}
                     </Button>
                 </DialogFooter>

@@ -95,7 +95,7 @@ const defaultPermissions: AuthPermissions = {
 
 const mainNavigationItems: InventoryNavItem[] = [
     {
-        title: 'My Pending Handovers',
+        title: 'My handovers',
         href: myHandovers(),
         icon: ArrowLeftRight,
     },
@@ -135,7 +135,7 @@ const mainNavigationItems: InventoryNavItem[] = [
         permission: 'viewBookings',
     },
     {
-        title: 'Requisitions',
+        title: 'Requests',
         href: requisitionsIndex(),
         icon: FileText,
         permission: 'viewRequisitions',
@@ -159,7 +159,7 @@ const mainNavigationItems: InventoryNavItem[] = [
         permission: 'viewReceiving',
     },
     {
-        title: 'Stock movements',
+        title: 'Stock history',
         href: movementsIndex(),
         icon: BarChart3,
         permission: 'viewMovements',
@@ -171,7 +171,7 @@ const mainNavigationItems: InventoryNavItem[] = [
         permission: 'viewForecasting',
     },
     {
-        title: 'Audit logs',
+        title: 'Activity log',
         href: auditLogsIndex(),
         icon: History,
         permission: 'viewAuditLogs',
@@ -189,7 +189,7 @@ const mainNavigationItems: InventoryNavItem[] = [
         permission: 'viewAlerts',
     },
     {
-        title: 'Operations health',
+        title: 'System status',
         href: operationsHealthIndex(),
         icon: BarChart3,
         permission: 'viewOperationsHealth',
@@ -213,7 +213,7 @@ const mainNavigationItems: InventoryNavItem[] = [
         permission: 'viewMasterData',
     },
     {
-        title: 'Origins',
+        title: 'Sources',
         href: originsIndex(),
         icon: PackageOpen,
         permission: 'viewMasterData',
@@ -234,14 +234,14 @@ const searchNavigationItems: InventorySearchItem[] = [
         href: dashboard(),
         icon: LayoutGrid,
         description:
-            'Review stock levels, alerts, and tasks that need attention',
+            'See stock levels, alerts, and tasks that need your attention',
         keywords: ['dashboard', 'overview', 'alerts'],
     },
     {
         title: 'Products',
         href: productsIndex(),
         icon: Package,
-        description: 'Browse inventory items and stock levels',
+        description: 'Find products and check how much stock is available',
         keywords: ['products', 'inventory', 'stock', 'catalog'],
         permission: 'viewProducts',
     },
@@ -250,13 +250,14 @@ const searchNavigationItems: InventorySearchItem[] = [
         href: assetsIndex(),
         icon: Boxes,
         description:
-            'Find assets, review maintenance and locations, or review unserviceable assets for condemnation',
+            'Find assets and check their location, condition, and maintenance',
         keywords: [
             'assets',
             'property',
             'maintenance',
             'location',
             'lifecycle',
+            'equipment',
         ],
         permission: 'viewAssets',
     },
@@ -264,24 +265,24 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Physical counts',
         href: countsIndex(),
         icon: ClipboardCheck,
-        description:
-            'Physical inventory count — review and resolve count differences',
+        description: 'Count the items you have and correct any differences',
         keywords: ['count', 'physical inventory', 'reconciliation', 'variance'],
         permission: 'viewCounts',
     },
     {
-        title: 'New Product',
+        title: 'Add product',
         href: productsCreate(),
         icon: Package,
-        description: 'Create a new product record',
-        keywords: ['new', 'create', 'product'],
+        description: 'Add a new product to the inventory',
+        keywords: ['add', 'new', 'create', 'product'],
         permission: 'createProducts',
     },
     {
         title: 'Bookings',
         href: bookingsIndex(),
         icon: BookOpen,
-        description: 'Request, review, and track asset bookings',
+        description:
+            'Reserve assets for specific dates and track your bookings',
         keywords: ['bookings', 'calendar', 'schedule', 'reserve'],
         permission: 'viewBookings',
     },
@@ -289,48 +290,48 @@ const searchNavigationItems: InventorySearchItem[] = [
         title: 'Handover',
         href: handoverIndex(),
         icon: ArrowLeftRight,
-        description:
-            'Asset handover — assign an asset to a recipient for acceptance',
+        description: 'Pass responsibility for an asset to another person',
         keywords: ['handover', 'transfer', 'asset', 'verification'],
         permission: 'viewHandover',
     },
     {
-        title: 'Requisitions',
+        title: 'Requests',
         href: requisitionsIndex(),
         icon: FileText,
-        description: 'Request supplies and track approval and release',
-        keywords: ['requisitions', 'issue', 'requests'],
+        description: 'Ask for supplies and follow their approval and release',
+        keywords: ['requisitions', 'issue', 'requests', 'supplies', 'release'],
         permission: 'viewRequisitions',
     },
     {
         title: 'Suppliers',
         href: suppliersIndex(),
         icon: ShieldCheck,
-        description: 'Manage accredited suppliers and vendor details',
+        description:
+            'Manage the suppliers you buy from and their contact details',
         keywords: ['suppliers', 'vendors', 'contacts', 'procurement'],
         permission: 'viewSuppliers',
     },
     {
-        title: 'New Supplier',
+        title: 'Add supplier',
         href: suppliersCreate(),
         icon: ShieldCheck,
-        description: 'Create a new supplier profile',
-        keywords: ['new', 'create', 'supplier', 'vendor'],
+        description: 'Add a new supplier and their contact details',
+        keywords: ['add', 'new', 'create', 'supplier', 'vendor'],
         permission: 'createSuppliers',
     },
     {
-        title: 'Purchase Orders',
+        title: 'Purchase orders',
         href: purchaseOrdersIndex(),
         icon: ReceiptText,
-        description: 'Create, send, and receive supplier purchase orders',
+        description: 'Create orders for suppliers and track their delivery',
         keywords: ['purchase orders', 'po', 'procurement', 'receiving'],
         permission: 'viewPurchaseOrders',
     },
     {
-        title: 'New Purchase Order',
+        title: 'New purchase order',
         href: purchaseOrdersCreate(),
         icon: ReceiptText,
-        description: 'Create a supplier purchase order draft',
+        description: 'Prepare a draft order for a supplier',
         keywords: ['new', 'create', 'purchase order', 'po'],
         permission: 'createPurchaseOrders',
     },
@@ -339,24 +340,24 @@ const searchNavigationItems: InventorySearchItem[] = [
         href: receivingIndex(),
         icon: Truck,
         description:
-            'Receive items and check deliveries against purchase orders',
+            'Record delivered items and check them against purchase orders',
         keywords: ['receiving', 'deliveries', 'stock in'],
         permission: 'viewReceiving',
     },
     {
-        title: 'Stock movements',
+        title: 'Stock history',
         href: movementsIndex(),
         icon: BarChart3,
         description:
-            'Stock history — review items received, issued, transferred, or adjusted',
-        keywords: ['movements', 'stock', 'audit', 'history'],
+            'See when items were received, released, moved, or adjusted',
+        keywords: ['movements', 'stock', 'audit', 'history', 'reports'],
         permission: 'viewMovements',
     },
     {
         title: 'Forecasting',
         href: forecastingIndex(),
         icon: Radar,
-        description: 'Review the demand forecast and plan when to reorder',
+        description: 'See expected usage and plan when to restock',
         keywords: [
             'forecasting',
             'demand',
@@ -367,33 +368,33 @@ const searchNavigationItems: InventorySearchItem[] = [
         permission: 'viewForecasting',
     },
     {
-        title: 'Audit logs',
+        title: 'Activity log',
         href: auditLogsIndex(),
         icon: History,
-        description: 'Review operational changes and approval history',
-        keywords: ['audit', 'logs', 'history', 'changes'],
+        description: 'See who made changes and approvals, and when',
+        keywords: ['audit', 'logs', 'activity', 'history', 'changes'],
         permission: 'viewAuditLogs',
     },
     {
         title: 'Notifications',
         href: notificationsIndex(),
         icon: Bell,
-        description: 'Full notification history with filters and pagination',
+        description: 'View all your notifications in one place',
         keywords: ['notifications', 'history', 'alerts', 'inbox'],
     },
     {
-        title: 'My settings',
+        title: 'Settings',
         href: profileEdit(),
         icon: UserCog,
         description:
-            'Your own profile, password, appearance, and notifications',
+            'Manage your profile, password, appearance, and notifications',
         keywords: ['settings', 'profile', 'security', 'appearance'],
     },
     {
         title: 'Users',
         href: adminUsersIndex(),
         icon: Users,
-        description: 'Create and manage user accounts',
+        description: 'Add and manage user accounts',
         keywords: ['users', 'accounts', 'admin', 'roles'],
         permission: 'viewUsers',
     },
@@ -440,7 +441,7 @@ export function useInventoryNavigation() {
                 items: filterByPermission<InventoryNavItem>(
                     [
                         {
-                            title: 'My Pending Handovers',
+                            title: 'My handovers',
                             href: myHandovers(),
                             icon: ArrowLeftRight,
                         },
@@ -470,7 +471,7 @@ export function useInventoryNavigation() {
                             permission: 'viewAssets',
                         },
                         {
-                            title: 'Physical Counts',
+                            title: 'Physical counts',
                             href: countsIndex(),
                             icon: ClipboardCheck,
                             permission: 'viewCounts',
@@ -482,7 +483,7 @@ export function useInventoryNavigation() {
                             permission: 'viewSuppliers',
                         },
                         {
-                            title: 'Purchase Orders',
+                            title: 'Purchase orders',
                             href: purchaseOrdersIndex(),
                             icon: ReceiptText,
                             permission: 'viewPurchaseOrders',
@@ -494,7 +495,7 @@ export function useInventoryNavigation() {
                             permission: 'viewReceiving',
                         },
                         {
-                            title: 'Stock Movements',
+                            title: 'Stock history',
                             href: movementsIndex(),
                             icon: BarChart3,
                             permission: 'viewMovements',
@@ -510,7 +511,7 @@ export function useInventoryNavigation() {
                 ),
             },
             {
-                group: 'Operations',
+                group: 'Daily work',
                 items: filterByPermission(
                     [
                         {
@@ -526,7 +527,7 @@ export function useInventoryNavigation() {
                             permission: 'viewBookings',
                         },
                         {
-                            title: 'Requisitions',
+                            title: 'Requests',
                             href: requisitionsIndex(),
                             icon: FileText,
                             permission: 'viewRequisitions',
@@ -540,7 +541,7 @@ export function useInventoryNavigation() {
                 items: filterByPermission(
                     [
                         {
-                            title: 'Audit Logs',
+                            title: 'Activity log',
                             href: auditLogsIndex(),
                             icon: History,
                             permission: 'viewAuditLogs',
@@ -552,7 +553,7 @@ export function useInventoryNavigation() {
                             permission: 'viewAlerts',
                         },
                         {
-                            title: 'Operations health',
+                            title: 'System status',
                             href: operationsHealthIndex(),
                             icon: BarChart3,
                             permission: 'viewOperationsHealth',
@@ -562,7 +563,7 @@ export function useInventoryNavigation() {
                 ),
             },
             {
-                group: 'System',
+                group: 'Administration',
                 items: filterByPermission(
                     [
                         {
@@ -590,7 +591,7 @@ export function useInventoryNavigation() {
                             permission: 'viewMasterData',
                         },
                         {
-                            title: 'Origins',
+                            title: 'Sources',
                             href: originsIndex(),
                             icon: PackageOpen,
                             permission: 'viewMasterData',
@@ -609,7 +610,7 @@ export function useInventoryNavigation() {
                 group: 'My account',
                 items: [
                     {
-                        title: 'My settings',
+                        title: 'Settings',
                         href: profileEdit(),
                         icon: UserCog,
                     },

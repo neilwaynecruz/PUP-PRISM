@@ -32,23 +32,47 @@ class LowStockAlertNotification extends Notification implements ShouldQueue
         return NotificationEventType::LowStock->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        $threshold = $this->product->reorder_threshold ?? 0;
-        $url = route('inventory.products.index');
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Supply Officer');
+        $threshold = (int) ($this->product->reorder_threshold ?? 0);
+        $url = route('inventory.products.show', $this->product);
+
+        $stockLabel = trans_choice('{0} 0 units|{1} 1 unit|[2,*] :count units', $this->currentStock, ['count' => $this->currentStock]);
+        $thresholdLabel = trans_choice('{0} 0 units|{1} 1 unit|[2,*] :count units', $threshold, ['count' => $threshold]);
 
         return (new MailMessage)
-            ->subject(__('Inventory alert: :sku stock is low', ['sku' => $this->product->sku]))
-            ->line(__('Product :name (:sku) has dropped below its reorder threshold.', [
+            ->subject(__('Low stock alert: :name (:sku)', [
                 'name' => $this->product->name,
                 'sku' => $this->product->sku,
             ]))
-            ->line(__('Current stock: :current / Reorder threshold: :threshold', [
-                'current' => $this->currentStock,
-                'threshold' => $threshold,
-            ]))
-            ->action(__('View products'), $url)
-            ->line(__('Please reorder this item to avoid stockouts.'));
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('View Product Stock'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Low Stock Alert'),
+                'tone' => $this->currentStock <= 0 ? 'danger' : 'warning',
+                'preheader' => __(':name (:sku) has :stock remaining.', ['name' => $this->product->name, 'sku' => $this->product->sku, 'stock' => $stockLabel]),
+                'headline' => $this->currentStock <= 0
+                    ? __('Supply item is out of stock')
+                    : __('Supply item reached its reorder level'),
+                'introLines' => [
+                    __(':name (:sku) has reached or fallen below its configured reorder threshold in PRISM.', [
+                        'name' => $this->product->name,
+                        'sku' => $this->product->sku,
+                    ]),
+                    __('Please review current inventory levels and consider creating a purchase order to prevent a stockout.'),
+                ],
+                'detailsHeading' => __('Stock Level Summary'),
+                'details' => [
+                    __('Item Name') => $this->product->name,
+                    __('Product Code (SKU)') => $this->product->sku,
+                    __('Current Stock On Hand') => $stockLabel,
+                    __('Reorder Threshold') => $thresholdLabel,
+                ],
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -64,7 +88,7 @@ class LowStockAlertNotification extends Notification implements ShouldQueue
             'category' => 'inventory',
             'severity' => 'warning',
             'title' => __('Low stock alert'),
-            'message' => __(':sku is down to :current on hand.', [
+            'message' => __(':sku is down to :current in stock.', [
                 'sku' => $this->product->sku,
                 'current' => $this->currentStock,
             ]),

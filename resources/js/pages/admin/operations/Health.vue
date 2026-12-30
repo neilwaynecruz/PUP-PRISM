@@ -82,7 +82,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Admin', href: operationsHealth() },
-            { title: 'Operations health', href: operationsHealth() },
+            { title: 'System status', href: operationsHealth() },
         ],
     },
 });
@@ -129,25 +129,25 @@ const statusMeta: Record<
     { label: string; icon: Component; badge: string; accent: string }
 > = {
     healthy: {
-        label: 'Healthy',
+        label: 'Working',
         icon: CheckCircle2,
-        badge: 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        accent: 'text-emerald-600 dark:text-emerald-400',
+        badge: 'border-status-success/25 bg-status-success/10 text-status-success',
+        accent: 'text-status-success',
     },
     warning: {
         label: 'Needs attention',
         icon: AlertTriangle,
-        badge: 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
-        accent: 'text-amber-600 dark:text-amber-400',
+        badge: 'border-status-warning/30 bg-status-warning/10 text-status-warning',
+        accent: 'text-status-warning',
     },
     critical: {
         label: 'Failing',
         icon: XCircle,
-        badge: 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-        accent: 'text-rose-600 dark:text-rose-400',
+        badge: 'border-status-danger/30 bg-status-danger/10 text-status-danger',
+        accent: 'text-status-danger',
     },
     unknown: {
-        label: 'Not verified',
+        label: 'Unknown',
         icon: CircleHelp,
         badge: 'border-border bg-muted/70 text-muted-foreground',
         accent: 'text-muted-foreground',
@@ -168,24 +168,24 @@ const overall = computed(() => {
     switch (props.health.status) {
         case 'critical':
             return {
-                title: 'Action required — service interrupted',
-                classes: 'border-rose-500/30 bg-rose-500/6',
+                title: 'Action required',
+                classes: 'border-status-danger/30 bg-status-danger/6',
                 icon: XCircle,
-                iconClass: 'text-rose-600 dark:text-rose-400',
+                iconClass: 'text-status-danger',
             };
         case 'degraded':
             return {
-                title: 'Action required — check warnings',
-                classes: 'border-amber-500/30 bg-amber-500/6',
+                title: 'Action recommended',
+                classes: 'border-status-warning/30 bg-status-warning/6',
                 icon: AlertTriangle,
-                iconClass: 'text-amber-600 dark:text-amber-400',
+                iconClass: 'text-status-warning',
             };
         default:
             return {
-                title: 'Ready',
-                classes: 'border-emerald-500/30 bg-emerald-500/6',
+                title: 'No problems found',
+                classes: 'border-status-success/30 bg-status-success/6',
                 icon: CheckCircle2,
-                iconClass: 'text-emerald-600 dark:text-emerald-400',
+                iconClass: 'text-status-success',
             };
     }
 });
@@ -228,23 +228,18 @@ function formatAge(seconds: number | null): string {
 </script>
 
 <template>
-    <Head title="Operations health" />
+    <Head title="System status" />
 
-    <div
-        class="mx-auto flex w-full max-w-400 flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="operations-health-page"
-    >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
-        >
+    <div class="prism-page" data-testid="operations-health-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Operations health"
-                description="Live checks of the database, cache, queue, scheduled tasks, realtime server, and storage."
+                title="System status"
+                description="Check whether the services that keep PRISM running are working, including the database, background tasks, live updates, and storage."
             />
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="prism-actions sm:gap-4">
                 <label
-                    class="flex items-center gap-2 text-xs text-muted-foreground"
+                    class="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted-foreground sm:min-h-9"
                 >
                     <Checkbox
                         :model-value="autoRefresh"
@@ -254,44 +249,48 @@ function formatAge(seconds: number | null): string {
                 </label>
                 <Button
                     variant="outline"
-                    size="sm"
-                    class="rounded-lg"
                     :disabled="isRefreshing"
                     data-testid="operations-health-refresh"
                     @click="refresh"
                 >
                     <RefreshCw
-                        class="mr-1.5 h-3.5 w-3.5"
+                        aria-hidden="true"
+                        class="size-4"
                         :class="{ 'animate-spin': isRefreshing }"
                     />
-                    {{ isRefreshing ? 'Checking…' : 'Run checks now' }}
+                    {{ isRefreshing ? 'Refreshing…' : 'Refresh now' }}
                 </Button>
             </div>
         </div>
 
         <section
-            class="flex flex-col gap-4 rounded-xl border p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between"
+            class="prism-panel-body flex min-w-0 flex-col gap-4 rounded-xl border shadow-card xl:flex-row xl:items-center xl:justify-between"
             :class="overall.classes"
             data-testid="operations-health-overall"
             aria-live="polite"
         >
-            <div class="flex items-start gap-3">
+            <div class="flex min-w-0 items-start gap-3">
                 <component
                     :is="overall.icon"
-                    class="mt-0.5 h-6 w-6 shrink-0"
+                    aria-hidden="true"
+                    class="size-6 shrink-0"
                     :class="overall.iconClass"
                 />
-                <div>
-                    <h2 class="text-base font-semibold">{{ overall.title }}</h2>
-                    <p class="mt-0.5 text-sm text-muted-foreground">
+                <div class="min-w-0">
+                    <h2 class="prism-section-title">{{ overall.title }}</h2>
+                    <p
+                        class="mt-1 text-sm wrap-break-word text-muted-foreground"
+                    >
                         {{ health.summary }}
                     </p>
-                    <p class="mt-1 text-xs text-muted-foreground/80">
-                        Last checked {{ formatTimestamp(health.checked_at) }}
+                    <p class="mt-1 text-xs text-muted-foreground tabular-nums">
+                        Last checked: {{ formatTimestamp(health.checked_at) }}
                     </p>
                 </div>
             </div>
-            <dl class="grid grid-cols-4 gap-2 text-center sm:min-w-88">
+            <dl
+                class="grid grid-cols-2 gap-2 text-center sm:grid-cols-4 xl:min-w-120 xl:shrink-0"
+            >
                 <div
                     v-for="status in [
                         'healthy',
@@ -300,10 +299,10 @@ function formatAge(seconds: number | null): string {
                         'unknown',
                     ] as CheckStatus[]"
                     :key="status"
-                    class="rounded-lg border border-border/50 bg-background/70 px-2 py-2"
+                    class="flex min-w-0 flex-col justify-between rounded-lg border border-border bg-card px-2 py-2"
                 >
                     <dt
-                        class="text-[10px] font-semibold tracking-wide uppercase"
+                        class="text-xs font-semibold"
                         :class="statusMeta[status].accent"
                     >
                         {{ statusMeta[status].label }}
@@ -315,53 +314,57 @@ function formatAge(seconds: number | null): string {
             </dl>
         </section>
 
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
             <article
                 v-for="check in health.checks"
                 :key="check.key"
-                class="flex flex-col rounded-xl border border-border/60 bg-card p-5 shadow-sm"
+                class="prism-panel prism-panel-body flex flex-col"
                 :data-testid="`health-check-${check.key}`"
                 :data-status="check.status"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                        <div
-                            class="rounded-lg border border-border/60 bg-muted/40 p-2"
-                        >
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-center gap-3">
+                        <div class="prism-icon-box">
                             <component
                                 :is="checkIcons[check.key] ?? Server"
-                                class="h-4 w-4 text-primary"
+                                aria-hidden="true"
+                                class="size-5"
                             />
                         </div>
-                        <h3 class="text-sm font-semibold">{{ check.label }}</h3>
+                        <h3 class="prism-section-title min-w-0">
+                            {{ check.label }}
+                        </h3>
                     </div>
                     <span
-                        class="inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                        class="prism-pill"
                         :class="statusMeta[check.status].badge"
                     >
                         <component
                             :is="statusMeta[check.status].icon"
-                            class="h-3 w-3"
+                            aria-hidden="true"
+                            class="size-3.5"
                         />
                         {{ statusMeta[check.status].label }}
                     </span>
                 </div>
-                <p class="mt-3 text-sm text-foreground/90">
+                <p class="mt-4 text-sm wrap-break-word text-foreground">
                     {{ check.summary }}
                 </p>
                 <dl
                     v-if="check.details.length"
-                    class="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs"
+                    class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-xs"
                 >
                     <template
                         v-for="detail in check.details"
                         :key="detail.label"
                     >
-                        <dt class="text-muted-foreground">
+                        <dt
+                            class="min-w-0 wrap-break-word text-muted-foreground"
+                        >
                             {{ detail.label }}
                         </dt>
                         <dd
-                            class="truncate text-right font-medium"
+                            class="min-w-0 truncate text-right font-medium tabular-nums"
                             :title="detail.value"
                         >
                             {{ detail.value }}
@@ -370,9 +373,9 @@ function formatAge(seconds: number | null): string {
                 </dl>
                 <p
                     v-if="check.hint && check.status !== 'healthy'"
-                    class="mt-auto pt-3 text-xs text-muted-foreground"
+                    class="mt-auto pt-4 text-xs leading-relaxed wrap-break-word text-muted-foreground"
                 >
-                    <span class="font-semibold text-foreground/80"
+                    <span class="font-semibold text-foreground"
                         >What to do:</span
                     >
                     {{ check.hint }}
@@ -380,35 +383,42 @@ function formatAge(seconds: number | null): string {
             </article>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-            <section
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <h2 class="flex items-center gap-2 text-sm font-semibold">
-                    <Timer class="h-4 w-4 text-primary" />
+        <div class="grid grid-cols-1 items-start gap-5 sm:gap-6 xl:grid-cols-2">
+            <section class="prism-panel prism-panel-body">
+                <h2 class="prism-section-title flex items-center gap-2">
+                    <Timer
+                        aria-hidden="true"
+                        class="size-4 shrink-0 text-primary"
+                    />
                     Scheduled tasks
                 </h2>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Each task records a heartbeat when it finishes. Tasks are
-                    overdue when they miss their expected window.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    These tasks run automatically. A task is overdue when it has
+                    not finished on schedule.
                 </p>
-                <ul class="mt-4 divide-y divide-border/60">
+                <ul class="mt-4 divide-y divide-border">
                     <li
                         v-for="row in health.scheduler"
                         :key="row.command"
-                        class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-2 py-3 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
                     >
                         <div class="min-w-0">
                             <div class="text-sm font-medium">
                                 {{ row.label }}
                             </div>
-                            <div class="text-xs text-muted-foreground">
+                            <div class="mt-0.5 text-xs text-muted-foreground">
                                 {{ row.schedule }} ·
-                                <span class="font-mono">{{ row.command }}</span>
+                                <span class="font-mono break-all">{{
+                                    row.command
+                                }}</span>
                             </div>
                         </div>
-                        <div class="flex items-center gap-3 sm:text-right">
-                            <div class="text-xs text-muted-foreground">
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2 sm:shrink-0 sm:flex-nowrap sm:text-right"
+                        >
+                            <div
+                                class="min-w-0 text-xs text-muted-foreground tabular-nums sm:max-w-56"
+                            >
                                 <div>
                                     Last run:
                                     {{ formatTimestamp(row.last_run_at) }}
@@ -418,7 +428,7 @@ function formatAge(seconds: number | null): string {
                                 </div>
                             </div>
                             <span
-                                class="inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                                class="prism-pill"
                                 :class="statusMeta[row.status].badge"
                             >
                                 {{
@@ -426,7 +436,7 @@ function formatAge(seconds: number | null): string {
                                         ? 'On schedule'
                                         : row.status === 'warning'
                                           ? 'Overdue'
-                                          : 'No run yet'
+                                          : 'Not run yet'
                                 }}
                             </span>
                         </div>
@@ -434,18 +444,21 @@ function formatAge(seconds: number | null): string {
                 </ul>
             </section>
 
-            <section
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <h2 class="flex items-center gap-2 text-sm font-semibold">
-                    <ListChecks class="h-4 w-4 text-primary" />
-                    Queue workload
+            <section class="prism-panel prism-panel-body">
+                <h2 class="prism-section-title flex items-center gap-2">
+                    <ListChecks
+                        aria-hidden="true"
+                        class="size-4 shrink-0 text-primary"
+                    />
+                    Background tasks
                 </h2>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Background jobs send notifications and broadcast live
-                    updates.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    These tasks send notifications and live updates in the
+                    background.
                 </p>
-                <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                <dl
+                    class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4"
+                >
                     <div
                         v-for="metric in [
                             {
@@ -470,7 +483,7 @@ function formatAge(seconds: number | null): string {
                             },
                         ]"
                         :key="metric.label"
-                        class="rounded-lg border border-border/50 bg-muted/30 p-3"
+                        class="min-w-0 rounded-lg border border-border bg-muted/30 p-3"
                     >
                         <dt class="text-xs text-muted-foreground">
                             {{ metric.label }}
@@ -480,15 +493,15 @@ function formatAge(seconds: number | null): string {
                         </dd>
                     </div>
                 </dl>
-                <p class="mt-3 text-xs text-muted-foreground">
-                    Oldest waiting job:
-                    <span class="font-medium text-foreground/80">{{
+                <p class="mt-4 text-xs wrap-break-word text-muted-foreground">
+                    Longest wait:
+                    <span class="font-medium text-foreground tabular-nums">{{
                         formatAge(
                             health.queue_operations
                                 .oldest_pending_job_age_seconds,
                         )
                     }}</span>
-                    · Connection:
+                    · Queue connection:
                     <span class="font-mono">{{
                         health.queue_operations.connection
                     }}</span>
@@ -498,7 +511,7 @@ function formatAge(seconds: number | null): string {
                     <li
                         v-for="row in queueRows"
                         :key="row.queue"
-                        class="rounded-full border border-border/60 bg-muted/40 px-2.5 py-1 text-xs"
+                        class="prism-pill border-border bg-muted/40"
                     >
                         {{ row.queue }}:
                         <span class="font-semibold tabular-nums">{{
@@ -508,13 +521,16 @@ function formatAge(seconds: number | null): string {
                 </ul>
 
                 <div
-                    class="mt-4 rounded-lg border border-border/60 bg-muted/40 px-3 py-3"
+                    class="mt-4 rounded-lg border border-border bg-muted/40 p-4"
                 >
                     <div
-                        class="mb-1.5 flex items-center gap-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                        class="mb-2 flex items-center gap-2 text-xs font-semibold text-muted-foreground"
                     >
-                        <TerminalSquare class="h-3.5 w-3.5" />
-                        Recommended worker command
+                        <TerminalSquare
+                            aria-hidden="true"
+                            class="size-3.5 shrink-0"
+                        />
+                        Command to start background tasks
                     </div>
                     <code class="font-mono text-xs break-all">
                         {{ health.queue_operations.recommended_worker_command }}
@@ -523,60 +539,70 @@ function formatAge(seconds: number | null): string {
             </section>
         </div>
 
-        <section
-            class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-        >
-            <div class="flex items-center justify-between gap-3">
-                <div>
-                    <h2 class="flex items-center gap-2 text-sm font-semibold">
-                        <XCircle class="h-4 w-4 text-primary" />
-                        Recent failed jobs
+        <section class="prism-panel prism-panel-body">
+            <div>
+                <div class="min-w-0">
+                    <h2 class="prism-section-title flex items-center gap-2">
+                        <XCircle
+                            aria-hidden="true"
+                            class="size-4 shrink-0 text-primary"
+                        />
+                        Recent failed tasks
                     </h2>
-                    <p class="mt-1 text-xs text-muted-foreground">
-                        The five most recent failures. Error messages are hidden
-                        here; read them with "php artisan queue:failed".
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        The five most recent failures. To see the full error
+                        messages, run
+                        <code class="font-mono text-xs"
+                            >php artisan queue:failed</code
+                        >
+                        on the server.
                     </p>
                 </div>
             </div>
             <div
                 v-if="health.queue_operations.recent_failed_jobs.length === 0"
-                class="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-4 py-4 text-sm text-emerald-700 dark:text-emerald-300"
+                class="mt-4 flex items-center gap-2 rounded-lg border border-status-success/25 bg-status-success/5 p-4 text-sm text-status-success"
             >
-                <CheckCircle2 class="h-4 w-4" />
-                No failed jobs recorded.
+                <CheckCircle2 aria-hidden="true" class="size-4 shrink-0" />
+                No failed tasks.
             </div>
-            <div v-else class="mt-4 overflow-x-auto">
-                <table class="w-full min-w-xl text-sm">
-                    <thead class="text-left text-xs text-muted-foreground">
+            <div
+                v-else
+                class="prism-table-scroll mt-4 rounded-lg border border-border"
+            >
+                <table class="w-full min-w-[720px] text-sm">
+                    <thead class="text-left">
                         <tr
-                            class="border-b border-border/60 [&>th]:pb-2 [&>th]:font-semibold"
+                            class="border-b border-border [&>th]:px-4 [&>th]:py-3"
                         >
-                            <th class="pr-4">Job</th>
-                            <th class="pr-4">Error type</th>
-                            <th class="pr-4">Queue</th>
-                            <th>Failed at</th>
+                            <th>Task</th>
+                            <th>Error type</th>
+                            <th>Queue</th>
+                            <th>Date failed</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/50">
+                    <tbody class="divide-y divide-border">
                         <tr
                             v-for="job in health.queue_operations
                                 .recent_failed_jobs"
                             :key="job.uuid"
-                            class="[&>td]:py-2.5"
+                            class="[&>td]:px-4 [&>td]:py-3"
                         >
-                            <td class="pr-4 font-medium">
-                                {{ job.job_name ?? 'Unknown job' }}
+                            <td class="font-medium">
+                                {{ job.job_name ?? 'Unknown task' }}
                             </td>
-                            <td class="pr-4 font-mono text-xs">
+                            <td class="font-mono text-xs">
                                 {{ job.exception_class ?? '—' }}
                             </td>
-                            <td class="pr-4 text-muted-foreground">
+                            <td class="text-muted-foreground">
                                 {{ job.queue }}
                                 <span class="text-xs"
                                     >({{ job.connection }})</span
                                 >
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {{ formatTimestamp(job.failed_at) }}
                             </td>
                         </tr>

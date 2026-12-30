@@ -68,7 +68,7 @@ class LocationUpdateRequest extends FormRequest
 
                 while ($candidate instanceof Location) {
                     if (in_array($candidate->id, $visitedLocationIds, true)) {
-                        $validator->errors()->add('parent_location_id', __('The selected parent location already belongs to an invalid location cycle.'));
+                        $validator->errors()->add('parent_location_id', __('The selected parent location is part of a loop of locations. Select another parent location.'));
 
                         return;
                     }
@@ -76,7 +76,7 @@ class LocationUpdateRequest extends FormRequest
                     $visitedLocationIds[] = $candidate->id;
 
                     if ($candidate->is($location)) {
-                        $validator->errors()->add('parent_location_id', __('A location cannot be nested below itself or one of its descendants.'));
+                        $validator->errors()->add('parent_location_id', __('You cannot place a location inside itself or inside one of its own sub-locations.'));
 
                         return;
                     }

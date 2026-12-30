@@ -44,15 +44,15 @@ enum StockMovementReasonCode: string
     public function label(): string
     {
         return match ($this) {
-            self::DataCorrection => 'Data correction',
+            self::DataCorrection => 'Record correction',
             self::FoundStock => 'Found stock',
             self::Damaged => 'Damaged stock',
             self::Expired => 'Expired stock',
-            self::ReturnToStock => 'Return to stock',
-            self::Shrinkage => 'Shrinkage',
+            self::ReturnToStock => 'Returned to stock',
+            self::Shrinkage => 'Missing stock',
             self::RoutineCount => 'Routine count',
             self::SpotCheck => 'Spot check',
-            self::VarianceReview => 'Variance review',
+            self::VarianceReview => 'Difference review',
         };
     }
 }

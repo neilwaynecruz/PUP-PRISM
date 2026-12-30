@@ -224,7 +224,7 @@ export function useUndoManager(options: UndoOptions = {}) {
                 typeof action.data.deletionReason === 'string' &&
                 action.data.deletionReason.trim() !== ''
                     ? action.data.deletionReason
-                    : 'Re-deleted via undo action';
+                    : 'Moved back to trash with Undo';
 
             router.delete(deleteUrlFor(action), {
                 data: {

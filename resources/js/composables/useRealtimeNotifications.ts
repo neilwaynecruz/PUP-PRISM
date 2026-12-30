@@ -1,6 +1,6 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { echo, echoIsConfigured, useConnectionStatus } from '@laravel/echo-vue';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import type * as EchoVue from '@laravel/echo-vue';
+import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { isAppNavigating } from '@/composables/useAppNavigation';
 import { read, readAll } from '@/routes/notifications';
@@ -9,6 +9,14 @@ import type {
     RealtimeNotificationItem,
     SharedNotifications,
 } from '@/types';
+
+type EchoModule = typeof EchoVue;
+type ConnectionStatusValue =
+    | 'connected'
+    | 'connecting'
+    | 'disconnected'
+    | 'failed'
+    | 'reconnecting';
 
 type InventoryRealtimePayload = {
     entity?: string;
@@ -32,19 +40,19 @@ const defaultNotifications: SharedNotifications = {
 
 const fallbackPollInterval = 60_000;
 const isClient = typeof window !== 'undefined';
-const defaultConnectionStatus = ref<'disconnected'>('disconnected');
+const hasReverbKey =
+    typeof import.meta.env.VITE_REVERB_APP_KEY === 'string' &&
+    import.meta.env.VITE_REVERB_APP_KEY.trim() !== '';
 
 export function useRealtimeNotifications() {
     const page = usePage();
-    const connectionStatus = isClient
-        ? echoIsConfigured()
-            ? useConnectionStatus()
-            : defaultConnectionStatus
-        : defaultConnectionStatus;
-    const notifications = ref<RealtimeNotificationItem[]>([]);
-    const unreadCount = ref(0);
-    const isSyncing = ref(false);
+    const connectionStatus = shallowRef<ConnectionStatusValue>('disconnected');
+    const notifications = shallowRef<RealtimeNotificationItem[]>([]);
+    const unreadCount = shallowRef(0);
+    const isSyncing = shallowRef(false);
 
+    let echoModule: EchoModule | null = null;
+    let stopStatusWatch: (() => void) | null = null;
     let fallbackTimer: number | null = null;
     let notificationsReloadTimer: number | null = null;
     let pageReloadTimer: number | null = null;
@@ -67,11 +75,11 @@ export function useRealtimeNotifications() {
             case 'connected':
                 return 'Live';
             case 'connecting':
-                return 'Connecting';
+                return 'Connecting…';
             case 'failed':
-                return 'Offline';
+                return 'Live updates off';
             default:
-                return 'Standby';
+                return 'Auto-refresh';
         }
     });
 
@@ -81,7 +89,7 @@ export function useRealtimeNotifications() {
             notifications.value = value.items;
             unreadCount.value = value.unreadCount;
         },
-        { immediate: true, deep: true },
+        { immediate: true },
     );
 
     if (isClient) {
@@ -90,6 +98,8 @@ export function useRealtimeNotifications() {
             (status) => {
                 if (status === 'connected' || status === 'connecting') {
                     stopFallbackPolling();
+                    stopStatusWatch?.();
+                    stopStatusWatch = null;
 
                     return;
                 }
@@ -153,6 +163,10 @@ export function useRealtimeNotifications() {
         }
 
         fallbackTimer = window.setInterval(() => {
+            if (document.visibilityState !== 'visible') {
+                return;
+            }
+
             reloadNotifications();
         }, fallbackPollInterval);
     }
@@ -418,51 +432,85 @@ export function useRealtimeNotifications() {
         }
     }
 
+    async function ensureEchoLoaded(): Promise<EchoModule | null> {
+        if (!isClient || !hasReverbKey) {
+            return null;
+        }
+
+        if (!echoModule) {
+            echoModule = await import('@laravel/echo-vue');
+
+            if (echoModule.echoIsConfigured() && !stopStatusWatch) {
+                const statusRef = echoModule.useConnectionStatus();
+                stopStatusWatch = watch(
+                    statusRef,
+                    (nextStatus) => {
+                        connectionStatus.value =
+                            nextStatus as ConnectionStatusValue;
+                    },
+                    { immediate: true },
+                );
+            }
+        }
+
+        return echoModule;
+    }
+
     function registerRealtimeChannels(): void {
         unregisterRealtimeChannels();
 
         const user = auth.value?.user;
 
-        if (!user || !echoIsConfigured()) {
+        if (!user || !hasReverbKey) {
             return;
         }
 
-        const instance = echo<'reverb'>();
-        const userChannelName = `App.Models.User.${user.id}`;
-        const userChannel = instance.private(userChannelName);
-
-        const onNotification = (payload: BroadcastNotificationPayload) => {
-            showToast(payload);
-            queueNotificationsReload();
-
-            if (shouldReloadCurrentPage(modulesForNotification(payload))) {
-                queuePageReload(modulesForNotification(payload));
+        void ensureEchoLoaded().then((mod) => {
+            if (!mod || !mod.echoIsConfigured()) {
+                return;
             }
-        };
 
-        userChannel.notification(onNotification);
-        cleanups.push(() => {
-            userChannel.stopListeningForNotification(onNotification);
-            instance.leaveChannel(`private-${userChannelName}`);
-        });
+            if (auth.value?.user?.id !== user.id) {
+                return;
+            }
 
-        for (const role of auth.value?.roles ?? []) {
-            const channelName = `inventory.role.${normalizeRole(role)}`;
-            const channel = instance.private(channelName);
-            const onRoleUpdate = (payload: InventoryRealtimePayload) => {
+            const instance = mod.echo<'reverb'>();
+            const userChannelName = `App.Models.User.${user.id}`;
+            const userChannel = instance.private(userChannelName);
+
+            const onNotification = (payload: BroadcastNotificationPayload) => {
+                showToast(payload);
                 queueNotificationsReload();
 
-                if (shouldReloadCurrentPage(payload.modules ?? [])) {
-                    queuePageReload(payload.modules ?? []);
+                if (shouldReloadCurrentPage(modulesForNotification(payload))) {
+                    queuePageReload(modulesForNotification(payload));
                 }
             };
 
-            channel.listen('.inventory.updated', onRoleUpdate);
+            userChannel.notification(onNotification);
             cleanups.push(() => {
-                channel.stopListening('.inventory.updated', onRoleUpdate);
-                instance.leaveChannel(`private-${channelName}`);
+                userChannel.stopListeningForNotification(onNotification);
+                instance.leaveChannel(`private-${userChannelName}`);
             });
-        }
+
+            for (const role of auth.value?.roles ?? []) {
+                const channelName = `inventory.role.${normalizeRole(role)}`;
+                const channel = instance.private(channelName);
+                const onRoleUpdate = (payload: InventoryRealtimePayload) => {
+                    queueNotificationsReload();
+
+                    if (shouldReloadCurrentPage(payload.modules ?? [])) {
+                        queuePageReload(payload.modules ?? []);
+                    }
+                };
+
+                channel.listen('.inventory.updated', onRoleUpdate);
+                cleanups.push(() => {
+                    channel.stopListening('.inventory.updated', onRoleUpdate);
+                    instance.leaveChannel(`private-${channelName}`);
+                });
+            }
+        });
     }
 
     watch(
@@ -494,6 +542,8 @@ export function useRealtimeNotifications() {
         }
 
         stopFallbackPolling();
+        stopStatusWatch?.();
+        stopStatusWatch = null;
 
         if (notificationsReloadTimer !== null) {
             window.clearTimeout(notificationsReloadTimer);

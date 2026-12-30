@@ -37,8 +37,8 @@ class ApiTokenController extends Controller
                 ->values()
                 ->all(),
             'abilityOptions' => [
-                ['value' => 'read', 'label' => 'Read access', 'description' => 'Allow read-only API requests.'],
-                ['value' => 'write', 'label' => 'Write access', 'description' => 'Allow create and update API requests.'],
+                ['value' => 'read', 'label' => 'Read access', 'description' => 'Lets the connected app view data.'],
+                ['value' => 'write', 'label' => 'Write access', 'description' => 'Lets the connected app add and update data.'],
             ],
             'newToken' => $request->session()->pull('apiToken'),
         ]);
@@ -64,7 +64,7 @@ class ApiTokenController extends Controller
 
         Inertia::flash('toast', [
             'type' => 'success',
-            'message' => __('API token created. Copy it now because it will not be shown again.'),
+            'message' => __('API token created. Copy it now, because you will not see it again.'),
         ]);
 
         return to_route('api-tokens.index')->with('apiToken', [

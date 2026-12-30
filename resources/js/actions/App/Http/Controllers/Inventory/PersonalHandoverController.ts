@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
- * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:37
+ * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:39
  * @route '/inventory/handover/{handoverLog}/review'
  */
 export const review = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ review.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
- * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:37
+ * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:39
  * @route '/inventory/handover/{handoverLog}/review'
  */
 review.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -127,7 +127,7 @@ review.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
 
 /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
- * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:37
+ * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:39
  * @route '/inventory/handover/{handoverLog}/review'
  */
 review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -137,7 +137,7 @@ review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
     /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
- * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:37
+ * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:39
  * @route '/inventory/handover/{handoverLog}/review'
  */
     const reviewForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -147,7 +147,7 @@ review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
             /**
 * @see \App\Http\Controllers\Inventory\PersonalHandoverController::review
- * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:37
+ * @see app/Http/Controllers/Inventory/PersonalHandoverController.php:39
  * @route '/inventory/handover/{handoverLog}/review'
  */
         reviewForm.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

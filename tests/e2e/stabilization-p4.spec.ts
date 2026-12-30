@@ -107,16 +107,16 @@ test.describe('Priority 4 Stabilization & Return-to-Stock UI', () => {
         await expect(tabs.nth(0)).toBeFocused();
 
         await page
-            .getByRole('button', { name: 'Browse Catalog', exact: true })
+            .getByRole('button', { name: 'Browse products', exact: true })
             .click();
 
         const productDialog = page.getByRole('dialog', {
-            name: 'Browse products for requisition',
+            name: 'Browse products for this request',
         });
         await expect(productDialog).toBeVisible();
 
         const inStockCheckbox = productDialog.getByRole('checkbox', {
-            name: 'In-stock only',
+            name: 'In stock only',
         });
         await expect(inStockCheckbox).toHaveAttribute(
             'data-state',
@@ -167,7 +167,7 @@ test.describe('Priority 4 Stabilization & Return-to-Stock UI', () => {
 
         const skuInput = page.getByTestId('receiving-sku-input');
         const tagCodesInput = page.getByTestId('receiving-tag-codes-input');
-        const expiryLabel = page.getByText('Expiry date (consumables only)');
+        const expiryLabel = page.getByText('Expiry date (optional)');
 
         await expect(tagCodesInput).toBeVisible();
         await expect(expiryLabel).toBeVisible();
@@ -181,7 +181,7 @@ test.describe('Priority 4 Stabilization & Return-to-Stock UI', () => {
         await expect(expiryLabel).toHaveCount(0);
 
         await page
-            .getByRole('button', { name: 'Batch delivery', exact: true })
+            .getByRole('button', { name: 'Multiple items', exact: true })
             .click();
 
         const batchSkuInputs = page.locator(
@@ -191,17 +191,17 @@ test.describe('Priority 4 Stabilization & Return-to-Stock UI', () => {
         await batchSkuInputs.nth(0).fill('CON-E2E-001');
 
         await page
-            .getByRole('button', { name: 'Add Delivery Line', exact: true })
+            .getByRole('button', { name: 'Add item', exact: true })
             .click();
         await expect(batchSkuInputs).toHaveCount(2);
         await batchSkuInputs.nth(1).fill('AST-E2E-001');
 
-        await page.getByRole('button', { name: 'Remove line' }).first().click();
+        await page.getByRole('button', { name: 'Remove item' }).first().click();
 
         await expect(batchSkuInputs).toHaveCount(1);
         await expect(batchSkuInputs.nth(0)).toHaveValue('AST-E2E-001');
         await expect(
-            page.getByText('Asset tag codes (for asset SKUs)'),
+            page.getByText('Asset tags (for assets only)'),
         ).toBeVisible();
 
         expect(pageErrors).toEqual([]);
@@ -284,9 +284,7 @@ test.describe('Priority 4 Stabilization & Return-to-Stock UI', () => {
         await expect(breadcrumb).toContainText('AST-E2E-0001');
 
         await expect(page.locator('main')).not.toContainText('NaN');
-        await expect(
-            page.getByText('Checked Out', { exact: true }),
-        ).toBeVisible();
+        await expect(page.getByText('In use', { exact: true })).toBeVisible();
 
         const returnButton = page.getByTestId('return-asset-button');
         await expect(returnButton).toBeVisible();

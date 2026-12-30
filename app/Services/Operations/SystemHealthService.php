@@ -122,9 +122,9 @@ class SystemHealthService
             $counts = EmailDelivery::query()->selectRaw('status, COUNT(*) AS total')->groupBy('status')->pluck('total', 'status');
             $details = [];
             foreach ([
-                'queued' => 'Queued', 'processing' => 'Processing', 'accepted' => 'Accepted by transport (not proof of delivery)',
-                'retry_scheduled' => 'Retry scheduled', 'failed' => 'Failed', 'expired' => 'Expired', 'superseded' => 'Superseded',
-                'cancelled' => 'Cancelled before transport',
+                'queued' => 'Queued', 'processing' => 'Processing', 'accepted' => 'Accepted by mail server (delivery not confirmed)',
+                'retry_scheduled' => 'Retry scheduled', 'failed' => 'Failed', 'expired' => 'Expired', 'superseded' => 'Replaced',
+                'cancelled' => 'Cancelled before sending',
             ] as $status => $label) {
                 $details[] = ['label' => $label, 'value' => (string) ($counts[$status] ?? 0)];
             }
@@ -525,7 +525,7 @@ class SystemHealthService
                 'failed_jobs_count' => 0,
                 'oldest_pending_job_age_seconds' => null,
                 'recent_failed_jobs' => [],
-                'recommended_worker_command' => 'php artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600',
+                'recommended_worker_command' => 'php artisan queue:work --queue=security,mail,reports,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600',
                 'error' => class_basename($exception),
             ];
         }

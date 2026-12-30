@@ -46,28 +46,30 @@ const emit = defineEmits<{
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
         <DialogContent class="sm:max-w-md">
-            <DialogHeader class="space-y-2">
+            <DialogHeader class="min-w-0">
                 <DialogTitle
-                    class="flex items-center gap-2 text-rose-600 dark:text-rose-400"
+                    class="flex items-start gap-2 leading-snug text-status-danger"
                 >
-                    <Trash2 class="h-5 w-5" />
-                    <span>Move product to trash?</span>
+                    <Trash2 class="mt-0.5 size-5 shrink-0" />
+                    <span>Move this product to trash?</span>
                 </DialogTitle>
-                <DialogDescription class="text-sm text-muted-foreground">
-                    This will move
-                    <strong class="text-foreground">{{ productName }}</strong>
+                <DialogDescription class="wrap-break-word">
+                    <strong class="text-foreground tabular-nums">{{
+                        productName
+                    }}</strong>
                     <span v-if="productSku" class="font-mono text-xs">
                         ({{ productSku }})</span
                     >
-                    to the trash. You can restore it later if needed.
+                    will be removed from your product list. You can restore it
+                    later from Deleted products.
                 </DialogDescription>
             </DialogHeader>
 
-            <div class="grid gap-4 py-2">
-                <div class="grid gap-2">
-                    <Label for="delete-reason" class="text-xs font-semibold">
-                        Reason for deletion
-                        <span class="text-rose-500">*</span>
+            <div class="grid min-w-0 grid-cols-1 gap-4 py-2">
+                <div class="grid min-w-0 grid-cols-1 gap-2">
+                    <Label for="delete-reason" class="gap-1 leading-snug">
+                        Reason
+                        <span class="text-status-danger">*</span>
                     </Label>
                     <Select
                         :model-value="reason"
@@ -77,9 +79,9 @@ const emit = defineEmits<{
                     >
                         <SelectTrigger
                             id="delete-reason"
-                            class="h-10 rounded-lg text-sm"
+                            class="w-full min-w-0 rounded-lg"
                         >
-                            <SelectValue placeholder="Select a reason..." />
+                            <SelectValue placeholder="Select a reason" />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem
@@ -93,20 +95,23 @@ const emit = defineEmits<{
                     </Select>
                 </div>
 
-                <div v-if="isOtherReason" class="grid gap-2">
+                <div
+                    v-if="isOtherReason"
+                    class="grid min-w-0 grid-cols-1 gap-2"
+                >
                     <Label
                         for="delete-reason-custom"
-                        class="text-xs font-semibold"
+                        class="gap-1 leading-snug"
                     >
-                        Please specify reason
-                        <span class="text-rose-500">*</span>
+                        Describe the reason
+                        <span class="text-status-danger">*</span>
                     </Label>
                     <textarea
                         id="delete-reason-custom"
                         :value="customReason"
-                        placeholder="Enter specific reason for deletion..."
+                        placeholder="e.g. Replaced by a newer model"
                         rows="3"
-                        class="flex min-h-20 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        class="prism-field min-h-20"
                         @input="
                             emit(
                                 'update:customReason',
@@ -117,17 +122,16 @@ const emit = defineEmits<{
                 </div>
             </div>
 
-            <DialogFooter class="gap-2 sm:justify-end">
+            <DialogFooter>
                 <DialogClose as-child>
-                    <Button variant="outline" class="rounded-lg">Cancel</Button>
+                    <Button variant="outline">Cancel</Button>
                 </DialogClose>
                 <Button
                     variant="destructive"
                     :disabled="!canConfirmDelete"
-                    class="rounded-lg"
                     @click="emit('confirm')"
                 >
-                    Move to Trash
+                    Move to trash
                 </Button>
             </DialogFooter>
         </DialogContent>

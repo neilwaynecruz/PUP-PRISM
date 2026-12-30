@@ -1,5 +1,13 @@
 <script setup lang="ts">
-defineOptions({ name: 'RequisitionTrashPage' });
+defineOptions({
+    name: 'RequisitionTrashPage',
+    layout: {
+        breadcrumbs: [
+            { title: 'Requests', href: requisitionsIndex() },
+            { title: 'Deleted requests', href: requisitionsTrash() },
+        ],
+    },
+});
 
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
@@ -27,6 +35,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useBulkSelection } from '@/composables/useBulkSelection';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     bulkForceDelete,
     bulkRestore,
@@ -69,11 +78,58 @@ const props = defineProps<{
 const search = ref(props.filters.search);
 const dateFrom = ref(props.filters.date_from);
 const dateTo = ref(props.filters.date_to);
-const deletedBy = ref(props.filters.deleted_by ?? '');
+const deletedBy = ref(
+    props.filters.deleted_by ? String(props.filters.deleted_by) : '',
+);
+
+const deletedBySelection = computed({
+    get: () => deletedBy.value || 'all',
+    set: (value: string) => {
+        deletedBy.value = value === 'all' ? '' : value;
+    },
+});
 
 const hasActiveFilters = computed(() => {
     return search.value || dateFrom.value || dateTo.value || deletedBy.value;
 });
+
+const isFiltered = computed(() =>
+    Boolean(
+        props.filters.search ||
+        props.filters.date_from ||
+        props.filters.date_to ||
+        props.filters.deleted_by,
+    ),
+);
+
+const emptyTitle = computed(() =>
+    isFiltered.value ? 'No matching requests' : 'No deleted requests yet',
+);
+
+const emptyDescription = computed(() =>
+    isFiltered.value
+        ? 'Try a different search or clear your filters.'
+        : 'Requests moved to trash appear here. You have 30 days to restore them before they are deleted permanently.',
+);
+
+function statusBadgeClass(value: string): string {
+    switch (value.toLowerCase()) {
+        case 'submitted':
+        case 'backordered':
+            return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
+        case 'approved':
+            return 'border-status-info/25 bg-status-info/10 text-status-info';
+        case 'partiallyissued':
+            return 'border-primary/25 bg-primary/10 text-primary';
+        case 'issued':
+        case 'closed':
+            return 'border-status-success/25 bg-status-success/10 text-status-success';
+        case 'rejected':
+            return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
+        default:
+            return 'border-border bg-muted/60 text-muted-foreground';
+    }
+}
 
 function applyFilters(): void {
     router.get(
@@ -127,6 +183,11 @@ const {
     toggleSelect,
     clearSelection,
 } = useBulkSelection(() => props.requisitions.data);
+
+const selectedLabel = computed(
+    () =>
+        `${selectedIds.value.size} ${selectedIds.value.size === 1 ? 'request' : 'requests'}`,
+);
 
 function openRestoreDialog(requisition: RequisitionRow): void {
     selectedRequisition.value = requisition;
@@ -208,44 +269,62 @@ function confirmBulkForceDelete(): void {
 </script>
 
 <template>
-    <Head title="Trash — Requisitions" />
+    <Head title="Deleted requests" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
-        <!-- Filters -->
-        <div class="rounded-xl border border-border/50 bg-card shadow-sm">
-            <div class="border-b border-border/40 px-5 py-4">
-                <div class="text-sm font-semibold tracking-tight">Filters</div>
-                <div class="text-xs text-muted-foreground/80">
-                    Narrow deleted requisitions by date range, deleter, or
-                    keyword.
-                </div>
+    <div class="prism-page">
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Deleted requests"
+                description="Restore requests that were moved to trash, or delete them permanently."
+                class="min-w-0 sm:flex-1 sm:basis-72"
+            />
+            <div class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
+                    <Link :href="requisitionsIndex.url()"
+                        >Back to requests</Link
+                    >
+                </Button>
             </div>
-            <div class="grid gap-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div class="grid gap-2">
+        </div>
+
+        <!-- Filters -->
+        <div class="prism-panel">
+            <div class="border-b border-border px-4 py-4 sm:px-6">
+                <h2 class="prism-section-title">Filters</h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Find a request by keyword, date deleted, or who deleted it.
+                </p>
+            </div>
+            <div
+                class="grid grid-cols-1 items-end gap-4 p-4 sm:grid-cols-2 sm:p-6 xl:grid-cols-4"
+            >
+                <div class="grid min-w-0 gap-2">
                     <Label for="search">Search</Label>
                     <Input
                         id="search"
                         v-model="search"
-                        placeholder="Requester or ID..."
+                        aria-label="Search deleted requests"
+                        placeholder="Search by number or name"
                         @keyup.enter="applyFilters"
                     />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="date_from">Deleted From</Label>
+                <div class="grid min-w-0 gap-2">
+                    <Label for="date_from">Deleted from</Label>
                     <Input id="date_from" v-model="dateFrom" type="date" />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="date_to">Deleted To</Label>
+                <div class="grid min-w-0 gap-2">
+                    <Label for="date_to">Deleted until</Label>
                     <Input id="date_to" v-model="dateTo" type="date" />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="deleted_by">Deleted By</Label>
-                    <Select v-model="deletedBy">
-                        <SelectTrigger id="deleted_by">
+                <div class="grid min-w-0 grid-cols-1 gap-2">
+                    <Label for="deleted_by">Deleted by</Label>
+                    <Select v-model="deletedBySelection">
+                        <SelectTrigger id="deleted_by" class="w-full min-w-0">
                             <SelectValue placeholder="All users" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All users</SelectItem>
+                            <SelectItem value="all">All users</SelectItem>
                             <SelectItem
                                 v-for="user in deleters"
                                 :key="user.id"
@@ -256,150 +335,118 @@ function confirmBulkForceDelete(): void {
                         </SelectContent>
                     </Select>
                 </div>
-                <div class="grid gap-2">
-                    <Label class="invisible hidden lg:block">Actions</Label>
-                    <div class="flex gap-2">
-                        <Button
-                            class="min-h-11 sm:min-h-9"
-                            @click="applyFilters"
-                            >Filter</Button
-                        >
-                        <Button
-                            v-if="hasActiveFilters"
-                            variant="ghost"
-                            class="min-h-11 sm:min-h-9"
-                            @click="resetFilters"
-                            >Reset</Button
-                        >
-                    </div>
+                <div class="prism-actions sm:col-span-2 xl:col-span-4">
+                    <Button @click="applyFilters">Apply filters</Button>
+                    <Button
+                        v-if="hasActiveFilters"
+                        variant="ghost"
+                        @click="resetFilters"
+                        >Clear filters</Button
+                    >
                 </div>
             </div>
-        </div>
-
-        <div class="flex items-center justify-between">
-            <Heading
-                variant="small"
-                title="Trash"
-                description="Deleted requisitions can be restored here."
-            />
-            <Button
-                variant="ghost"
-                size="sm"
-                as-child
-                class="min-h-11 rounded-lg sm:min-h-8"
-            >
-                <Link :href="requisitionsIndex.url()"
-                    >Back to requisitions</Link
-                >
-            </Button>
         </div>
 
         <!-- Bulk action bar -->
         <div
             v-if="hasSelection"
-            class="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2 text-sm"
+            class="prism-toolbar rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm sm:justify-between"
         >
-            <span class="font-medium text-primary"
+            <span class="font-medium text-primary tabular-nums"
                 >{{ selectedIds.size }} selected</span
             >
-            <div class="ml-auto flex flex-wrap gap-2">
+            <div class="prism-actions">
                 <Button
                     variant="outline"
                     size="sm"
-                    class="min-h-11 sm:min-h-8"
                     @click="openBulkRestoreDialog"
                     >Restore</Button
                 >
                 <Button
                     variant="destructive"
                     size="sm"
-                    class="min-h-11 sm:min-h-8"
                     @click="openBulkForceDeleteDialog"
-                    >Delete forever</Button
+                    >Delete permanently</Button
                 >
             </div>
         </div>
 
-        <div class="rounded-xl border border-border/50 bg-card shadow-sm">
+        <div class="prism-panel overflow-hidden">
             <div
-                class="flex items-center justify-between border-b border-border/40 px-5 py-4"
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-4 sm:px-6"
             >
-                <div class="text-sm font-semibold tracking-tight">
-                    Deleted requisitions
-                </div>
+                <h2 class="prism-section-title">Requests in trash</h2>
                 <span
-                    class="inline-flex items-center rounded-full border border-border/40 bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
-                    >{{ requisitions.data.length }} total</span
+                    class="prism-pill border-border bg-muted/60 text-muted-foreground"
+                    >{{ requisitions.data.length }} on this page</span
                 >
             </div>
 
             <!-- Mobile Record Cards -->
             <div
                 v-if="requisitions.data.length"
-                class="grid gap-3 p-4 md:hidden"
+                class="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:p-4 md:hidden"
                 data-testid="requisitions-trash-mobile-list"
             >
                 <article
                     v-for="r in requisitions.data"
                     :key="`mobile-${r.id}`"
-                    class="rounded-xl border border-border/60 bg-background/60 p-4"
+                    class="min-w-0 rounded-xl border border-border bg-background/60 p-4"
                     :class="{ 'bg-primary/5': selectedIds.has(r.id) }"
                 >
-                    <div class="flex items-start justify-between gap-3">
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-3"
+                    >
                         <div class="flex min-w-0 items-start gap-3">
                             <Checkbox
                                 :model-value="selectedIds.has(r.id)"
                                 class="mt-0.5"
-                                aria-label="Select requisition"
+                                :aria-label="`Select request #${r.id}`"
                                 @update:model-value="() => toggleSelect(r.id)"
                             />
                             <div class="min-w-0">
-                                <h2 class="font-mono text-sm font-semibold">
-                                    Requisition #{{ r.id }}
-                                </h2>
-                                <p class="mt-0.5 text-xs text-muted-foreground">
+                                <h3 class="font-mono text-sm font-semibold">
+                                    Request #{{ r.id }}
+                                </h3>
+                                <p
+                                    class="mt-0.5 text-xs wrap-break-word text-muted-foreground"
+                                >
                                     {{ r.requester?.name ?? '—' }}
                                 </p>
                             </div>
                         </div>
                         <span
-                            class="inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase"
-                            :class="
-                                r.status === 'approved'
-                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                    : r.status === 'rejected'
-                                      ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-                                      : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                            "
+                            class="prism-pill"
+                            :class="statusBadgeClass(r.status)"
                         >
-                            {{ r.status }}
+                            {{ statusLabel(r.status) }}
                         </span>
                     </div>
                     <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                            <dt class="text-muted-foreground">Created</dt>
-                            <dd class="mt-0.5 text-foreground">
+                        <div class="min-w-0">
+                            <dt class="text-muted-foreground">Date created</dt>
+                            <dd class="mt-0.5 text-foreground tabular-nums">
                                 {{ formatDateTime(r.created_at) }}
                             </dd>
                         </div>
-                        <div>
-                            <dt class="text-muted-foreground">Deleted at</dt>
-                            <dd class="mt-0.5 text-foreground">
+                        <div class="min-w-0">
+                            <dt class="text-muted-foreground">Date deleted</dt>
+                            <dd class="mt-0.5 text-foreground tabular-nums">
                                 {{ formatDateTime(r.deleted_at) }}
                             </dd>
                         </div>
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <dt class="text-muted-foreground">Reason</dt>
-                            <dd class="mt-0.5 text-foreground">
+                            <dd class="mt-0.5 wrap-break-word text-foreground">
                                 {{ r.deletion_reason ?? '—' }}
                             </dd>
                         </div>
                     </dl>
-                    <div class="mt-3 grid grid-cols-2 gap-2">
+                    <div class="mt-4 flex flex-wrap gap-2">
                         <Button
                             variant="outline"
                             size="sm"
-                            class="min-h-11"
+                            class="flex-1"
                             @click="openRestoreDialog(r)"
                         >
                             Restore
@@ -407,10 +454,10 @@ function confirmBulkForceDelete(): void {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="min-h-11 text-rose-600 hover:text-rose-700"
+                            class="flex-1 text-status-danger hover:text-status-danger"
                             @click="openForceDeleteDialog(r)"
                         >
-                            Delete Forever
+                            Delete permanently
                         </Button>
                     </div>
                 </article>
@@ -418,19 +465,20 @@ function confirmBulkForceDelete(): void {
             <div v-else class="md:hidden">
                 <EmptyState
                     icon="requisition"
-                    title="Trash is empty"
-                    description="Deleted requisitions will appear here. You have 30 days to restore them before they are permanently removed."
-                    action-label="Back to Requisitions"
+                    :title="emptyTitle"
+                    :description="emptyDescription"
+                    :action-label="isFiltered ? '' : 'Back to requests'"
                     :action-href="requisitionsIndex.url()"
                 />
             </div>
 
-            <div class="hidden overflow-x-auto md:block">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-muted/40 text-left">
-                        <tr
-                            class="text-xs font-semibold tracking-wider text-muted-foreground/80 uppercase [&>th]:px-4 [&>th]:py-3"
-                        >
+            <div class="prism-table-scroll hidden md:block">
+                <table
+                    class="text-sm"
+                    :class="{ 'min-w-[900px]': requisitions.data.length }"
+                >
+                    <thead class="text-left">
+                        <tr class="[&>th]:px-2.5 [&>th]:py-3">
                             <th class="w-10">
                                 <Checkbox
                                     :model-value="
@@ -441,27 +489,29 @@ function confirmBulkForceDelete(): void {
                                               : false
                                     "
                                     @update:model-value="toggleSelectAll"
-                                    aria-label="Select all"
+                                    aria-label="Select all deleted requests on this page"
                                 />
                             </th>
-                            <th>ID</th>
+                            <th>Request</th>
                             <th>Status</th>
-                            <th>Requester</th>
-                            <th>Created</th>
-                            <th>Deleted at</th>
+                            <th>Requested by</th>
+                            <th>Date created</th>
+                            <th>Date deleted</th>
                             <th>Deleted by</th>
                             <th>Reason</th>
                             <th class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/60">
+                    <tbody class="divide-y divide-border">
                         <tr v-if="requisitions.data.length === 0">
                             <td colspan="9" class="p-0">
                                 <EmptyState
                                     icon="requisition"
-                                    title="Trash is empty"
-                                    description="Deleted requisitions will appear here. You have 30 days to restore them before they are permanently removed."
-                                    action-label="Back to Requisitions"
+                                    :title="emptyTitle"
+                                    :description="emptyDescription"
+                                    :action-label="
+                                        isFiltered ? '' : 'Back to requests'
+                                    "
                                     :action-href="requisitionsIndex.url()"
                                 />
                             </td>
@@ -469,7 +519,7 @@ function confirmBulkForceDelete(): void {
                         <tr
                             v-for="r in requisitions.data"
                             :key="r.id"
-                            class="transition-colors [&>td]:px-4 [&>td]:py-3"
+                            class="transition-colors [&>td]:px-2.5 [&>td]:py-3"
                             :class="{ 'bg-primary/5': selectedIds.has(r.id) }"
                         >
                             <td>
@@ -478,52 +528,52 @@ function confirmBulkForceDelete(): void {
                                     @update:model-value="
                                         () => toggleSelect(r.id)
                                     "
-                                    aria-label="Select requisition"
+                                    :aria-label="`Select request #${r.id}`"
                                 />
                             </td>
-                            <td class="font-mono text-xs text-muted-foreground">
+                            <td
+                                class="font-mono text-xs text-muted-foreground tabular-nums"
+                            >
                                 #{{ r.id }}
                             </td>
                             <td>
                                 <span
-                                    class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide capitalize uppercase"
-                                    :class="
-                                        r.status === 'approved'
-                                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                            : r.status === 'rejected'
-                                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
-                                              : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                    "
+                                    class="prism-pill"
+                                    :class="statusBadgeClass(r.status)"
                                 >
-                                    {{ r.status }}
+                                    {{ statusLabel(r.status) }}
                                 </span>
                             </td>
-                            <td class="text-muted-foreground">
+                            <td class="min-w-28 text-muted-foreground">
                                 {{ r.requester?.name ?? '—' }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="min-w-24 text-xs text-muted-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(r.created_at) }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="min-w-24 text-xs text-muted-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(r.deleted_at) }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td class="min-w-28 text-muted-foreground">
                                 {{ r.deleted_by?.name ?? '—' }}
                             </td>
                             <td
-                                class="max-w-[200px] truncate text-muted-foreground"
+                                class="max-w-[120px] truncate text-muted-foreground"
                                 :title="r.deletion_reason ?? undefined"
                             >
                                 {{ r.deletion_reason ?? '—' }}
                             </td>
                             <td class="text-right">
                                 <div
-                                    class="flex items-center justify-end gap-1"
+                                    class="flex flex-col items-end gap-1 2xl:flex-row 2xl:items-center 2xl:justify-end"
                                 >
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        class="h-8 rounded-lg text-xs"
+                                        class="px-2"
                                         @click="openRestoreDialog(r)"
                                     >
                                         Restore
@@ -531,10 +581,10 @@ function confirmBulkForceDelete(): void {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        class="h-8 rounded-lg text-xs text-rose-600 hover:text-rose-700"
+                                        class="px-2 text-status-danger hover:text-status-danger"
                                         @click="openForceDeleteDialog(r)"
                                     >
-                                        Delete Forever
+                                        Delete permanently
                                     </Button>
                                 </div>
                             </td>
@@ -546,12 +596,12 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="restoreDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Restore requisition?</DialogTitle>
+                <DialogHeader>
+                    <DialogTitle>Restore this request?</DialogTitle>
                     <DialogDescription>
-                        This will restore requisition
-                        <strong>#{{ selectedRequisition?.id }}</strong> back to
-                        active requisitions.
+                        Request
+                        <strong>#{{ selectedRequisition?.id }}</strong> will
+                        return to the requests list.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">
@@ -565,20 +615,16 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="forceDeleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle class="text-rose-600"
-                        >Permanently delete requisition?</DialogTitle
+                <DialogHeader>
+                    <DialogTitle class="text-status-danger"
+                        >Delete this request permanently?</DialogTitle
                     >
                     <DialogDescription>
-                        This will
-                        <strong class="text-rose-600"
-                            >permanently delete</strong
-                        >
-                        requisition
-                        <strong>#{{ selectedRequisition?.id }}</strong
-                        >. <br /><br />
-                        <span class="font-medium text-rose-600"
-                            >This action cannot be undone.</span
+                        Request
+                        <strong>#{{ selectedRequisition?.id }}</strong> will be
+                        removed for good.
+                        <span class="mt-2 block font-medium text-status-danger"
+                            >You can't undo this.</span
                         >
                     </DialogDescription>
                 </DialogHeader>
@@ -587,7 +633,7 @@ function confirmBulkForceDelete(): void {
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
                     <Button variant="destructive" @click="confirmForceDelete"
-                        >Permanently Delete</Button
+                        >Delete permanently</Button
                     >
                 </DialogFooter>
             </DialogContent>
@@ -595,54 +641,33 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="bulkRestoreDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Bulk restore requisitions?</DialogTitle>
+                <DialogHeader>
+                    <DialogTitle>Restore {{ selectedLabel }}?</DialogTitle>
                     <DialogDescription>
-                        This will restore
-                        <strong
-                            >{{ selectedIds.size }}
-                            {{
-                                selectedIds.size === 1
-                                    ? 'requisition'
-                                    : 'requisitions'
-                            }}</strong
-                        >
-                        to the active requisitions list.
+                        <strong>{{ selectedLabel }}</strong> will return to the
+                        requests list.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
-                    <Button @click="confirmBulkRestore"
-                        >Restore Selected</Button
-                    >
+                    <Button @click="confirmBulkRestore">Restore</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
         <Dialog v-model:open="bulkForceDeleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle class="text-rose-600"
-                        >Permanently delete
-                        {{ selectedIds.size }} requisitions?</DialogTitle
+                <DialogHeader>
+                    <DialogTitle class="text-status-danger"
+                        >Delete {{ selectedLabel }} permanently?</DialogTitle
                     >
                     <DialogDescription>
-                        This will
-                        <strong class="text-rose-600"
-                            >permanently delete</strong
-                        >
-                        <strong
-                            >{{ selectedIds.size }}
-                            {{
-                                selectedIds.size === 1
-                                    ? 'requisition'
-                                    : 'requisitions'
-                            }}</strong
-                        >. <br /><br />
-                        <span class="font-medium text-rose-600"
-                            >This action cannot be undone.</span
+                        <strong>{{ selectedLabel }}</strong> will be removed for
+                        good.
+                        <span class="mt-2 block font-medium text-status-danger"
+                            >You can't undo this.</span
                         >
                     </DialogDescription>
                 </DialogHeader>
@@ -653,7 +678,7 @@ function confirmBulkForceDelete(): void {
                     <Button
                         variant="destructive"
                         @click="confirmBulkForceDelete"
-                        >Permanently Delete All</Button
+                        >Delete permanently</Button
                     >
                 </DialogFooter>
             </DialogContent>
@@ -661,7 +686,7 @@ function confirmBulkForceDelete(): void {
 
         <AdminPagination
             :links="requisitions.links"
-            label="Deleted requisition pages"
+            label="Deleted request pages"
         />
     </div>
 </template>

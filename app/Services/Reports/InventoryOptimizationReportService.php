@@ -60,9 +60,9 @@ class InventoryOptimizationReportService extends AbstractTableReportService
                 return [
                     'sku' => $product->sku,
                     'product_name' => $product->name,
-                    'unit_price' => number_format($unitPrice, 2),
+                    'unit_price' => '₱'.number_format($unitPrice, 2),
                     'annual_consumption' => $annualConsumption,
-                    'annual_value' => number_format($annualValue, 2),
+                    'annual_value' => '₱'.number_format($annualValue, 2),
                     'abc_class' => $classification,
                     'current_stock' => $currentStock,
                     'safety_stock' => $profile['safety_stock']['safety_stock'],

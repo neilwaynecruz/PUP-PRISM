@@ -195,7 +195,7 @@ test('pending transfers block bookings and handovers cleanly and approved transf
     expect($integrity->handoverBlockers($asset))
         ->not->toBeEmpty()
         ->and(fn () => $integrity->ensureBookable($asset, now(), now()->addDay()))
-        ->toThrow(ValidationException::class, 'pending location transfer');
+        ->toThrow(ValidationException::class, 'transfer waiting for approval');
 
     $approvedTransfer = $transferService->approve($approver, $transfer);
     $asset->refresh();

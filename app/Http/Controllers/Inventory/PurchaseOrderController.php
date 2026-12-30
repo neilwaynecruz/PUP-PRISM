@@ -13,6 +13,7 @@ use App\Http\Resources\PurchaseOrderResource;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Services\Procurement\PurchaseOrderService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -48,11 +49,18 @@ class PurchaseOrderController extends Controller
             })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($supplierId !== null, fn ($query) => $query->where('supplier_id', $supplierId))
-            ->when($dateFrom !== '', fn ($query) => $query->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo !== '', fn ($query) => $query->whereDate('created_at', '<=', $dateTo))
+            ->when($dateFrom !== '' && CarbonImmutable::hasFormat($dateFrom, 'Y-m-d'), fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== '' && CarbonImmutable::hasFormat($dateTo, 'Y-m-d'), fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->orderByDesc('created_at')
             ->paginate(12)
             ->withQueryString();
+
+        $exportParams = array_filter([
+            'status' => $status ?: null,
+            'supplier_id' => $supplierId,
+            'date_from' => $dateFrom ?: null,
+            'date_to' => $dateTo ?: null,
+        ], fn ($v) => $v !== null && $v !== '');
 
         return Inertia::render('inventory/purchase-orders/Index', [
             'filters' => [
@@ -63,14 +71,18 @@ class PurchaseOrderController extends Controller
                 'date_to' => $dateTo,
             ],
             'purchaseOrders' => (new PurchaseOrderCollection($purchaseOrders))->toArray($request),
-            'suppliers' => $this->service->supplierOptions(),
-            'statuses' => collect(PurchaseOrderStatus::cases())
+            'suppliers' => fn (): array => $this->service->supplierOptions(),
+            'statuses' => fn (): array => collect(PurchaseOrderStatus::cases())
                 ->map(fn (PurchaseOrderStatus $statusCase) => [
                     'value' => $statusCase->value,
                     'label' => $statusCase->label(),
                 ])
                 ->values()
                 ->all(),
+            'exportUrls' => [
+                'csv' => route('inventory.reports.procurement', ['format' => 'csv', ...$exportParams], absolute: false),
+                'pdf' => route('inventory.reports.procurement', ['format' => 'pdf', ...$exportParams], absolute: false),
+            ],
             'can' => [
                 'create' => $request->user()?->can('create', PurchaseOrder::class) ?? false,
             ],
@@ -178,10 +190,10 @@ class PurchaseOrderController extends Controller
         if (! $purchaseOrder->canReceive()) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Only sent or partially received purchase orders can accept receipts.'),
+                'message' => __('You can only receive items for sent or partially received purchase orders.'),
             ]);
 
-            return back()->withErrors(['lines' => __('Only sent or partially received purchase orders can accept receipts.')]);
+            return back()->withErrors(['lines' => __('You can only receive items for sent or partially received purchase orders.')]);
         }
 
         try {
@@ -204,8 +216,8 @@ class PurchaseOrderController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => $updatedPo->status === PurchaseOrderStatus::Received
-                ? __('Purchase order fully received.')
-                : __('Purchase order receipt recorded.'),
+                ? __('Purchase order received in full.')
+                : __('Received items recorded.'),
         ]);
 
         return back();
@@ -237,7 +249,7 @@ class PurchaseOrderController extends Controller
         if ($generatedPurchaseOrders->isEmpty()) {
             Inertia::flash('toast', [
                 'type' => 'warning',
-                'message' => __('No draft purchase orders were generated from current alerts.'),
+                'message' => __('No draft purchase orders were created from current alerts.'),
             ]);
 
             return back();
@@ -246,7 +258,7 @@ class PurchaseOrderController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => trans_choice(
-                '{1} Created :count draft purchase order.|[0,*] Created :count draft purchase orders.',
+                '{1} :count draft purchase order created.|[0,*] :count draft purchase orders created.',
                 $generatedPurchaseOrders->count(),
                 ['count' => $generatedPurchaseOrders->count()],
             ),
@@ -264,7 +276,7 @@ class PurchaseOrderController extends Controller
         if ($generatedPurchaseOrders->isEmpty()) {
             Inertia::flash('toast', [
                 'type' => 'warning',
-                'message' => __('No draft purchase orders were generated from forecast alerts.'),
+                'message' => __('No draft purchase orders were created from forecast alerts.'),
             ]);
 
             return back();
@@ -273,7 +285,7 @@ class PurchaseOrderController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => trans_choice(
-                '{1} Created :count draft purchase order from forecast alerts.|[0,*] Created :count draft purchase orders from forecast alerts.',
+                '{1} :count draft purchase order created from forecast alerts.|[0,*] :count draft purchase orders created from forecast alerts.',
                 $generatedPurchaseOrders->count(),
                 ['count' => $generatedPurchaseOrders->count()],
             ),

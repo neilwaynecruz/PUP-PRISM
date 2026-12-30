@@ -7,7 +7,7 @@ import {
     FileUp,
     Lightbulb,
     Loader2,
-    Sparkles,
+    ScanText,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -39,12 +39,12 @@ const props = withDefaults(
         document?: boolean;
     }>(),
     {
-        title: 'Read printed asset tag',
+        title: 'Scan text from label',
         description:
-            'Read a tag or serial number from a photo, review the text, then search existing assets.',
-        fieldLabel: 'Asset tag or serial number (editable)',
-        submitLabel: 'Search existing assets',
-        help: 'Search requires a connection to the application. Offline OCR is not guaranteed. Nothing is created or changed; select the correct record from the results.',
+            'Scan text from a photo of an asset tag or serial number, check it, then search for the asset.',
+        fieldLabel: 'Asset tag or serial number',
+        submitLabel: 'Search assets',
+        help: 'Check the text before you continue. This step does not save any changes.',
         multiline: false,
         document: false,
     },
@@ -175,8 +175,7 @@ watch(pdfPage, () => {
         supplier: '',
         productCode: '',
     };
-    status.value =
-        'PDF page changed. Read the selected page before applying suggestions.';
+    status.value = 'Page changed. Scan this page to see its text.';
 });
 
 async function readFile(event: Event): Promise<void> {
@@ -216,7 +215,7 @@ async function recognize(file?: File): Promise<void> {
             file &&
             (file.type === 'application/pdf' || /\.pdf$/i.test(file.name))
         ) {
-            status.value = 'Opening PDF locally…';
+            status.value = 'Opening PDF…';
             const { openOcrPdf } = await import('@/lib/pdfOcr');
             session.signal.throwIfAborted();
             const opened = await openOcrPdf(file, session.signal);
@@ -236,14 +235,14 @@ async function recognize(file?: File): Promise<void> {
         }
 
         if (pdfSession) {
-            status.value = `Rendering PDF page ${pdfPage.value} of ${pdfPageCount.value}…`;
+            status.value = `Preparing PDF page ${pdfPage.value} of ${pdfPageCount.value}…`;
             canvas = await pdfSession.renderPage(pdfPage.value, session.signal);
             session.signal.throwIfAborted();
             pdfPreview.value = canvas.toDataURL('image/jpeg', 0.75);
         } else if (file) {
             canvas = await prepareLabelImage(file);
         } else {
-            throw new Error('Choose an image or PDF before reading it.');
+            throw new Error('Choose an image or PDF to scan.');
         }
 
         session.signal.throwIfAborted();
@@ -272,11 +271,11 @@ async function recognize(file?: File): Promise<void> {
 
         if (!extracted.value) {
             error.value =
-                'No readable text found. Try a closer, well-lit photo or enter the identifier below.';
+                "We couldn't find any text. Try a closer, well-lit photo or type the text below.";
         }
 
         status.value = extracted.value
-            ? 'Text ready. Review it before searching.'
+            ? 'Scan complete. Check the text before you continue.'
             : '';
     } catch (caught) {
         if (!session.signal.aborted) {
@@ -284,7 +283,7 @@ async function recognize(file?: File): Promise<void> {
                 caught instanceof Error &&
                 /Choose|too large|unavailable|PDF/.test(caught.message)
                     ? caught.message
-                    : 'The image could not be read. Try a clear JPEG or PNG, or enter the identifier below. OCR files must be reachable from this application.';
+                    : "We couldn't scan this image. Check your connection and try a clear JPEG or PNG, or type the text below.";
             status.value = '';
         }
     } finally {
@@ -343,7 +342,8 @@ function chooseLine(line: string): void {
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 pr-4 sm:max-w-lg sm:p-6 sm:pr-6"
+            class="grid-cols-1 p-4 sm:p-6"
+            :class="document ? 'sm:max-w-2xl' : 'sm:max-w-lg'"
             @close-auto-focus="
                 (event) => {
                     event.preventDefault();
@@ -351,39 +351,37 @@ function chooseLine(line: string): void {
                 }
             "
         >
-            <DialogHeader class="space-y-1.5 pr-10 pb-1">
-                <div class="flex items-center gap-2">
-                    <span
-                        class="flex size-7 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                    >
+            <DialogHeader class="min-w-0 pr-10 text-left">
+                <div class="flex items-center gap-3">
+                    <span class="prism-icon-box">
                         <FileText
                             v-if="document"
-                            class="size-4"
+                            class="size-5"
                             aria-hidden="true"
                         />
-                        <Sparkles v-else class="size-4" aria-hidden="true" />
+                        <ScanText v-else class="size-5" aria-hidden="true" />
                     </span>
                     <DialogTitle
-                        class="text-base leading-none font-semibold break-words"
+                        class="min-w-0 text-base leading-snug font-semibold wrap-break-word sm:text-lg"
                     >
                         {{ title }}
                     </DialogTitle>
                 </div>
                 <DialogDescription
-                    class="text-xs leading-relaxed text-muted-foreground"
+                    class="text-sm leading-relaxed text-muted-foreground"
                 >
                     {{ description }}
                 </DialogDescription>
             </DialogHeader>
 
-            <div class="grid min-w-0 gap-4">
+            <div class="grid min-w-0 grid-cols-1 gap-4">
                 <!-- Step progress navigation -->
                 <nav
-                    aria-label="OCR scanning stages"
-                    class="flex items-center justify-between rounded-lg border border-border/60 bg-muted/40 px-3 py-2 text-xs"
+                    aria-label="Text scanning steps"
+                    class="flex items-center justify-between gap-1 rounded-lg border border-border bg-muted/40 px-2 py-2 text-xs sm:px-4"
                 >
                     <div
-                        class="flex items-center gap-1.5 font-medium transition-colors"
+                        class="flex items-center gap-1.5 font-medium whitespace-nowrap transition-colors"
                         :class="
                             activeStep === 1
                                 ? 'font-semibold text-primary'
@@ -391,20 +389,22 @@ function chooseLine(line: string): void {
                         "
                     >
                         <span
-                            class="flex size-5 items-center justify-center rounded-full text-[11px] font-semibold"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
                             :class="
                                 activeStep === 1
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    ? 'bg-primary text-primary-foreground'
                                     : 'border border-border bg-background text-muted-foreground'
                             "
                         >
                             1
                         </span>
-                        <span>Source</span>
+                        <span>Choose</span>
                     </div>
-                    <span class="font-mono text-muted-foreground/40">→</span>
+                    <span aria-hidden="true" class="text-muted-foreground"
+                        >→</span
+                    >
                     <div
-                        class="flex items-center gap-1.5 font-medium transition-colors"
+                        class="flex items-center gap-1.5 font-medium whitespace-nowrap transition-colors"
                         :class="
                             activeStep === 2
                                 ? 'font-semibold text-primary'
@@ -412,10 +412,10 @@ function chooseLine(line: string): void {
                         "
                     >
                         <span
-                            class="flex size-5 items-center justify-center rounded-full text-[11px] font-semibold"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
                             :class="
                                 activeStep === 2
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    ? 'bg-primary text-primary-foreground'
                                     : 'border border-border bg-background text-muted-foreground'
                             "
                         >
@@ -423,9 +423,11 @@ function chooseLine(line: string): void {
                         </span>
                         <span>Scan</span>
                     </div>
-                    <span class="font-mono text-muted-foreground/40">→</span>
+                    <span aria-hidden="true" class="text-muted-foreground"
+                        >→</span
+                    >
                     <div
-                        class="flex items-center gap-1.5 font-medium transition-colors"
+                        class="flex items-center gap-1.5 font-medium whitespace-nowrap transition-colors"
                         :class="
                             activeStep === 3
                                 ? 'font-semibold text-primary'
@@ -433,10 +435,10 @@ function chooseLine(line: string): void {
                         "
                     >
                         <span
-                            class="flex size-5 items-center justify-center rounded-full text-[11px] font-semibold"
+                            class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
                             :class="
                                 activeStep === 3
-                                    ? 'bg-primary text-primary-foreground shadow-xs'
+                                    ? 'bg-primary text-primary-foreground'
                                     : 'border border-border bg-background text-muted-foreground'
                             "
                         >
@@ -446,43 +448,43 @@ function chooseLine(line: string): void {
                     </div>
                 </nav>
 
-                <!-- Recognition tips callout -->
+                <!-- Scanning tips -->
                 <div
-                    class="flex items-start gap-2.5 rounded-lg border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-muted-foreground dark:border-amber-400/20 dark:bg-amber-500/10"
+                    class="flex items-start gap-2.5 rounded-lg border border-status-warning/25 bg-status-warning/10 p-3 text-xs text-muted-foreground"
                 >
                     <Lightbulb
-                        class="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+                        class="mt-0.5 size-4 shrink-0 text-status-warning"
                         aria-hidden="true"
                     />
                     <div class="min-w-0 space-y-0.5 leading-relaxed">
                         <span class="font-medium text-foreground">
-                            Tips for best recognition:
+                            Tips for a clear scan
                         </span>
                         <p>
-                            Ensure balanced lighting without glare, hold printed
-                            text horizontal, and crop closely around the code or
-                            label.
+                            Use even lighting without glare, keep the text
+                            straight, and crop close to the label.
                         </p>
                     </div>
                 </div>
 
-                <p class="text-xs text-muted-foreground">
-                    Images and selected PDF pages are processed on this device,
-                    not uploaded or saved. OCR may confuse O/0 or I/1; always
-                    check the original. Nothing is submitted automatically.
+                <p class="text-xs leading-relaxed text-muted-foreground">
+                    Your files stay on this device and are not uploaded or
+                    saved. The scanner can mix up O and 0 or I and 1, so check
+                    the text against the original. Nothing is submitted
+                    automatically.
                 </p>
 
-                <!-- File & Camera inputs -->
+                <!-- File and camera inputs -->
                 <div
-                    class="grid min-w-0 gap-3 rounded-lg border border-border/80 bg-card p-3 shadow-xs"
+                    class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 sm:p-4"
                 >
-                    <div class="grid gap-1.5">
+                    <div class="grid min-w-0 content-start gap-1.5">
                         <label
                             for="asset-label-photo"
-                            class="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            class="flex items-center gap-1.5 text-sm font-medium"
                         >
                             <FileUp
-                                class="size-3.5 text-primary"
+                                class="size-4 shrink-0 text-primary"
                                 aria-hidden="true"
                             />
                             {{
@@ -496,20 +498,20 @@ function chooseLine(line: string): void {
                             type="file"
                             accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
                             :disabled="busy"
-                            class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background/50 p-2 text-sm transition-colors file:mr-2 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1 file:text-xs file:font-semibold file:text-foreground hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
+                            class="prism-field min-h-11 text-sm file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1 file:text-xs file:font-semibold file:text-foreground"
                             @change="readFile"
                         />
                     </div>
-                    <div class="grid gap-1.5">
+                    <div class="grid min-w-0 content-start gap-1.5">
                         <label
                             for="asset-label-camera"
-                            class="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            class="flex items-center gap-1.5 text-sm font-medium"
                         >
                             <Camera
-                                class="size-3.5 text-primary"
+                                class="size-4 shrink-0 text-primary"
                                 aria-hidden="true"
                             />
-                            Or take a photo on a supported phone
+                            Or take a photo with your camera
                         </label>
                         <input
                             id="asset-label-camera"
@@ -517,30 +519,33 @@ function chooseLine(line: string): void {
                             accept="image/jpeg,image/png,image/webp"
                             capture="environment"
                             :disabled="busy"
-                            class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background/50 p-2 text-sm transition-colors file:mr-2 file:rounded file:border-0 file:bg-muted file:px-3 file:py-1 file:text-xs file:font-semibold file:text-foreground hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
+                            class="prism-field min-h-11 text-sm file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-1 file:text-xs file:font-semibold file:text-foreground"
                             @change="readFile"
                         />
                     </div>
-                    <p class="text-xs text-muted-foreground">
-                        JPEG, PNG, WebP, or unlocked PDF, up to 8 MB. PDFs may
-                        contain up to 20 pages; read one selected page at a
-                        time. PDF annotations, interactive forms, and
-                        attachments are not processed. Crop photos tightly
-                        around the text. If the camera is unavailable, choose a
-                        file or type below.
+                    <p class="text-xs leading-relaxed text-muted-foreground">
+                        Use a JPEG, PNG, WebP, or PDF without a password, up to
+                        8 MB. PDFs can have up to 20 pages, and you scan one
+                        page at a time. Comments, fillable forms, and
+                        attachments in a PDF are skipped. If you can't use the
+                        camera, choose a file or type the text below.
                     </p>
                 </div>
 
-                <!-- PDF Multi-page Navigation & Preview -->
+                <!-- PDF page navigation and preview -->
                 <div
                     v-if="pdfPageCount"
-                    class="grid min-w-0 gap-3 rounded-lg border border-border bg-card p-3 shadow-xs"
+                    class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 sm:p-4"
                 >
-                    <div class="flex items-center justify-between">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                    >
                         <label for="ocr-pdf-page" class="text-sm font-semibold">
                             PDF page (1–{{ pdfPageCount }})
                         </label>
-                        <span class="font-mono text-xs text-muted-foreground">
+                        <span
+                            class="text-xs text-muted-foreground tabular-nums"
+                        >
                             Page {{ pdfPage }} of {{ pdfPageCount }}
                         </span>
                     </div>
@@ -564,7 +569,7 @@ function chooseLine(line: string): void {
                             :max="pdfPageCount"
                             step="1"
                             :disabled="busy"
-                            class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-center text-sm font-medium"
+                            class="prism-field min-h-11 flex-1 text-center font-medium tabular-nums"
                         />
                         <Button
                             type="button"
@@ -583,42 +588,42 @@ function chooseLine(line: string): void {
                     <Button
                         type="button"
                         variant="outline"
-                        class="min-h-11 w-full"
+                        class="h-auto min-h-11 w-full whitespace-normal"
                         :disabled="busy"
                         @click="recognize()"
                     >
-                        Read selected PDF page
+                        Scan this page
                     </Button>
                     <div
                         v-if="pdfPreview"
-                        class="relative overflow-hidden rounded-md border border-border bg-white dark:bg-muted/20"
+                        class="relative overflow-hidden rounded-lg border border-border bg-muted/30"
                     >
                         <img
                             :src="pdfPreview"
-                            :alt="`Rendered PDF page ${pdfPage} for visual review`"
-                            class="max-h-48 w-full object-contain"
+                            :alt="`Preview of PDF page ${pdfPage}`"
+                            class="max-h-48 w-full object-contain sm:max-h-64"
                         />
                     </div>
-                    <p class="text-xs text-muted-foreground">
-                        Changing the page clears previous suggestions. Check
-                        this preview against your source PDF; OCR does not
-                        verify signatures or document authenticity.
+                    <p class="text-xs leading-relaxed text-muted-foreground">
+                        Changing the page clears the current results. Compare
+                        this preview with your PDF. The scanner does not check
+                        signatures or whether a document is genuine.
                     </p>
                 </div>
 
                 <!-- Processing state -->
                 <div
                     v-if="busy"
-                    class="flex flex-col items-center justify-center gap-2.5 rounded-lg border border-primary/20 bg-primary/5 p-4 text-center"
+                    class="flex flex-col items-center justify-center gap-2.5 rounded-xl border border-primary/20 bg-primary/5 p-4 text-center"
                 >
                     <div
                         class="flex items-center gap-2 text-sm font-semibold text-primary"
                     >
                         <Loader2
-                            class="size-4 animate-spin"
+                            class="size-4 shrink-0 animate-spin"
                             aria-hidden="true"
                         />
-                        <span>Optical Recognition in Progress…</span>
+                        <span>Scanning text…</span>
                     </div>
                     <div
                         class="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-primary/20"
@@ -632,54 +637,51 @@ function chooseLine(line: string): void {
                 <p
                     role="status"
                     aria-live="polite"
-                    class="text-sm text-muted-foreground"
+                    class="text-sm wrap-break-word text-muted-foreground"
                 >
                     {{ status }}
                 </p>
                 <p
                     v-if="error"
                     role="alert"
-                    class="text-sm font-medium text-destructive"
+                    class="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm font-medium text-destructive"
                 >
                     {{ error }}
                 </p>
 
-                <!-- Extracted candidates & suggestions -->
+                <!-- Scanned text and suggestions -->
                 <div
                     v-if="extracted"
-                    class="grid min-w-0 gap-2.5 rounded-lg border border-border bg-card p-3 shadow-xs"
+                    class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-border bg-card p-3 sm:p-4"
                 >
-                    <div class="flex items-center justify-between">
-                        <p
-                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                        >
-                            Detected text — choose a line, then correct it below
-                        </p>
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <p class="text-sm font-semibold">Scanned text</p>
                         <span
                             v-if="suggestions.length"
-                            class="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
+                            class="prism-pill border-border bg-muted text-muted-foreground"
                         >
-                            {{ suggestions.length }} candidates
+                            {{ suggestions.length }}
+                            {{ suggestions.length === 1 ? 'line' : 'lines' }}
                         </span>
                     </div>
                     <pre
-                        class="max-h-32 overflow-auto rounded-md border border-border/60 bg-muted/50 p-3 font-mono text-xs break-words whitespace-pre-wrap text-foreground select-all"
+                        class="max-h-32 min-w-0 overflow-auto rounded-lg border border-border bg-muted/50 p-3 font-mono text-xs wrap-break-word whitespace-pre-wrap text-foreground select-all"
                         >{{ extracted }}</pre
                     >
-                    <div v-if="suggestions.length" class="space-y-1.5">
-                        <p
-                            class="text-[11px] font-medium text-muted-foreground"
-                        >
-                            Candidate suggestions:
+                    <div v-if="suggestions.length" class="space-y-2">
+                        <p class="text-xs font-medium text-muted-foreground">
+                            Select a line to use it. You can edit it below.
                         </p>
-                        <div class="flex flex-wrap gap-1.5">
+                        <div class="flex flex-wrap gap-2">
                             <Button
                                 v-for="line in suggestions"
                                 :key="line"
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                class="min-h-9 max-w-full font-mono text-xs break-all whitespace-normal hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
+                                class="h-auto max-w-full py-1.5 text-left font-mono text-xs break-all whitespace-normal hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                                 @click="chooseLine(line)"
                             >
                                 {{ line }}
@@ -689,9 +691,13 @@ function chooseLine(line: string): void {
                 </div>
 
                 <!-- Form Inputs -->
-                <form class="grid gap-3" @submit.prevent="search">
+                <form
+                    class="grid min-w-0 grid-cols-1 gap-4"
+                    :class="{ 'sm:grid-cols-2': document }"
+                    @submit.prevent="search"
+                >
                     <template v-if="document">
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-document-type"
                                 class="text-sm font-medium"
@@ -701,7 +707,7 @@ function chooseLine(line: string): void {
                             <select
                                 id="ocr-document-type"
                                 v-model="draft.documentType"
-                                class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+                                class="prism-field min-h-11"
                             >
                                 <option value="quotation">
                                     Supplier quotation
@@ -712,20 +718,20 @@ function chooseLine(line: string): void {
                                 <option value="invoice">Invoice</option>
                             </select>
                         </div>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-target-field"
                                 class="text-sm font-medium"
                             >
-                                Put a detected line into
+                                Fill this field with a selected line
                             </label>
                             <select
                                 id="ocr-target-field"
                                 v-model="targetField"
-                                class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring"
+                                class="prism-field min-h-11"
                             >
                                 <option value="reference">
-                                    Document reference
+                                    Document number
                                 </option>
                                 <option value="documentDate">
                                     Document date
@@ -736,32 +742,32 @@ function chooseLine(line: string): void {
                                 </option>
                             </select>
                         </div>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-reference"
                                 class="text-sm font-medium"
                             >
-                                Document reference (editable)
+                                Document number
                             </label>
                             <Input
                                 id="ocr-reference"
                                 v-model="draft.reference"
                                 :maxlength="64"
-                                class="min-h-11 font-mono text-sm"
+                                class="min-h-11 rounded-lg font-mono"
                             />
                         </div>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-document-date"
                                 class="text-sm font-medium"
                             >
-                                Document date — YYYY-MM-DD (not delivery date)
+                                Document date (YYYY-MM-DD)
                             </label>
                             <Input
                                 id="ocr-document-date"
                                 v-model="draft.documentDate"
                                 :maxlength="10"
-                                class="min-h-11 font-mono text-sm"
+                                class="min-h-11 rounded-lg font-mono"
                                 :aria-invalid="
                                     !isValidDocumentDate(draft.documentDate)
                                 "
@@ -771,46 +777,50 @@ function chooseLine(line: string): void {
                                 role="alert"
                                 class="text-sm text-destructive"
                             >
-                                Check the date. Use an unambiguous valid
-                                YYYY-MM-DD date, or leave it blank.
+                                Enter a valid date in YYYY-MM-DD format, or
+                                leave this blank.
                             </p>
                         </div>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-supplier"
                                 class="text-sm font-medium"
                             >
-                                Supplier name to match
+                                Supplier name
                             </label>
                             <Input
                                 id="ocr-supplier"
                                 v-model="draft.supplier"
                                 :maxlength="120"
-                                class="min-h-11"
+                                class="min-h-11 rounded-lg"
                             />
                         </div>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-product-code"
                                 class="text-sm font-medium"
                             >
-                                Product code to search
+                                Product code
                             </label>
                             <Input
                                 id="ocr-product-code"
                                 v-model="draft.productCode"
                                 :maxlength="64"
-                                class="min-h-11 font-mono text-sm"
+                                class="min-h-11 rounded-lg font-mono"
                             />
                         </div>
-                        <p class="text-xs text-muted-foreground">
-                            Unmatched fields stay unresolved. No quantities,
-                            prices, units, taxes, or totals are extracted.
-                            Review the source image yourself.
+                        <p
+                            class="text-xs leading-relaxed text-muted-foreground sm:col-span-2"
+                        >
+                            The document date is not used as the delivery date.
+                            If a supplier or product doesn't match, you can
+                            choose one yourself. Quantities, prices, units,
+                            taxes, and totals are not scanned, so enter them
+                            from the original document.
                         </p>
                     </template>
                     <template v-else>
-                        <div class="grid gap-1.5">
+                        <div class="grid min-w-0 content-start gap-1.5">
                             <label
                                 for="ocr-identifier"
                                 class="text-sm font-medium"
@@ -823,7 +833,7 @@ function chooseLine(line: string): void {
                                 v-model="identifier"
                                 rows="4"
                                 maxlength="4000"
-                                class="min-h-11 w-full rounded-md border border-input bg-background p-3 font-mono text-sm focus-visible:ring-2 focus-visible:ring-ring"
+                                class="prism-field min-h-11 p-3 font-mono"
                             />
                             <Input
                                 v-else
@@ -831,9 +841,11 @@ function chooseLine(line: string): void {
                                 v-model="identifier"
                                 :maxlength="120"
                                 autocomplete="off"
-                                class="min-h-11 font-mono text-sm"
+                                class="min-h-11 rounded-lg font-mono"
                             />
-                            <p class="text-xs text-muted-foreground">
+                            <p
+                                class="text-xs leading-relaxed text-muted-foreground"
+                            >
                                 {{ help }}
                             </p>
                         </div>
@@ -849,7 +861,7 @@ function chooseLine(line: string): void {
                                       .some((value) => value.trim())
                                 : !identifier.trim())
                         "
-                        class="min-h-11 w-full"
+                        class="h-auto min-h-11 w-full whitespace-normal sm:col-span-full"
                     >
                         {{ submitLabel }}
                     </Button>
@@ -857,14 +869,10 @@ function chooseLine(line: string): void {
                 <Button
                     type="button"
                     variant="outline"
-                    class="min-h-11 w-full"
+                    class="-mt-2 h-auto min-h-11 w-full whitespace-normal"
                     @click="open = false"
                 >
-                    {{
-                        busy
-                            ? 'Cancel and use manual search'
-                            : 'Close and use manual search'
-                    }}
+                    {{ busy ? 'Cancel scan' : 'Close scanner' }}
                 </Button>
             </div>
         </DialogContent>

@@ -14,6 +14,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\Inventory\InventoryService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -42,8 +43,8 @@ class StockMovementController extends Controller
                 'accountablePosition.department:id,name',
             ])
             ->when($type !== '', fn ($query) => $query->where('movement_type', $type))
-            ->when($dateFrom !== null, fn ($query) => $query->whereDate('performed_at', '>=', $dateFrom))
-            ->when($dateTo !== null, fn ($query) => $query->whereDate('performed_at', '<=', $dateTo))
+            ->when($dateFrom !== null, fn ($query) => $query->where('performed_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== null, fn ($query) => $query->where('performed_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->when($performedBy !== null, fn ($query) => $query->where('performed_by', $performedBy))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($query) use ($search) {
@@ -67,31 +68,6 @@ class StockMovementController extends Controller
             ->paginate(25)
             ->withQueryString();
 
-        $users = User::query()
-            ->select('id', 'name', 'email')
-            ->orderBy('name')
-            ->get();
-
-        /** @var Collection<int, Product> $productModels */
-        $productModels = Product::query()
-            ->with(['stock:id,product_id,on_hand_qty', 'category:id,name'])
-            ->where('type', ProductType::Consumable)
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'sku', 'name', 'category_id', 'reorder_threshold']);
-
-        $products = $productModels
-            ->map(fn (Product $product): array => [
-                'id' => (int) $product->id,
-                'sku' => $product->sku,
-                'name' => $product->name,
-                'category' => $product->category?->name,
-                'on_hand_qty' => (int) ($product->stock->on_hand_qty ?? 0),
-                'reorder_threshold' => (int) ($product->reorder_threshold ?? 0),
-            ])
-            ->values()
-            ->all();
-
         $exportParams = array_filter([
             'type' => $type ?: null,
             'search' => $search ?: null,
@@ -111,8 +87,31 @@ class StockMovementController extends Controller
                 'direction' => $direction,
             ],
             'movements' => (new StockMovementCollection($movements))->toArray($request),
-            'users' => $users,
-            'products' => $products,
+            'users' => fn () => User::query()
+                ->select('id', 'name', 'email')
+                ->orderBy('name')
+                ->get(),
+            'products' => function (): array {
+                /** @var Collection<int, Product> $productModels */
+                $productModels = Product::query()
+                    ->with(['stock:id,product_id,on_hand_qty', 'category:id,name'])
+                    ->where('type', ProductType::Consumable)
+                    ->where('is_active', true)
+                    ->orderBy('name')
+                    ->get(['id', 'sku', 'name', 'category_id', 'reorder_threshold']);
+
+                return $productModels
+                    ->map(fn (Product $product): array => [
+                        'id' => (int) $product->id,
+                        'sku' => $product->sku,
+                        'name' => $product->name,
+                        'category' => $product->category?->name,
+                        'on_hand_qty' => (int) ($product->stock->on_hand_qty ?? 0),
+                        'reorder_threshold' => (int) ($product->reorder_threshold ?? 0),
+                    ])
+                    ->values()
+                    ->all();
+            },
             'adjustmentReasonCodes' => collect(StockMovementReasonCode::adjustmentValues())
                 ->map(fn (string $value): array => [
                     'value' => $value,
@@ -195,7 +194,7 @@ class StockMovementController extends Controller
             $product,
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Cycle count recorded.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Stock count recorded.')]);
 
         return back();
     }

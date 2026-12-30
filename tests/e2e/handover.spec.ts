@@ -79,7 +79,7 @@ test.describe('Asset Handover Flow', () => {
 
         await expect(
             page.getByText(
-                /^Verification email queued for .+ Accountability changes only after they verify\.$/,
+                /^Verification email on its way to .+ Responsibility changes only after they verify the handover\.$/,
             ),
         ).toBeVisible();
         await expect(
@@ -222,7 +222,7 @@ test.describe('Asset Handover Flow', () => {
         await expect(page.getByTestId('my-handovers-page')).toContainText(
             'AST-E2E-0001',
         );
-        await page.getByRole('button', { name: 'Review and Accept' }).click();
+        await page.getByRole('button', { name: 'Review and accept' }).click();
         await expect(page.getByTestId('handover-verify-page')).toBeVisible();
         await expect(page.locator('input[name="signature_png"]')).toHaveValue(
             '',
@@ -235,7 +235,7 @@ test.describe('Asset Handover Flow', () => {
     test('personal handovers remain usable across viewports and themes', async ({
         page,
     }, testInfo) => {
-        createPendingHandover(
+        const pendingHandoverId = createPendingHandover(
             'AST-E2E-0001',
             getUserIdByEmail('custodian@e2e.test'),
             recipientUserId,
@@ -245,9 +245,10 @@ test.describe('Asset Handover Flow', () => {
             redirectTo: '/inventory/handover/mine',
         });
         await expect(page.getByTestId('my-handovers-page')).toBeVisible();
-        await expect(page.getByTestId('my-handovers-page')).toContainText(
-            'AST-E2E-0001',
-        );
+        const pendingHandover = page.getByRole('listitem').filter({
+            hasText: new RegExp(`Handover #${pendingHandoverId}\\b`),
+        });
+        await expect(pendingHandover).toContainText('AST-E2E-0001');
 
         for (const width of [390, 834, 1280]) {
             await page.setViewportSize({ width, height: 900 });
@@ -260,7 +261,9 @@ test.describe('Asset Handover Flow', () => {
                     );
                 }, theme);
                 await expect(
-                    page.getByRole('button', { name: 'Review and Accept' }),
+                    pendingHandover.getByRole('button', {
+                        name: 'Review and accept',
+                    }),
                 ).toBeVisible();
                 expect(
                     await page.evaluate(

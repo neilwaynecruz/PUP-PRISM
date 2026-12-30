@@ -115,7 +115,7 @@ test('approved discrepancies post once against the counted lot', function () {
         ->and(StockMovement::query()->findOrFail($movementId)->qty_delta)->toBe(-3);
 
     expect(fn () => $service->approve($reviewer, $session->fresh(), '127.0.0.1'))
-        ->toThrow(RuntimeException::class, 'Only submitted count sessions can be approved.');
+        ->toThrow(RuntimeException::class, 'Only submitted counts can be approved.');
 });
 
 test('the person who counted a discrepancy cannot review it', function () {
@@ -230,7 +230,7 @@ test('count sessions reject inactive or unauthorized assignees', function () {
             'assigned_to' => $assignee->id,
             'product_ids' => [$product->id],
             'asset_ids' => [],
-        ]))->toThrow(RuntimeException::class, 'active inventory staff member');
+        ]))->toThrow(RuntimeException::class, 'active staff member');
     }
 
     expect(InventoryCountSession::query()->count())->toBe(0);
@@ -248,5 +248,5 @@ test('a location-specific asset count rejects assets without that recorded locat
         'assigned_to' => $counter->id,
         'product_ids' => [],
         'asset_ids' => [$asset->id],
-    ]))->toThrow(RuntimeException::class, 'different or unrecorded location');
+    ]))->toThrow(RuntimeException::class, 'different location or has no location recorded');
 });

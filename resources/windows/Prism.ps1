@@ -89,7 +89,7 @@ function Run-Component($Settings) {
         @{pid=$PID; started=$process.StartTime.ToUniversalTime().Ticks} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runtimePath "$Component.json")
         $arguments = switch ($Component) {
             'Web' { @('artisan', 'serve', '--host=127.0.0.1', "--port=$($Settings.port)", '--tries=1', '--no-reload', '--no-interaction') }
-            'Queue' { @('artisan', 'queue:listen', '--queue=security,mail,default,notifications,broadcast', '--sleep=3', '--tries=3', '--timeout=60', '--no-interaction') }
+            'Queue' { @('artisan', 'queue:listen', '--queue=security,mail,reports,default,notifications,broadcast', '--sleep=3', '--tries=3', '--timeout=180', '--no-interaction') }
             'Scheduler' { @('artisan', 'schedule:work', '--no-interaction') }
         }
         $failures = 0

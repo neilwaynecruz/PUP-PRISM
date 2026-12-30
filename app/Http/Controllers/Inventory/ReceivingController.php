@@ -158,7 +158,7 @@ class ReceivingController extends Controller
             return back()->withInput();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Batch stock received.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Stock received for all items.')]);
 
         return back();
     }

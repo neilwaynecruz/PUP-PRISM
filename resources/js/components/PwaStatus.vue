@@ -22,24 +22,25 @@ const {
     >
         <section
             v-if="!isOnline"
-            class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-lg dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100"
+            class="prism-panel pointer-events-auto flex w-full max-w-md items-start gap-3 border-status-warning/50 p-4 shadow-elevated"
             role="status"
         >
-            <WifiOff class="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+            <WifiOff
+                class="mt-0.5 h-5 w-5 shrink-0 text-status-warning"
+                aria-hidden="true"
+            />
             <div class="min-w-0">
                 <p class="font-semibold">You are offline</p>
-                <p
-                    class="mt-1 text-sm leading-5 text-amber-800 dark:text-amber-200"
-                >
-                    Reconnect before submitting changes. PRISM does not save new
-                    inventory work while offline.
+                <p class="mt-1 text-sm leading-5 text-muted-foreground">
+                    Reconnect to the internet before you submit changes. PRISM
+                    cannot save your work while you are offline.
                 </p>
             </div>
         </section>
 
         <section
             v-else-if="updateAvailable"
-            class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border border-border bg-background p-4 text-foreground shadow-lg"
+            class="prism-panel pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md items-start gap-3 overflow-y-auto p-4 shadow-elevated"
             role="status"
         >
             <RefreshCw
@@ -49,22 +50,23 @@ const {
             <div class="min-w-0 flex-1">
                 <p class="font-semibold">A PRISM update is ready</p>
                 <p class="mt-1 text-sm leading-5 text-muted-foreground">
-                    Refresh now to use the latest version.
+                    Refresh to start using the latest version.
                 </p>
                 <Button
                     type="button"
-                    class="mt-3"
+                    class="mt-3 w-full sm:w-auto"
                     size="sm"
                     @click="applyUpdate"
                 >
-                    Refresh PRISM
+                    Refresh now
                 </Button>
             </div>
             <Button
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Dismiss update notification"
+                class="-mt-2 -mr-2"
+                aria-label="Close update notice"
                 @click="dismissUpdate"
             >
                 <X class="h-4 w-4" aria-hidden="true" />
@@ -73,7 +75,7 @@ const {
 
         <section
             v-else-if="canInstall"
-            class="pointer-events-auto flex w-full max-w-md items-start gap-3 rounded-xl border border-border bg-background p-4 text-foreground shadow-lg"
+            class="prism-panel pointer-events-auto flex max-h-[calc(100dvh-2rem)] w-full max-w-md items-start gap-3 overflow-y-auto p-4 shadow-elevated"
             role="status"
         >
             <Download
@@ -83,12 +85,12 @@ const {
             <div class="min-w-0 flex-1">
                 <p class="font-semibold">Install PRISM</p>
                 <p class="mt-1 text-sm leading-5 text-muted-foreground">
-                    Add PRISM to this device for quicker access. An internet
-                    connection is still required for inventory changes.
+                    Add PRISM to this device for quicker access. You still need
+                    an internet connection to save changes.
                 </p>
                 <Button
                     type="button"
-                    class="mt-3"
+                    class="mt-3 w-full sm:w-auto"
                     size="sm"
                     @click="installApplication"
                 >
@@ -99,7 +101,8 @@ const {
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label="Dismiss install suggestion"
+                class="-mt-2 -mr-2"
+                aria-label="Close install suggestion"
                 @click="dismissInstall"
             >
                 <X class="h-4 w-4" aria-hidden="true" />

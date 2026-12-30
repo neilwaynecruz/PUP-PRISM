@@ -34,7 +34,7 @@ test.describe('Security Settings', () => {
                 response.request().method() === 'GET',
         );
 
-        await page.getByRole('button', { name: 'Enable 2FA' }).click();
+        await page.getByRole('button', { name: 'Enable two-factor' }).click();
 
         const setupDataResponse = await setupDataResponsePromise;
 
@@ -46,9 +46,9 @@ test.describe('Security Settings', () => {
             }),
         ).toBeVisible();
         const setupDialog = page.getByRole('dialog');
-        await expect(page.getByText('Failed to fetch a setup key')).toHaveCount(
-            0,
-        );
+        await expect(
+            page.getByText("We couldn't load two-factor setup"),
+        ).toHaveCount(0);
         await expect(
             setupDialog.getByTestId('two-factor-qr-code').locator('svg'),
         ).toBeVisible();
@@ -95,9 +95,9 @@ test.describe('Security Settings', () => {
             }),
         ).toBeVisible();
         const setupDialog = page.getByRole('dialog');
-        await expect(page.getByText('Failed to fetch a setup key')).toHaveCount(
-            0,
-        );
+        await expect(
+            page.getByText("We couldn't load two-factor setup"),
+        ).toHaveCount(0);
         await expect(
             setupDialog.getByTestId('two-factor-qr-code').locator('svg'),
         ).toBeVisible();
@@ -149,7 +149,9 @@ test.describe('Security Settings', () => {
         ).toBeVisible();
         const setupDialog = page.getByRole('dialog');
         await expect(
-            page.getByText('Failed to load two-factor setup data'),
+            page.getByText(
+                "We couldn't load two-factor setup. Please try again.",
+            ),
         ).toHaveCount(0);
         await expect(
             setupDialog.getByTestId('two-factor-qr-code').locator('svg'),

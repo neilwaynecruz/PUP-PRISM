@@ -196,7 +196,7 @@ class InventoryReportController extends Controller
             );
 
             $message = __(
-                'Your PDF is queued because the report has more than :limit rows. You can continue working. Open Notifications to download it when ready.',
+                'This report has more than :limit rows, so we are preparing your PDF. You can keep working and download it from Notifications when it is ready.',
                 ['limit' => number_format($exception->maxRows)],
             );
 

@@ -52,7 +52,7 @@ class DashboardController extends Controller
                 : CarbonImmutable::now()->endOfDay();
 
             if ($from->diffInDays($to) > $maxRangeDays) {
-                $validator->errors()->add('to', __('The dashboard date range cannot exceed :days days.', [
+                $validator->errors()->add('to', __('Choose a date range of :days days or less.', [
                     'days' => $maxRangeDays,
                 ]));
             }

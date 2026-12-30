@@ -33,6 +33,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     approve as approveLifecycle,
     reject as rejectLifecycle,
@@ -175,7 +176,7 @@ watch(
         setLayoutProps({
             breadcrumbs: [
                 { title: 'Assets', href: index() },
-                { title: tagCode || 'Asset details', href: show(id) },
+                { title: tagCode || 'Details', href: show(id) },
             ],
         });
     },
@@ -363,11 +364,7 @@ function setFile(event: Event): void {
     attachmentForm.file = (event.target as HTMLInputElement).files?.[0] ?? null;
 }
 function label(value: string | null): string {
-    return value
-        ? value
-              .replaceAll('_', ' ')
-              .replace(/\b\w/g, (letter) => letter.toUpperCase())
-        : 'Not specified';
+    return value ? statusLabel(value) : 'Not specified';
 }
 function formatCurrency(value: number | string | null): string {
     if (value === null || value === '') {
@@ -430,6 +427,36 @@ function executeAssetConfirmedAction(): void {
     callback?.();
 }
 
+const maintenanceTransitions: Record<
+    string,
+    { title: string; description: string; confirmLabel: string }
+> = {
+    scheduled: {
+        title: 'Schedule this maintenance?',
+        description:
+            'This maintenance will be marked as scheduled for the date you chose.',
+        confirmLabel: 'Schedule',
+    },
+    in_progress: {
+        title: 'Start this maintenance work?',
+        description:
+            'The asset will be marked as unusable while the work is in progress.',
+        confirmLabel: 'Start work',
+    },
+    completed: {
+        title: 'Mark this maintenance as completed?',
+        description:
+            'This closes the maintenance record and returns an active asset to usable condition.',
+        confirmLabel: 'Mark as completed',
+    },
+    cancelled: {
+        title: 'Cancel this maintenance?',
+        description:
+            'This closes the maintenance record. You will need a new request to do this work later.',
+        confirmLabel: 'Cancel maintenance',
+    },
+};
+
 function transitionMaintenanceStatus(
     record: Maintenance,
     status: string,
@@ -438,9 +465,11 @@ function transitionMaintenanceStatus(
 
     openAssetConfirmDialog({
         actionKey,
-        title: `Mark Maintenance as ${label(status)}`,
-        description: `Change this maintenance record to ${label(status)}?`,
-        confirmLabel: `Confirm ${label(status)}`,
+        ...(maintenanceTransitions[status] ?? {
+            title: `Mark this maintenance as ${label(status).toLowerCase()}?`,
+            description: 'The status of this maintenance record will change.',
+            confirmLabel: 'Update status',
+        }),
         destructive: status === 'cancelled',
         onConfirm: () => {
             pendingActions.value.push(actionKey);
@@ -466,14 +495,13 @@ function reviewTransfer(record: Transfer, action: 'approve' | 'reject'): void {
         actionKey,
         title:
             action === 'approve'
-                ? 'Approve Asset Transfer'
-                : 'Reject Asset Transfer',
+                ? 'Approve this transfer?'
+                : 'Reject this transfer?',
         description:
             action === 'approve'
-                ? 'Approve this asset location transfer?'
-                : 'Reject this asset location transfer?',
-        confirmLabel:
-            action === 'approve' ? 'Confirm Approval' : 'Confirm Rejection',
+                ? `The asset will be moved to ${record.to_location.name}.`
+                : 'The asset will stay in its current location.',
+        confirmLabel: action === 'approve' ? 'Approve' : 'Reject',
         destructive: action === 'reject',
         onConfirm: () => {
             pendingActions.value.push(actionKey);
@@ -500,10 +528,10 @@ function cancelPendingTransfer(record: Transfer): void {
 
     openAssetConfirmDialog({
         actionKey,
-        title: 'Cancel Pending Transfer',
+        title: 'Cancel this transfer?',
         description:
-            'Cancel this pending transfer? The asset location will not change.',
-        confirmLabel: 'Confirm Cancellation',
+            'The request will be withdrawn and the asset will stay in its current location.',
+        confirmLabel: 'Cancel transfer',
         destructive: true,
         onConfirm: () => {
             pendingActions.value.push(actionKey);
@@ -532,14 +560,13 @@ function reviewLifecycle(
         actionKey,
         title:
             action === 'approve'
-                ? 'Approve Lifecycle Change'
-                : 'Reject Lifecycle Change',
+                ? 'Approve this change?'
+                : 'Reject this change?',
         description:
             action === 'approve'
-                ? 'Approve this lifecycle change?'
-                : 'Reject this lifecycle change?',
-        confirmLabel:
-            action === 'approve' ? 'Confirm Approval' : 'Confirm Rejection',
+                ? 'The requested change will be applied to this asset right away.'
+                : "The asset's condition and service status will stay the same.",
+        confirmLabel: action === 'approve' ? 'Approve' : 'Reject',
         destructive: action === 'reject',
         onConfirm: () => {
             pendingActions.value.push(actionKey);
@@ -564,9 +591,9 @@ function reviewLifecycle(
 function removeAttachment(record: Attachment): void {
     openAssetConfirmDialog({
         actionKey: `attachment-${record.id}`,
-        title: 'Remove Supporting Document',
-        description: `Remove “${record.title}” from active use? The retained file will remain protected.`,
-        confirmLabel: 'Confirm Removal',
+        title: 'Remove this document?',
+        description: `“${record.title}” will no longer be available on this page.`,
+        confirmLabel: 'Remove',
         destructive: true,
         onConfirm: () => {
             router.delete(destroyAttachment(record.id).url, {
@@ -579,18 +606,14 @@ function removeAttachment(record: Attachment): void {
 
 <template>
     <Head :title="`Asset ${asset.tag_code}`" />
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-    >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
-        >
-            <div>
+    <div class="prism-page">
+        <div class="prism-page-header">
+            <div class="min-w-0 wrap-break-word">
                 <Link
                     :href="index()"
-                    class="mb-3 inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-                    ><ArrowLeft aria-hidden="true" class="h-4 w-4" />Asset
-                    registry</Link
+                    class="mb-2 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground sm:min-h-9"
+                    ><ArrowLeft aria-hidden="true" class="h-4 w-4" />Back to
+                    assets</Link
                 ><Heading
                     variant="small"
                     :title="asset.tag_code"
@@ -603,7 +626,7 @@ function removeAttachment(record: Attachment): void {
                 type="button"
                 variant="outline"
                 data-testid="return-asset-button"
-                class="min-h-10 gap-2 self-start sm:self-auto"
+                class="shrink-0"
                 @click="openReturnDialog"
             >
                 <RotateCcw aria-hidden="true" class="h-4 w-4" />
@@ -612,27 +635,29 @@ function removeAttachment(record: Attachment): void {
         </div>
 
         <Dialog v-model:open="returnDialogOpen">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>Return asset to stock</DialogTitle>
-                    <DialogDescription>
-                        Release custodian accountability for
-                        <strong>{{ asset.tag_code }}</strong> and return it to
-                        available stock.
+            <DialogContent class="grid-cols-1 p-4 sm:p-6">
+                <DialogHeader class="min-w-0 pr-10">
+                    <DialogTitle class="leading-snug"
+                        >Return this asset to stock?</DialogTitle
+                    >
+                    <DialogDescription class="wrap-break-word">
+                        The person responsible for
+                        <strong>{{ asset.tag_code }}</strong> will no longer be
+                        assigned to it.
                     </DialogDescription>
                 </DialogHeader>
 
                 <form
                     id="return-asset-form"
-                    class="grid gap-4 py-2"
+                    class="grid min-w-0 grid-cols-1 gap-4"
                     @submit.prevent="submitReturnToStock"
                 >
-                    <label class="grid gap-1.5 text-xs font-medium">
-                        <span>Destination storage location</span>
+                    <label class="grid min-w-0 gap-1.5 text-sm font-medium">
+                        <span>Storage location</span>
                         <select
                             v-model="returnForm.location_id"
                             data-testid="return-asset-location"
-                            class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                            class="prism-field"
                         >
                             <option value="">Keep current location</option>
                             <option
@@ -646,15 +671,15 @@ function removeAttachment(record: Attachment): void {
                         <InputError :message="returnForm.errors.location_id" />
                     </label>
 
-                    <label class="grid gap-1.5 text-xs font-medium">
-                        <span>Condition upon return</span>
+                    <label class="grid min-w-0 gap-1.5 text-sm font-medium">
+                        <span>Condition</span>
                         <select
                             v-model="returnForm.condition_status"
                             data-testid="return-asset-condition"
-                            class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground"
+                            class="prism-field"
                         >
-                            <option value="serviceable">Serviceable</option>
-                            <option value="unserviceable">Unserviceable</option>
+                            <option value="serviceable">Usable</option>
+                            <option value="unserviceable">Unusable</option>
                             <option value="damaged">Damaged</option>
                         </select>
                         <InputError
@@ -662,14 +687,14 @@ function removeAttachment(record: Attachment): void {
                         />
                     </label>
 
-                    <label class="grid gap-1.5 text-xs font-medium">
-                        <span>Return notes (optional)</span>
+                    <label class="grid min-w-0 gap-1.5 text-sm font-medium">
+                        <span>Notes (optional)</span>
                         <textarea
                             v-model="returnForm.notes"
                             rows="3"
-                            placeholder="Condition check notes or custodian turnover remarks"
+                            placeholder="Add any notes about the condition of the asset"
                             data-testid="return-asset-notes"
-                            class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground"
+                            class="prism-field font-normal"
                         />
                         <InputError :message="returnForm.errors.notes" />
                         <InputError
@@ -700,7 +725,7 @@ function removeAttachment(record: Attachment): void {
                         {{
                             returnForm.processing
                                 ? 'Returning…'
-                                : 'Confirm return'
+                                : 'Return to stock'
                         }}
                     </Button>
                 </DialogFooter>
@@ -709,110 +734,116 @@ function removeAttachment(record: Attachment): void {
 
         <section
             aria-label="Asset summary"
-            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
         >
-            <div
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
+            <div class="prism-panel p-4">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-medium text-muted-foreground">
                         Availability
                     </p>
                     <Activity
                         aria-hidden="true"
-                        class="h-4 w-4 text-muted-foreground/60"
+                        class="size-4 shrink-0 text-muted-foreground"
                     />
                 </div>
-                <p class="mt-2 text-base font-semibold text-foreground">
+                <p
+                    class="mt-2 text-base font-semibold wrap-break-word text-foreground"
+                >
                     {{ label(asset.status) }}
                 </p>
             </div>
-            <div
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
+            <div class="prism-panel p-4">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-medium text-muted-foreground">
                         Condition
                     </p>
                     <CheckCircle2
                         aria-hidden="true"
-                        class="h-4 w-4 text-muted-foreground/60"
+                        class="size-4 shrink-0 text-muted-foreground"
                     />
                 </div>
-                <p class="mt-2 text-base font-semibold text-foreground">
+                <p
+                    class="mt-2 text-base font-semibold wrap-break-word text-foreground"
+                >
                     {{ label(asset.condition_status) }}
                 </p>
             </div>
-            <div
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
+            <div class="prism-panel p-4">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-medium text-muted-foreground">
-                        Lifecycle
+                        Service status
                     </p>
                     <ShieldCheck
                         aria-hidden="true"
-                        class="h-4 w-4 text-muted-foreground/60"
+                        class="size-4 shrink-0 text-muted-foreground"
                     />
                 </div>
-                <p class="mt-2 text-base font-semibold text-foreground">
+                <p
+                    class="mt-2 text-base font-semibold wrap-break-word text-foreground"
+                >
                     {{ label(asset.lifecycle_status) }}
                 </p>
             </div>
-            <div
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
+            <div class="prism-panel p-4">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-medium text-muted-foreground">
                         Location
                     </p>
                     <MapPin
                         aria-hidden="true"
-                        class="h-4 w-4 text-muted-foreground/60"
+                        class="size-4 shrink-0 text-muted-foreground"
                     />
                 </div>
                 <p
-                    class="mt-2 truncate text-base font-semibold text-foreground"
+                    class="mt-2 text-base font-semibold wrap-break-word text-foreground"
                     :title="asset.current_location?.name ?? 'Not recorded'"
                 >
                     {{ asset.current_location?.name ?? 'Not recorded' }}
                 </p>
             </div>
-            <div
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-            >
+            <div class="prism-panel p-4">
                 <div class="flex items-center justify-between gap-2">
                     <p class="text-xs font-medium text-muted-foreground">
-                        Accountability
+                        Assigned to
                     </p>
                     <UserCheck
                         aria-hidden="true"
-                        class="h-4 w-4 text-muted-foreground/60"
+                        class="size-4 shrink-0 text-muted-foreground"
                     />
                 </div>
                 <p
-                    class="mt-2 truncate text-base font-semibold text-foreground"
-                    :title="asset.position?.title ?? 'In stock'"
+                    class="mt-2 text-base font-semibold wrap-break-word text-foreground"
+                    :title="asset.position?.title ?? 'No one assigned'"
                 >
-                    {{ asset.position?.title ?? 'In stock' }}
+                    {{ asset.position?.title ?? 'No one assigned' }}
                 </p>
             </div>
         </section>
 
         <section
-            aria-label="Asset acquisition and service details"
-            class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+            aria-label="Purchase and service details"
+            class="prism-panel prism-panel-body"
         >
-            <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-5">
+            <dl
+                class="grid grid-cols-2 gap-4 text-sm lg:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
+            >
                 <div>
-                    <dt class="text-xs text-muted-foreground">Serial number</dt>
-                    <dd class="mt-1 font-medium text-foreground">
+                    <dt class="mt-1 text-sm text-muted-foreground">
+                        Serial number
+                    </dt>
+                    <dd
+                        class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
+                    >
                         {{ asset.serial_number ?? 'Not recorded' }}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">Acquired</dt>
-                    <dd class="mt-1 font-medium text-foreground">
+                    <dt class="mt-1 text-sm text-muted-foreground">
+                        Date acquired
+                    </dt>
+                    <dd
+                        class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
+                    >
                         {{
                             formatDisplayDate(
                                 asset.acquisition_date,
@@ -822,18 +853,20 @@ function removeAttachment(record: Attachment): void {
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">
-                        Acquisition cost
-                    </dt>
-                    <dd class="mt-1 font-medium text-foreground">
+                    <dt class="mt-1 text-sm text-muted-foreground">Cost</dt>
+                    <dd
+                        class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
+                    >
                         {{ formatCurrency(asset.acquisition_cost) }}
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">
-                        Warranty through
+                    <dt class="mt-1 text-sm text-muted-foreground">
+                        Warranty expiry date
                     </dt>
-                    <dd class="mt-1 font-medium text-foreground">
+                    <dd
+                        class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
+                    >
                         {{
                             formatDisplayDate(
                                 asset.warranty_expires_at,
@@ -843,13 +876,15 @@ function removeAttachment(record: Attachment): void {
                     </dd>
                 </div>
                 <div>
-                    <dt class="text-xs text-muted-foreground">
-                        Service interval
+                    <dt class="mt-1 text-sm text-muted-foreground">
+                        Maintenance schedule
                     </dt>
-                    <dd class="mt-1 font-medium text-foreground">
+                    <dd
+                        class="mt-1 font-medium wrap-break-word text-foreground tabular-nums"
+                    >
                         {{
                             asset.maintenance_interval_days
-                                ? `${asset.maintenance_interval_days} days`
+                                ? `Every ${asset.maintenance_interval_days} days`
                                 : 'As needed'
                         }}
                     </dd>
@@ -857,7 +892,7 @@ function removeAttachment(record: Attachment): void {
             </dl>
         </section>
 
-        <div class="grid gap-6 xl:grid-cols-3">
+        <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
             <section
                 class="min-w-0 space-y-4 xl:col-span-2"
                 aria-labelledby="maintenance-title"
@@ -865,16 +900,16 @@ function removeAttachment(record: Attachment): void {
                 <div>
                     <h2
                         id="maintenance-title"
-                        class="flex items-center gap-2 text-lg font-semibold"
+                        class="prism-section-title flex scroll-mt-20 items-center gap-2"
                     >
                         <Wrench
                             aria-hidden="true"
-                            class="h-5 w-5 text-primary"
+                            class="size-5 shrink-0 text-primary"
                         />Maintenance and repairs
                     </h2>
-                    <p class="text-xs text-muted-foreground">
-                        Record service work and outcomes. Existing bookings are
-                        protected and must be resolved before work begins.
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Record maintenance and repairs for this asset. Resolve
+                        any existing bookings before work starts.
                     </p>
                 </div>
                 <details
@@ -882,31 +917,31 @@ function removeAttachment(record: Attachment): void {
                         can.createMaintenance &&
                         asset.lifecycle_status === 'active'
                     "
-                    class="overflow-hidden rounded-xl border border-border/70 bg-card shadow-xs"
+                    class="prism-panel overflow-hidden"
                     open
                 >
                     <summary
-                        class="cursor-pointer px-4 py-3 text-sm font-medium transition hover:bg-muted/40"
+                        class="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium transition hover:bg-muted/40 sm:px-6"
                     >
-                        Create maintenance request
+                        New maintenance request
                     </summary>
                     <form
-                        class="grid w-full min-w-0 gap-3.5 border-t border-border/60 p-4 sm:grid-cols-2"
+                        class="prism-panel-body grid w-full min-w-0 grid-cols-1 gap-4 border-t border-border sm:grid-cols-2"
                         @submit.prevent="submitMaintenance"
                     >
                         <label
-                            class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                            class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                         >
                             <span>Maintenance type</span>
                             <select
                                 v-model="maintenanceForm.maintenance_type"
-                                class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field"
                             >
                                 <option value="preventive">
                                     Preventive maintenance
                                 </option>
                                 <option value="corrective">
-                                    Corrective maintenance
+                                    Corrective repair
                                 </option>
                                 <option value="inspection">Inspection</option>
                                 <option value="repair">Repair</option>
@@ -914,26 +949,26 @@ function removeAttachment(record: Attachment): void {
                             </select>
                         </label>
                         <label
-                            class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                            class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                         >
-                            <span>Reported date</span>
+                            <span>Date reported</span>
                             <input
                                 v-model="maintenanceForm.reported_date"
                                 required
                                 type="date"
-                                class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field"
                             />
                         </label>
                         <label
-                            class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground sm:col-span-2"
+                            class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2"
                         >
-                            <span>Reported issue</span>
+                            <span>Issue or work needed</span>
                             <textarea
                                 v-model="maintenanceForm.reported_issue"
                                 required
                                 rows="3"
-                                placeholder="Describe the issue in clear, practical terms"
-                                class="w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                placeholder="Describe the problem or the work needed"
+                                class="prism-field"
                             />
                             <InputError
                                 :message="
@@ -943,12 +978,12 @@ function removeAttachment(record: Attachment): void {
                             />
                         </label>
                         <label
-                            class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                            class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                         >
-                            <span>Assigned personnel</span>
+                            <span>Person doing the work (optional)</span>
                             <select
                                 v-model="maintenanceForm.assigned_to"
-                                class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field"
                             >
                                 <option value="">Assign later</option>
                                 <option
@@ -961,25 +996,24 @@ function removeAttachment(record: Attachment): void {
                             </select>
                         </label>
                         <label
-                            class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                            class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                         >
-                            <span>Scheduled service date</span>
+                            <span>Scheduled date (optional)</span>
                             <input
                                 v-model="maintenanceForm.scheduled_for"
                                 type="date"
-                                class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field"
                             />
                         </label>
-                        <div class="flex justify-end sm:col-span-2">
+                        <div class="prism-actions sm:col-span-2 sm:justify-end">
                             <Button
                                 type="submit"
-                                class="h-9 rounded-lg px-4 text-xs font-semibold shadow-xs"
                                 :disabled="maintenanceForm.processing"
                             >
                                 {{
                                     maintenanceForm.processing
-                                        ? 'Creating request…'
-                                        : 'Create Maintenance Request'
+                                        ? 'Submitting…'
+                                        : 'Submit maintenance request'
                                 }}
                             </Button>
                         </div>
@@ -988,12 +1022,12 @@ function removeAttachment(record: Attachment): void {
                 <article
                     v-for="record in asset.maintenances"
                     :key="record.id"
-                    class="rounded-xl border border-border/70 bg-card p-4"
+                    class="prism-panel prism-panel-body"
                 >
                     <div
                         class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
                     >
-                        <div>
+                        <div class="min-w-0 wrap-break-word">
                             <h3 class="font-semibold">
                                 {{ label(record.maintenance_type) }}
                             </h3>
@@ -1001,11 +1035,11 @@ function removeAttachment(record: Attachment): void {
                                 {{ record.reported_issue }}
                             </p>
                             <p class="mt-2 text-xs text-muted-foreground">
-                                Reported
+                                Reported on
                                 {{ formatDisplayDate(record.reported_date) }} by
                                 {{ record.reporter.name
                                 }}<template v-if="record.scheduled_for">
-                                    · Scheduled
+                                    · Scheduled for
                                     {{
                                         formatDisplayDate(record.scheduled_for)
                                     }}</template
@@ -1013,13 +1047,13 @@ function removeAttachment(record: Attachment): void {
                             </p>
                         </div>
                         <span
-                            class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+                            class="prism-pill border-border bg-muted text-foreground"
                             >{{ label(record.status) }}</span
                         >
                     </div>
                     <p
                         v-if="record.findings"
-                        class="mt-3 rounded-lg bg-muted/50 p-3 text-sm"
+                        class="mt-4 rounded-lg bg-muted/50 p-3 text-sm wrap-break-word"
                     >
                         <strong>Findings:</strong> {{ record.findings }}
                     </p>
@@ -1031,26 +1065,26 @@ function removeAttachment(record: Attachment): void {
                             (isAdmin ||
                                 auth.roles.includes('Property Custodian'))
                         "
-                        class="mt-3 overflow-hidden rounded-lg border border-border/60 bg-muted/20"
+                        class="mt-4 overflow-hidden rounded-lg border border-border bg-muted/20"
                     >
                         <summary
-                            class="cursor-pointer px-3 py-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase transition hover:bg-muted/40"
+                            class="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium text-foreground transition hover:bg-muted/40"
                         >
                             Service details
                         </summary>
                         <div
-                            class="grid w-full min-w-0 gap-3 border-t border-border/60 p-3 sm:grid-cols-2"
+                            class="grid w-full min-w-0 grid-cols-1 gap-4 border-t border-border p-3 sm:grid-cols-2 sm:p-4"
                         >
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
-                                <span>Assigned personnel</span>
+                                <span>Person doing the work</span>
                                 <select
                                     v-model="
                                         maintenanceDetails[record.id]
                                             .assigned_to
                                     "
-                                    class="h-9 w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 >
                                     <option value="">Not assigned</option>
                                     <option
@@ -1063,20 +1097,20 @@ function removeAttachment(record: Attachment): void {
                                 </select>
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
-                                <span>Scheduled service date</span>
+                                <span>Scheduled date</span>
                                 <input
                                     v-model="
                                         maintenanceDetails[record.id]
                                             .scheduled_for
                                     "
                                     type="date"
-                                    class="h-9 w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
                                 <span>Service provider</span>
                                 <input
@@ -1084,14 +1118,14 @@ function removeAttachment(record: Attachment): void {
                                         maintenanceDetails[record.id]
                                             .service_provider
                                     "
-                                    placeholder="Internal team or service provider"
-                                    class="h-9 w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    placeholder="Campus team or outside provider"
+                                    class="prism-field"
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
-                                <span>Repair cost</span>
+                                <span>Repair cost (₱)</span>
                                 <input
                                     v-model="
                                         maintenanceDetails[record.id]
@@ -1101,11 +1135,11 @@ function removeAttachment(record: Attachment): void {
                                     step="0.01"
                                     type="number"
                                     placeholder="0.00"
-                                    class="h-9 w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field tabular-nums"
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground sm:col-span-2"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2"
                             >
                                 <span>Findings</span>
                                 <textarea
@@ -1113,28 +1147,28 @@ function removeAttachment(record: Attachment): void {
                                         maintenanceDetails[record.id].findings
                                     "
                                     rows="2"
-                                    placeholder="Record the inspection or repair findings"
-                                    class="w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-2 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    placeholder="Describe what was found or repaired"
+                                    class="prism-field"
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1 text-xs font-medium text-foreground sm:col-span-2"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2"
                             >
-                                <span>Internal notes</span>
+                                <span>Notes</span>
                                 <textarea
                                     v-model="
                                         maintenanceDetails[record.id].notes
                                     "
                                     rows="2"
                                     placeholder="Add details for the maintenance history"
-                                    class="w-full max-w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-2 text-xs text-foreground transition focus-visible:border-primary/50 focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 />
                             </label>
                             <p
-                                class="text-[11px] text-muted-foreground sm:col-span-2"
+                                class="text-xs text-muted-foreground sm:col-span-2"
                             >
-                                These details are saved with the next status
-                                change.
+                                These details are saved when you update the
+                                status below.
                             </p>
                         </div>
                     </details>
@@ -1146,7 +1180,7 @@ function removeAttachment(record: Attachment): void {
                             (isAdmin ||
                                 auth.roles.includes('Property Custodian'))
                         "
-                        class="mt-3 flex flex-wrap gap-2"
+                        class="prism-actions mt-4"
                     >
                         <Button
                             v-if="record.status === 'reported'"
@@ -1179,7 +1213,7 @@ function removeAttachment(record: Attachment): void {
                                     'in_progress',
                                 )
                             "
-                            >Start Work</Button
+                            >Start work</Button
                         ><Button
                             v-if="record.status === 'in_progress'"
                             size="sm"
@@ -1191,7 +1225,7 @@ function removeAttachment(record: Attachment): void {
                             @click="
                                 transitionMaintenanceStatus(record, 'completed')
                             "
-                            >Mark Completed</Button
+                            >Mark as completed</Button
                         ><Button
                             size="sm"
                             variant="destructive"
@@ -1203,36 +1237,44 @@ function removeAttachment(record: Attachment): void {
                             @click="
                                 transitionMaintenanceStatus(record, 'cancelled')
                             "
-                            >Cancel</Button
+                            >Cancel maintenance</Button
                         >
                     </div>
                 </article>
                 <p
                     v-if="asset.maintenances.length === 0"
-                    class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
+                    class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground"
                 >
-                    No maintenance records have been created for this asset.
+                    <strong class="block font-semibold text-foreground"
+                        >No maintenance records yet</strong
+                    >
+                    <span class="mt-1 block">{{
+                        can.createMaintenance &&
+                        asset.lifecycle_status === 'active'
+                            ? 'Submit a maintenance request to record an inspection or repair.'
+                            : 'Inspections and repairs for this asset will appear here.'
+                    }}</span>
                 </p>
             </section>
 
             <aside class="min-w-0 space-y-6">
                 <section
-                    class="min-w-0 space-y-3"
+                    class="min-w-0 space-y-4"
                     aria-labelledby="transfer-title"
                 >
                     <div class="min-w-0">
                         <h2
                             id="transfer-title"
-                            class="flex items-center gap-2 text-lg font-semibold"
+                            class="prism-section-title flex scroll-mt-20 items-center gap-2"
                         >
                             <MapPin
                                 aria-hidden="true"
-                                class="h-5 w-5 text-primary"
+                                class="size-5 shrink-0 text-primary"
                             />Location transfers
                         </h2>
-                        <p class="text-xs text-muted-foreground">
-                            A transfer changes physical location only.
-                            Accountability still requires the handover workflow.
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            A transfer only moves the asset to another location.
+                            To change the person responsible, use Handover.
                         </p>
                     </div>
                     <form
@@ -1240,18 +1282,20 @@ function removeAttachment(record: Attachment): void {
                             can.createTransfer &&
                             asset.lifecycle_status === 'active'
                         "
-                        class="w-full min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                        class="prism-panel prism-panel-body w-full"
                         @submit.prevent="submitTransfer"
                     >
-                        <div class="grid w-full min-w-0 gap-3.5">
+                        <div
+                            class="grid w-full min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1"
+                        >
                             <label
-                                class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
-                                <span>Destination</span>
+                                <span>New location</span>
                                 <select
                                     v-model="transferForm.to_location_id"
                                     required
-                                    class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 >
                                     <option value="" disabled>
                                         Select a location
@@ -1272,7 +1316,7 @@ function removeAttachment(record: Attachment): void {
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
                                 <span>Reason</span>
                                 <textarea
@@ -1280,29 +1324,29 @@ function removeAttachment(record: Attachment): void {
                                     required
                                     rows="2"
                                     placeholder="Why is this asset moving?"
-                                    class="w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 />
                             </label>
                             <label
-                                class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                                class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                             >
                                 <span>Transfer date</span>
                                 <input
                                     v-model="transferForm.transfer_date"
                                     type="date"
                                     required
-                                    class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                    class="prism-field"
                                 />
                             </label>
                             <Button
                                 type="submit"
-                                class="h-9 w-full rounded-lg text-xs font-semibold shadow-xs"
+                                class="w-full sm:col-span-2 xl:col-span-1"
                                 :disabled="transferForm.processing"
                             >
                                 {{
                                     transferForm.processing
                                         ? 'Submitting…'
-                                        : 'Submit Transfer Request'
+                                        : 'Submit transfer request'
                                 }}
                             </Button>
                         </div>
@@ -1310,27 +1354,32 @@ function removeAttachment(record: Attachment): void {
                     <article
                         v-for="record in asset.transfers"
                         :key="record.id"
-                        class="w-full min-w-0 overflow-hidden rounded-xl border border-border/70 bg-card p-4 text-sm shadow-xs"
+                        class="prism-panel w-full p-4 text-sm"
                     >
-                        <div class="flex items-start justify-between gap-2">
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
+                        >
                             <strong
-                                class="min-w-0 leading-tight font-semibold break-words text-foreground"
+                                class="min-w-0 leading-tight font-semibold wrap-break-word text-foreground"
                             >
-                                {{ record.from_location?.name ?? 'Unrecorded' }}
+                                {{
+                                    record.from_location?.name ??
+                                    'Unknown location'
+                                }}
                                 → {{ record.to_location.name }}
                             </strong>
                             <span
-                                class="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground"
+                                class="prism-pill border-border bg-muted text-foreground"
                             >
                                 {{ label(record.status) }}
                             </span>
                         </div>
                         <p
-                            class="mt-2 text-xs leading-relaxed break-words text-muted-foreground"
+                            class="mt-2 text-sm leading-relaxed wrap-break-word text-muted-foreground"
                         >
                             {{ record.reason }}
                         </p>
-                        <p class="mt-2 text-[11px] text-muted-foreground">
+                        <p class="mt-2 text-xs text-muted-foreground">
                             Requested by {{ record.initiator.name }} for
                             {{ formatDisplayDate(record.transfer_date) }}
                         </p>
@@ -1340,7 +1389,7 @@ function removeAttachment(record: Attachment): void {
                                 (isAdmin ||
                                     record.initiator.id === auth.user.id)
                             "
-                            class="mt-3 flex flex-wrap gap-2"
+                            class="prism-actions mt-4"
                         >
                             <Button
                                 v-if="
@@ -1378,10 +1427,27 @@ function removeAttachment(record: Attachment): void {
                                     )
                                 "
                                 @click="cancelPendingTransfer(record)"
-                                >Cancel Request</Button
+                                >Cancel transfer</Button
                             >
                         </div>
                     </article>
+                    <p
+                        v-if="
+                            asset.transfers.length === 0 &&
+                            !(
+                                can.createTransfer &&
+                                asset.lifecycle_status === 'active'
+                            )
+                        "
+                        class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground"
+                    >
+                        <strong class="block font-semibold text-foreground"
+                            >No transfers yet</strong
+                        >
+                        <span class="mt-1 block"
+                            >Moves to another location will appear here.</span
+                        >
+                    </p>
                 </section>
             </aside>
         </div>
@@ -1390,37 +1456,38 @@ function removeAttachment(record: Attachment): void {
             <div>
                 <h2
                     id="lifecycle-title"
-                    class="flex items-center gap-2 text-lg font-semibold"
+                    class="prism-section-title flex scroll-mt-20 items-center gap-2"
                 >
                     <ShieldCheck
                         aria-hidden="true"
-                        class="h-5 w-5 text-primary"
-                    />Lifecycle and condition history
+                        class="size-5 shrink-0 text-primary"
+                    />Service status and condition history
                 </h2>
-                <p class="text-xs text-muted-foreground">
-                    Condition changes are separate from retirement and disposal.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Review past changes to this asset. New changes need approval
+                    before they take effect.
                 </p>
             </div>
             <details
                 v-if="can.createLifecycle && lifecycleOptions.length > 0"
-                class="overflow-hidden rounded-xl border border-border/70 bg-card shadow-xs"
+                class="prism-panel overflow-hidden"
             >
                 <summary
-                    class="cursor-pointer px-4 py-3 text-sm font-medium transition hover:bg-muted/40"
+                    class="min-h-11 cursor-pointer px-4 py-3 text-sm font-medium transition hover:bg-muted/40 sm:px-6"
                 >
-                    Propose a lifecycle or condition change
+                    Request a change
                 </summary>
                 <form
-                    class="grid w-full min-w-0 gap-3.5 border-t border-border/60 p-4 md:grid-cols-3"
+                    class="prism-panel-body grid w-full min-w-0 grid-cols-1 gap-4 border-t border-border sm:grid-cols-2 lg:grid-cols-3"
                     @submit.prevent="submitLifecycle"
                 >
                     <label
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>Change type</span>
                         <select
                             v-model="lifecycleForm.event_type"
-                            class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field"
                         >
                             <option
                                 v-for="option in lifecycleOptions"
@@ -1433,28 +1500,30 @@ function removeAttachment(record: Attachment): void {
                     </label>
                     <label
                         v-if="lifecycleForm.event_type === 'condition_change'"
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
                         <span>New condition</span>
                         <select
                             v-model="lifecycleForm.condition_status"
                             required
-                            class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field"
                         >
-                            <option value="" disabled>Select condition</option>
-                            <option value="serviceable">Serviceable</option>
-                            <option value="unserviceable">Unserviceable</option>
+                            <option value="" disabled>
+                                Select a condition
+                            </option>
+                            <option value="serviceable">Usable</option>
+                            <option value="unserviceable">Unusable</option>
                             <option value="damaged">Damaged</option>
                         </select>
                     </label>
                     <label
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
-                        <span>Proposed date</span>
+                        <span>Proposed date (optional)</span>
                         <input
                             v-model="lifecycleForm.proposed_for"
                             type="date"
-                            class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field"
                         />
                     </label>
                     <label
@@ -1463,13 +1532,13 @@ function removeAttachment(record: Attachment): void {
                                 lifecycleForm.event_type,
                             )
                         "
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                     >
-                        <span>Method</span>
+                        <span>Method (optional)</span>
                         <input
                             v-model="lifecycleForm.method"
                             placeholder="Example: Transfer to disposal committee"
-                            class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field"
                         />
                     </label>
                     <label
@@ -1478,17 +1547,17 @@ function removeAttachment(record: Attachment): void {
                                 lifecycleForm.event_type,
                             )
                         "
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground md:col-span-2"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2"
                     >
-                        <span>Supporting reference</span>
+                        <span>Supporting document (optional)</span>
                         <input
                             v-model="lifecycleForm.supporting_reference"
-                            placeholder="Document, resolution, or inspection reference"
-                            class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            placeholder="Document, resolution, or inspection report number"
+                            class="prism-field"
                         />
                     </label>
                     <label
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground md:col-span-3"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2 lg:col-span-3"
                     >
                         <span>Reason</span>
                         <textarea
@@ -1496,7 +1565,7 @@ function removeAttachment(record: Attachment): void {
                             required
                             rows="3"
                             placeholder="Explain why this change is needed"
-                            class="w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field"
                         />
                         <InputError
                             :message="
@@ -1506,50 +1575,53 @@ function removeAttachment(record: Attachment): void {
                         />
                     </label>
                     <label
-                        class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground md:col-span-3"
+                        class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground sm:col-span-2 lg:col-span-3"
                     >
-                        <span>Review notes</span>
+                        <span>Notes for the reviewer (optional)</span>
                         <textarea
                             v-model="lifecycleForm.notes"
                             rows="2"
-                            placeholder="Add any details reviewers should consider"
-                            class="w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition placeholder:text-muted-foreground focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            placeholder="Add any details the reviewer should know"
+                            class="prism-field"
                         />
                     </label>
-                    <div class="flex justify-end md:col-span-3">
+                    <div
+                        class="prism-actions sm:col-span-2 sm:justify-end lg:col-span-3"
+                    >
                         <Button
                             type="submit"
-                            class="h-9 rounded-lg px-4 text-xs font-semibold shadow-xs"
                             :disabled="lifecycleForm.processing"
                         >
                             {{
                                 lifecycleForm.processing
                                     ? 'Submitting…'
-                                    : 'Submit for Approval'
+                                    : 'Submit for approval'
                             }}
                         </Button>
                     </div>
                 </form>
             </details>
-            <div class="grid gap-3 lg:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <article
                     v-for="record in asset.lifecycle_events"
                     :key="record.id"
-                    class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                    class="prism-panel p-4"
                 >
-                    <div class="flex items-start justify-between gap-3">
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-3"
+                    >
                         <div class="min-w-0">
                             <h3 class="font-semibold text-foreground">
                                 {{ label(record.event_type) }}
                             </h3>
                             <p
-                                class="mt-1 text-sm break-words text-muted-foreground"
+                                class="mt-1 text-sm wrap-break-word text-muted-foreground"
                             >
                                 {{ record.reason }}
                             </p>
                         </div>
                         <span
-                            class="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                            class="prism-pill border-border bg-muted text-foreground"
                             >{{ label(record.status) }}</span
                         >
                     </div>
@@ -1565,7 +1637,7 @@ function removeAttachment(record: Attachment): void {
                             record.status === 'pending' &&
                             record.initiator.id !== auth.user.id
                         "
-                        class="mt-3 flex gap-2"
+                        class="prism-actions mt-4"
                     >
                         <Button
                             size="sm"
@@ -1590,46 +1662,58 @@ function removeAttachment(record: Attachment): void {
                     </div>
                 </article>
             </div>
+            <p
+                v-if="asset.lifecycle_events.length === 0"
+                class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground"
+            >
+                <strong class="block font-semibold text-foreground"
+                    >No history yet</strong
+                >
+                <span class="mt-1 block"
+                    >Changes to this asset's condition or service status will
+                    appear here.</span
+                >
+            </p>
         </section>
 
         <section class="min-w-0 space-y-4" aria-labelledby="documents-title">
             <div>
                 <h2
                     id="documents-title"
-                    class="flex items-center gap-2 text-lg font-semibold"
+                    class="prism-section-title flex scroll-mt-20 items-center gap-2"
                 >
                     <FileText
                         aria-hidden="true"
-                        class="h-5 w-5 text-primary"
+                        class="size-5 shrink-0 text-primary"
                     />Supporting documents
                 </h2>
-                <p class="text-xs text-muted-foreground">
-                    Files are stored privately and can only be downloaded
-                    through an authorized PRISM session.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Keep receipts, reports, and other files for this asset. Only
+                    authorized users signed in to PRISM can download them.
                 </p>
             </div>
             <form
-                class="grid w-full min-w-0 gap-3.5 rounded-xl border border-border/70 bg-card p-4 shadow-xs md:grid-cols-4 md:items-end"
+                class="prism-panel prism-panel-body grid w-full grid-cols-1 gap-4 sm:grid-cols-2 sm:items-end xl:grid-cols-4"
                 enctype="multipart/form-data"
                 @submit.prevent="submitAttachment"
             >
                 <label
-                    class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                    class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                 >
                     <span>Document title</span>
                     <input
                         v-model="attachmentForm.title"
                         required
-                        class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                        class="prism-field"
                     />
                 </label>
                 <label
-                    class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                    class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                 >
                     <span>Category</span>
                     <select
                         v-model="attachmentForm.category"
-                        class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                        class="prism-field"
                     >
                         <option value="receipt">Receipt</option>
                         <option value="acknowledgment">Acknowledgment</option>
@@ -1641,41 +1725,47 @@ function removeAttachment(record: Attachment): void {
                     </select>
                 </label>
                 <label
-                    class="grid w-full min-w-0 gap-1.5 text-xs font-medium text-foreground"
+                    class="grid w-full min-w-0 content-start gap-1.5 text-sm font-medium text-foreground"
                 >
                     <span>File (up to 10 MB)</span>
                     <input
                         required
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
-                        class="h-10 w-full max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-1.5 text-xs text-foreground transition file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted/80"
+                        class="prism-field py-1.5 text-sm file:mr-2 file:rounded-md file:border-0 file:bg-muted file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-foreground hover:file:bg-muted/80"
                         @change="setFile"
                     />
                     <InputError :message="attachmentForm.errors.file" />
                 </label>
                 <Button
                     type="submit"
-                    class="h-10 w-full rounded-lg text-xs font-semibold shadow-xs"
+                    class="w-full"
                     :disabled="attachmentForm.processing"
                 >
                     {{
                         attachmentForm.processing
                             ? 'Uploading…'
-                            : 'Upload Document'
+                            : 'Upload document'
                     }}
                 </Button>
             </form>
-            <div class="grid gap-3 md:grid-cols-2">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <article
                     v-for="record in asset.attachments"
                     :key="record.id"
-                    class="flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs"
+                    class="prism-panel flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
                 >
                     <div class="min-w-0">
-                        <h3 class="truncate font-semibold text-foreground">
+                        <h3
+                            class="truncate font-semibold text-foreground"
+                            :title="record.title"
+                        >
                             {{ record.title }}
                         </h3>
-                        <p class="truncate text-sm text-muted-foreground">
+                        <p
+                            class="truncate text-sm text-muted-foreground tabular-nums"
+                            :title="record.original_name"
+                        >
                             {{ record.original_name }} ·
                             {{ Math.ceil(record.size / 1024) }} KB
                         </p>
@@ -1683,12 +1773,12 @@ function removeAttachment(record: Attachment): void {
                             Uploaded by {{ record.uploader.name }}
                         </p>
                     </div>
-                    <div class="flex shrink-0 gap-1.5">
+                    <div class="prism-actions shrink-0">
                         <Button size="sm" variant="outline" as-child
                             ><a :href="downloadAttachment(record.id).url"
                                 ><Download
                                     aria-hidden="true"
-                                    class="mr-1 h-3.5 w-3.5"
+                                    class="size-3.5"
                                 />Download</a
                             ></Button
                         ><Button
@@ -1705,17 +1795,24 @@ function removeAttachment(record: Attachment): void {
             </div>
             <p
                 v-if="asset.attachments.length === 0"
-                class="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground"
+                class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-sm text-muted-foreground"
             >
-                No supporting documents have been uploaded for this asset.
+                <strong class="block font-semibold text-foreground"
+                    >No documents yet</strong
+                >
+                <span class="mt-1 block"
+                    >Upload a file above to keep it with this asset.</span
+                >
             </p>
         </section>
 
         <Dialog v-model:open="confirmActionDialog.open">
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{{ confirmActionDialog.title }}</DialogTitle>
-                    <DialogDescription>{{
+            <DialogContent class="grid-cols-1 p-4 sm:p-6">
+                <DialogHeader class="min-w-0 pr-10">
+                    <DialogTitle class="leading-snug">{{
+                        confirmActionDialog.title
+                    }}</DialogTitle>
+                    <DialogDescription class="wrap-break-word">{{
                         confirmActionDialog.description
                     }}</DialogDescription>
                 </DialogHeader>
@@ -1725,7 +1822,13 @@ function removeAttachment(record: Attachment): void {
                         variant="outline"
                         @click="confirmActionDialog.open = false"
                     >
-                        Cancel
+                        {{
+                            confirmActionDialog.confirmLabel.startsWith(
+                                'Cancel',
+                            )
+                                ? 'Go back'
+                                : 'Cancel'
+                        }}
                     </Button>
                     <Button
                         type="button"

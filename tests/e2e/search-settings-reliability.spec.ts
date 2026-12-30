@@ -16,13 +16,13 @@ async function openGlobalSearch(page: Page) {
         .getByRole('button', { name: /^Search/ })
         .first()
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Global search' });
+    const dialog = page.getByRole('dialog', { name: 'Search PRISM' });
     await expect(dialog).toBeVisible();
 
     return dialog;
 }
 
-test.describe('Global search', () => {
+test.describe('Search PRISM', () => {
     test('opens with the search field focused and without page errors', async ({
         page,
     }) => {
@@ -45,7 +45,7 @@ test.describe('Global search', () => {
         await page.keyboard.press('Control+K');
 
         await expect(
-            page.getByRole('dialog', { name: 'Global search' }),
+            page.getByRole('dialog', { name: 'Search PRISM' }),
         ).toBeVisible();
         await expect(page.getByTestId('global-search-input')).toBeFocused();
     });
@@ -223,16 +223,16 @@ test.describe('Header and account menus', () => {
             .first()
             .click();
         await expect(
-            page.getByRole('dialog', { name: 'Global search' }),
+            page.getByRole('dialog', { name: 'Search PRISM' }),
         ).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(
-            page.getByRole('dialog', { name: 'Global search' }),
+            page.getByRole('dialog', { name: 'Search PRISM' }),
         ).toBeHidden();
 
         await page.getByTestId('sidebar-menu-button').click();
         await expect(
-            page.getByRole('menuitem', { name: 'Log out' }),
+            page.getByRole('menuitem', { name: 'Sign out' }),
         ).toBeVisible();
         await page.keyboard.press('Escape');
     }
@@ -245,7 +245,7 @@ test.describe('Header and account menus', () => {
 
         await page.getByLabel('Open notifications').click();
         await page
-            .getByRole('link', { name: 'View notification history' })
+            .getByRole('link', { name: 'View all notifications' })
             .click();
         await expect(page).toHaveURL(/\/notifications$/);
 
@@ -348,6 +348,7 @@ test.describe('Settings', () => {
         page,
     }) => {
         test.slow();
+        await page.setViewportSize({ width: 375, height: 812 });
         await loginAs(page, 'admin@e2e.test');
         await page.goto('/settings/notifications');
 
@@ -355,11 +356,11 @@ test.describe('Settings', () => {
             .getByRole('checkbox', { name: /^Email notifications for/ })
             .first();
         const before = await firstMail.getAttribute('data-state');
-        await firstMail.click();
+        await page.locator('label[for$="-mail"]').first().click();
         const after = before === 'checked' ? 'unchecked' : 'checked';
         await expect(firstMail).toHaveAttribute('data-state', after);
 
-        const save = page.getByRole('button', { name: 'Save preferences' });
+        const save = page.getByRole('button', { name: 'Save changes' });
         const saved = page.waitForResponse(
             (response) =>
                 new URL(response.url()).pathname ===
@@ -396,7 +397,7 @@ test.describe('Settings', () => {
 
         for (const [label, path] of [
             ['Security', '/settings/security'],
-            ['API Tokens', '/settings/api-tokens'],
+            ['API tokens', '/settings/api-tokens'],
             ['Appearance', '/settings/appearance'],
             ['Notifications', '/settings/notifications'],
             ['Profile', '/settings/profile'],
@@ -468,7 +469,7 @@ test.describe('Responsive navigation', () => {
 
             await page.keyboard.press('Control+K');
             await expect(
-                page.getByRole('dialog', { name: 'Global search' }),
+                page.getByRole('dialog', { name: 'Search PRISM' }),
             ).toBeVisible();
             await page.keyboard.press('Escape');
 
@@ -506,7 +507,7 @@ test.describe('Responsive navigation', () => {
 
             await page.keyboard.press('Control+K');
             await expect(
-                page.getByRole('dialog', { name: 'Global search' }),
+                page.getByRole('dialog', { name: 'Search PRISM' }),
             ).toBeVisible();
             await page.keyboard.press('Escape');
 

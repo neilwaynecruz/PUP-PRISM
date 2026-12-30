@@ -97,7 +97,7 @@ test('supply head and admin can bulk approve submitted requisitions while gracef
         ]);
 
     $response->assertRedirect(route('inventory.requisitions.index', absolute: false));
-    $response->assertSessionHas('inertia.flash_data.toast', fn ($toast) => is_array($toast) && $toast['type'] === 'success' && str_contains($toast['message'], '2 requisitions approved') && str_contains($toast['message'], '2 skipped'));
+    $response->assertSessionHas('inertia.flash_data.toast', fn ($toast) => is_array($toast) && $toast['type'] === 'success' && str_contains($toast['message'], '2 requests approved') && str_contains($toast['message'], '2 skipped'));
 
     expect($submitted1->fresh()->status)->toBe(RequisitionStatus::Approved);
     expect($submitted2->fresh()->status)->toBe(RequisitionStatus::Approved);
@@ -215,7 +215,7 @@ test('bulk issue processes approved requisitions and skips non-issuable items', 
         ]);
 
     $response->assertRedirect(route('inventory.requisitions.index', absolute: false));
-    $response->assertSessionHas('inertia.flash_data.toast', fn ($toast) => is_array($toast) && $toast['type'] === 'success' && str_contains($toast['message'], '1 requisition issued') && str_contains($toast['message'], '2 skipped'));
+    $response->assertSessionHas('inertia.flash_data.toast', fn ($toast) => is_array($toast) && $toast['type'] === 'success' && str_contains($toast['message'], '1 request released') && str_contains($toast['message'], '2 skipped'));
 
     expect($approvedReq->fresh()->status)->toBe(RequisitionStatus::Issued);
     expect($submittedReq->fresh()->status)->toBe(RequisitionStatus::Submitted);

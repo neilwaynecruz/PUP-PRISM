@@ -12,6 +12,8 @@ const PUBLIC_PATH_PREFIXES = [
 let loginUrl = '/login';
 let statusUrl = '/session/status';
 let isVerifying = false;
+let lastVerifiedAt = 0;
+const FOCUS_CHECK_COOLDOWN_MS = 30_000;
 
 function isPublicPath(pathname: string): boolean {
     return PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
@@ -29,11 +31,19 @@ export function clearSessionClientState(): void {
     localStorage.removeItem(ACTIVITY_STORAGE_KEY);
 }
 
-export async function verifyAuthenticatedSession(): Promise<boolean> {
+export async function verifyAuthenticatedSession(
+    options: { force?: boolean } = {},
+): Promise<boolean> {
     if (
         typeof window === 'undefined' ||
         isPublicPath(window.location.pathname)
     ) {
+        return true;
+    }
+
+    const now = Date.now();
+
+    if (!options.force && now - lastVerifiedAt < FOCUS_CHECK_COOLDOWN_MS) {
         return true;
     }
 
@@ -52,6 +62,8 @@ export async function verifyAuthenticatedSession(): Promise<boolean> {
                 'X-Requested-With': 'XMLHttpRequest',
             },
         });
+
+        lastVerifiedAt = Date.now();
 
         if (response.status === 401) {
             clearSessionClientState();
@@ -83,7 +95,7 @@ export function initializeSessionGuard(
 
     window.addEventListener('pageshow', (event) => {
         if (event.persisted) {
-            void verifyAuthenticatedSession();
+            void verifyAuthenticatedSession({ force: true });
         }
     });
 
@@ -94,7 +106,7 @@ export function initializeSessionGuard(
     });
 
     window.addEventListener('popstate', () => {
-        void verifyAuthenticatedSession();
+        void verifyAuthenticatedSession({ force: true });
     });
 
     window.addEventListener('focus', () => {

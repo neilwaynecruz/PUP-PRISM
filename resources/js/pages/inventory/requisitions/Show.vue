@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as requisitionsIndex,
     trash as requisitionsTrash,
@@ -78,31 +79,29 @@ const workflowSteps = computed(() => {
             completed: true,
             current: currentStatus === 'Submitted',
             timestamp: props.requisition.created_at,
-            actor: props.requisition.requester?.name ?? 'Requester unavailable',
+            actor: props.requisition.requester?.name ?? 'Name unavailable',
             detail: props.requisition.requester_position?.title ?? null,
         },
         {
             key: 'approved',
-            title:
-                currentStatus === 'Rejected' ? 'Approval skipped' : 'Approved',
+            title: currentStatus === 'Rejected' ? 'Not approved' : 'Approved',
             completed: props.requisition.approved_at !== null,
             current: currentStatus === 'Approved',
             timestamp: props.requisition.approved_at,
             actor:
                 props.requisition.approver?.name ??
                 (currentStatus === 'Rejected'
-                    ? 'Rejected before approval'
-                    : 'Pending approval'),
+                    ? 'This request was rejected'
+                    : 'Waiting for approval'),
             detail: props.requisition.approver_position?.title ?? null,
         },
         {
             key: 'issued',
             title:
-                currentStatus === 'Backordered'
-                    ? 'Backordered'
-                    : currentStatus === 'PartiallyIssued'
-                      ? 'Partially issued'
-                      : 'Issued',
+                currentStatus === 'Backordered' ||
+                currentStatus === 'PartiallyIssued'
+                    ? statusLabel(currentStatus)
+                    : 'Released',
             completed: props.requisition.issued_at !== null,
             current:
                 currentStatus === 'Issued' ||
@@ -112,10 +111,10 @@ const workflowSteps = computed(() => {
             actor:
                 props.requisition.issuer?.name ??
                 (currentStatus === 'Rejected'
-                    ? 'Not issued'
+                    ? 'No items released'
                     : currentStatus === 'Backordered'
-                      ? 'Awaiting remaining stock'
-                      : 'Pending issuance'),
+                      ? 'Remaining items will be released when stock arrives'
+                      : 'Waiting for release'),
             detail: props.requisition.issued_position?.title ?? null,
         },
     ];
@@ -123,12 +122,24 @@ const workflowSteps = computed(() => {
 
 const requisitionStatus = computed(() => props.requisition.status);
 
-function formatStatusLabel(statusValue: string): string {
-    return statusValue
-        .replace(/_/g, ' ')
-        .replace(/([a-z])([A-Z])/g, '$1 $2')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
+const statusBadgeClass = computed(() => {
+    switch (requisitionStatus.value) {
+        case 'Submitted':
+        case 'Backordered':
+            return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
+        case 'Approved':
+            return 'border-status-info/25 bg-status-info/10 text-status-info';
+        case 'PartiallyIssued':
+            return 'border-primary/25 bg-primary/10 text-primary';
+        case 'Issued':
+        case 'Closed':
+            return 'border-status-success/25 bg-status-success/10 text-status-success';
+        case 'Rejected':
+            return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
+        default:
+            return 'border-border bg-muted/60 text-muted-foreground';
+    }
+});
 
 function formatDateTime(iso: string | null): string {
     if (!iso) {
@@ -151,65 +162,66 @@ defineOptions({
     name: 'RequisitionShowPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: requisitionsIndex() },
-            { title: 'Requisitions', href: requisitionsIndex() },
-            { title: 'View', href: requisitionsIndex() },
+            { title: 'Requests', href: requisitionsIndex() },
+            { title: 'Details', href: requisitionsIndex() },
         ],
     },
 });
 </script>
 
 <template>
-    <Head :title="`Requisition #${requisition.id}`" />
+    <Head :title="`Request #${requisition.id}`" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6"
-        data-testid="requisition-show-page"
-    >
+    <div class="prism-page" data-testid="requisition-show-page">
         <div
             v-if="isDeleted"
-            class="rounded-xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900 dark:bg-rose-950"
+            class="rounded-xl border border-status-danger/25 bg-status-danger/10 p-4"
         >
-            <div class="flex items-center gap-3">
-                <span class="h-2 w-2 rounded-full bg-rose-500" />
-                <span class="font-medium text-rose-900 dark:text-rose-100"
-                    >This requisition is in Deleted Requisitions.</span
-                >
-                <Button variant="ghost" size="sm" as-child class="ml-auto">
+            <div
+                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            >
+                <div class="flex min-w-0 items-center gap-3">
+                    <span
+                        class="size-2 shrink-0 rounded-full bg-status-danger"
+                    />
+                    <span class="text-sm font-medium text-foreground"
+                        >This request is in the trash.</span
+                    >
+                </div>
+                <Button variant="outline" size="sm" as-child>
                     <Link :href="requisitionsTrash.url()"
-                        >View Deleted Requisitions</Link
+                        >View deleted requests</Link
                     >
                 </Button>
             </div>
         </div>
 
-        <div
-            class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between"
-        >
-            <Heading
-                variant="small"
-                :title="`Requisition #${requisition.id}`"
-                description="Review the request, approval history, and quantities issued."
-            />
-            <div
-                class="text-sm font-medium text-muted-foreground"
-                data-testid="requisition-status-value"
-            >
-                {{ formatStatusLabel(requisition.status) }}
+        <div class="prism-page-header">
+            <div class="flex min-w-0 flex-col gap-3 sm:flex-1 sm:basis-72">
+                <Heading
+                    variant="small"
+                    :title="`Request #${requisition.id}`"
+                    description="See what was requested, where it is in the process, and how much has been released."
+                />
+                <div
+                    class="prism-pill"
+                    :class="statusBadgeClass"
+                    data-testid="requisition-status-value"
+                >
+                    {{ statusLabel(requisition.status) }}
+                </div>
             </div>
 
-            <div class="flex items-center gap-2">
-                <Button variant="ghost" as-child>
-                    <Link :href="requisitionsIndex()">Back</Link>
+            <div class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
+                    <Link :href="requisitionsIndex()">Back to requests</Link>
                 </Button>
             </div>
         </div>
 
-        <div class="grid gap-4 lg:grid-cols-3">
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="text-sm text-muted-foreground">Requester</div>
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div class="prism-panel prism-panel-body wrap-break-word">
+                <div class="text-sm text-muted-foreground">Requested by</div>
                 <div class="mt-1 font-medium">
                     {{ requisition.requester?.name ?? '—' }}
                 </div>
@@ -225,69 +237,71 @@ defineOptions({
                     }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="text-sm text-muted-foreground">Notes</div>
+            <div class="prism-panel prism-panel-body wrap-break-word">
+                <div class="text-sm text-muted-foreground">
+                    Purpose or notes
+                </div>
                 <div class="mt-1 font-medium">
                     {{ requisition.notes ?? '—' }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="text-sm text-muted-foreground">Request history</div>
-                <div class="mt-1 space-y-1 text-sm">
+            <div class="prism-panel prism-panel-body wrap-break-word">
+                <div class="text-sm text-muted-foreground">IP addresses</div>
+                <div class="mt-1 space-y-1 text-sm tabular-nums">
                     <div>
-                        Requested IP:
+                        Submitted:
                         {{ requisition.requested_ip_address ?? '—' }}
                     </div>
                     <div>
-                        Approved IP:
+                        Approved:
                         {{ requisition.approved_ip_address ?? '—' }}
                     </div>
                     <div>
-                        Issued IP: {{ requisition.issued_ip_address ?? '—' }}
+                        Released: {{ requisition.issued_ip_address ?? '—' }}
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
-            <div class="mb-4 flex items-center justify-between gap-3">
-                <div>
-                    <div class="font-medium">Workflow timeline</div>
-                    <div class="text-sm text-muted-foreground">
-                        Submitted, approved, and issued milestones update as the
-                        requisition moves through the workflow.
-                    </div>
+        <div class="prism-panel prism-panel-body">
+            <div
+                class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
+            >
+                <div class="min-w-0">
+                    <h2 class="prism-section-title">Progress</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Follow this request from submission to release.
+                    </p>
                 </div>
-                <div class="text-sm text-muted-foreground">
-                    Current status: {{ formatStatusLabel(requisition.status) }}
+                <div class="shrink-0 text-sm text-muted-foreground">
+                    Current status:
+                    <span class="font-medium text-foreground">{{
+                        statusLabel(requisition.status)
+                    }}</span>
                 </div>
             </div>
 
-            <div class="grid gap-4 md:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div
                     v-for="step in workflowSteps"
                     :key="step.key"
-                    class="rounded-xl border p-4"
+                    class="min-w-0 rounded-xl border p-4 wrap-break-word"
                     :class="
                         step.completed
-                            ? 'border-emerald-200 bg-emerald-50/80 dark:border-emerald-900 dark:bg-emerald-950/30'
+                            ? 'border-status-success/25 bg-status-success/5'
                             : step.current
-                              ? 'border-amber-200 bg-amber-50/80 dark:border-amber-900 dark:bg-amber-950/30'
-                              : 'border-border/60 bg-background/60'
+                              ? 'border-status-warning/25 bg-status-warning/5'
+                              : 'border-border bg-background/60'
                     "
                 >
                     <div class="flex items-center gap-3">
                         <span
-                            class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold"
+                            class="flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums"
                             :class="
                                 step.completed
-                                    ? 'bg-emerald-600 text-white'
+                                    ? 'bg-status-success text-background'
                                     : step.current
-                                      ? 'bg-amber-500 text-white'
+                                      ? 'bg-status-warning text-background'
                                       : 'bg-muted text-muted-foreground'
                             "
                         >
@@ -301,7 +315,7 @@ defineOptions({
                                         : '3'
                             }}
                         </span>
-                        <div>
+                        <div class="min-w-0">
                             <div class="font-medium">{{ step.title }}</div>
                             <div class="text-xs text-muted-foreground">
                                 {{
@@ -319,7 +333,7 @@ defineOptions({
                         <div v-if="step.detail" class="text-muted-foreground">
                             {{ step.detail }}
                         </div>
-                        <div class="text-muted-foreground">
+                        <div class="text-muted-foreground tabular-nums">
                             {{ formatDateTime(step.timestamp) }}
                         </div>
                     </div>
@@ -327,13 +341,16 @@ defineOptions({
             </div>
         </div>
 
-        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="text-sm text-muted-foreground">Approver</div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div class="prism-panel prism-panel-body wrap-break-word">
+                <div class="text-sm text-muted-foreground">Approved by</div>
                 <div class="mt-1 font-medium">
-                    {{ requisition.approver?.name ?? 'Pending approval' }}
+                    {{
+                        requisition.approver?.name ??
+                        (requisition.status === 'Rejected'
+                            ? '—'
+                            : 'Not approved yet')
+                    }}
                 </div>
                 <div
                     v-if="requisition.approver_position"
@@ -347,12 +364,15 @@ defineOptions({
                     }}
                 </div>
             </div>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-            >
-                <div class="text-sm text-muted-foreground">Issuer</div>
+            <div class="prism-panel prism-panel-body wrap-break-word">
+                <div class="text-sm text-muted-foreground">Released by</div>
                 <div class="mt-1 font-medium">
-                    {{ requisition.issuer?.name ?? 'Not yet issued' }}
+                    {{
+                        requisition.issuer?.name ??
+                        (requisition.status === 'Rejected'
+                            ? '—'
+                            : 'Not released yet')
+                    }}
                 </div>
                 <div
                     v-if="requisition.issued_position"
@@ -367,59 +387,63 @@ defineOptions({
                 </div>
             </div>
             <div
-                class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
+                class="prism-panel prism-panel-body sm:col-span-2 lg:col-span-1"
             >
-                <div class="text-sm text-muted-foreground">Timing</div>
-                <div class="mt-1 space-y-1 text-sm">
+                <div class="text-sm text-muted-foreground">Dates</div>
+                <div class="mt-1 space-y-1 text-sm tabular-nums">
                     <div>
-                        Approved: {{ formatDateTime(requisition.approved_at) }}
+                        Date approved:
+                        {{ formatDateTime(requisition.approved_at) }}
                     </div>
                     <div>
-                        Issued: {{ formatDateTime(requisition.issued_at) }}
+                        Date released:
+                        {{ formatDateTime(requisition.issued_at) }}
                     </div>
                 </div>
             </div>
         </div>
 
-        <div class="rounded-xl border border-border/60 bg-card p-5 shadow-sm">
-            <div class="mb-3 flex items-center justify-between">
-                <div>
-                    <div class="font-medium">Requested items</div>
-                    <div class="text-sm text-muted-foreground">
-                        Requested, issued, and remaining quantities are shown
-                        for each item.
-                    </div>
-                </div>
+        <div class="prism-panel prism-panel-body">
+            <div class="mb-4">
+                <h2 class="prism-section-title">Requested items</h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    See the requested, released, and remaining quantity for each
+                    item.
+                </p>
             </div>
 
-            <div class="grid gap-3 md:hidden">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
                 <div
                     v-for="l in requisition.lines"
                     :key="l.id"
-                    class="rounded-xl border border-border/40 p-4 text-sm"
+                    class="min-w-0 rounded-xl border border-border p-4 text-sm wrap-break-word"
                 >
                     <div class="font-medium">{{ l.name ?? '—' }}</div>
-                    <div class="text-xs text-muted-foreground">
+                    <div class="mt-0.5 text-xs text-muted-foreground">
                         {{ l.sku ?? '—'
                         }}<template v-if="l.variant">
                             · {{ l.variant }}</template
                         >
                     </div>
-                    <div class="mt-3 grid gap-2">
+                    <div class="mt-3 grid gap-2 tabular-nums">
                         <div class="flex items-center justify-between gap-3">
                             <span class="text-muted-foreground">Type</span>
-                            <span>{{ l.type ?? '—' }}</span>
+                            <span>{{
+                                l.type ? statusLabel(l.type) : '—'
+                            }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <span class="text-muted-foreground">Unit</span>
-                            <span>{{ l.unit ?? '—' }}</span>
+                            <span class="min-w-0 text-right">{{
+                                l.unit ?? '—'
+                            }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
                             <span class="text-muted-foreground">Requested</span>
                             <span>{{ l.qty_requested }}</span>
                         </div>
                         <div class="flex items-center justify-between gap-3">
-                            <span class="text-muted-foreground">Issued</span>
+                            <span class="text-muted-foreground">Released</span>
                             <span
                                 :data-testid="`requisition-line-issued-mobile-${l.sku ?? l.id}`"
                                 >{{ l.qty_issued }}</span
@@ -433,35 +457,35 @@ defineOptions({
                 </div>
             </div>
 
-            <div class="hidden overflow-x-auto md:block">
-                <table class="w-full text-sm">
+            <div class="prism-table-scroll hidden rounded-lg md:block">
+                <table class="min-w-[720px] text-sm">
                     <caption class="sr-only">
-                        Requisition item quantities requested, issued, and
-                        remaining
+                        Requested, released, and remaining quantities for each
+                        item
                     </caption>
-                    <thead
-                        class="text-left text-xs font-semibold tracking-wider text-muted-foreground/80 uppercase"
-                    >
-                        <tr class="border-b border-border/60">
-                            <th scope="col" class="py-2 pr-3">SKU</th>
-                            <th scope="col" class="py-2 pr-3">Name</th>
-                            <th scope="col" class="py-2 pr-3">Type</th>
-                            <th scope="col" class="py-2 pr-3">Unit</th>
-                            <th scope="col" class="py-2 pr-3">Requested</th>
-                            <th scope="col" class="py-2 pr-3">Issued</th>
-                            <th scope="col" class="py-2 pr-3">Remaining</th>
+                    <thead class="text-left">
+                        <tr
+                            class="border-b border-border [&>th]:px-3 [&>th]:py-2.5"
+                        >
+                            <th scope="col">Product code</th>
+                            <th scope="col">Product</th>
+                            <th scope="col">Type</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="text-right">Requested</th>
+                            <th scope="col" class="text-right">Released</th>
+                            <th scope="col" class="text-right">Remaining</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr
                             v-for="l in requisition.lines"
                             :key="l.id"
-                            class="border-b border-border/40"
+                            class="border-b border-border [&>td]:px-3 [&>td]:py-3"
                         >
-                            <td class="py-2 pr-3 font-medium">
+                            <td class="font-medium whitespace-nowrap">
                                 {{ l.sku ?? '—' }}
                             </td>
-                            <td class="py-2 pr-3">
+                            <td>
                                 <div>{{ l.name ?? '—' }}</div>
                                 <div
                                     v-if="l.variant"
@@ -470,54 +494,54 @@ defineOptions({
                                     {{ l.variant }}
                                 </div>
                             </td>
-                            <td class="py-2 pr-3 text-muted-foreground">
-                                {{ l.type ?? '—' }}
+                            <td class="text-muted-foreground">
+                                {{ l.type ? statusLabel(l.type) : '—' }}
                             </td>
-                            <td class="py-2 pr-3 text-muted-foreground">
+                            <td class="text-muted-foreground">
                                 {{ l.unit ?? '—' }}
                             </td>
-                            <td class="py-2 pr-3">{{ l.qty_requested }}</td>
+                            <td class="text-right tabular-nums">
+                                {{ l.qty_requested }}
+                            </td>
                             <td
                                 :data-testid="`requisition-line-issued-${l.sku ?? l.id}`"
-                                class="py-2 pr-3"
+                                class="text-right tabular-nums"
                             >
                                 {{ l.qty_issued }}
                             </td>
-                            <td class="py-2 pr-3">{{ l.qty_remaining }}</td>
+                            <td class="text-right tabular-nums">
+                                {{ l.qty_remaining }}
+                            </td>
                         </tr>
                     </tbody>
                 </table>
             </div>
         </div>
 
-        <!-- Requisition Decision & Review Action Card -->
+        <!-- Review and decision -->
         <div
             v-if="can.approve || can.reject"
-            class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-xs dark:border-border/60 dark:bg-card/90"
+            class="prism-panel overflow-hidden"
         >
             <div
-                class="border-b border-border/60 bg-muted/20 px-5 py-3.5 sm:flex sm:items-center sm:justify-between"
+                class="flex flex-col gap-2 border-b border-border bg-muted/20 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6"
             >
-                <div>
-                    <h3 class="text-sm font-semibold text-foreground">
-                        Requisition Review & Final Decision
-                    </h3>
-                    <p class="text-xs text-muted-foreground">
-                        Authorize this request for warehouse fulfillment or
-                        reject with a documented institutional justification.
+                <div class="min-w-0">
+                    <h2 class="prism-section-title">Review this request</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Approve this request so the items can be released, or
+                        reject it and give a reason.
                     </p>
                 </div>
-                <div class="mt-2 sm:mt-0">
-                    <span
-                        class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
-                    >
-                        <span class="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                        Pending Approval
-                    </span>
-                </div>
+                <span
+                    class="prism-pill border-status-warning/25 bg-status-warning/10 text-status-warning"
+                >
+                    <span class="size-1.5 rounded-full bg-status-warning" />
+                    Waiting for approval
+                </span>
             </div>
 
-            <div class="p-5">
+            <div class="prism-panel-body">
                 <Form
                     v-if="can.approve"
                     v-bind="RequisitionController.approve.form(requisition.id)"
@@ -527,19 +551,15 @@ defineOptions({
                     @success="approveDialogOpen = false"
                     class="space-y-4"
                 >
-                    <div class="grid gap-1.5">
-                        <Label
-                            for="approval-notes"
-                            class="text-xs font-semibold text-foreground"
-                        >
+                    <div class="grid max-w-3xl gap-2">
+                        <Label for="approval-notes">
                             Approval notes (optional)
                         </Label>
                         <Input
                             id="approval-notes"
                             name="notes"
                             aria-label="Approval notes (optional)"
-                            placeholder="Add an endorsement or special instructions for the custodian and warehouse issuer…"
-                            class="h-10 text-sm"
+                            placeholder="Add instructions for the supply office"
                             :aria-invalid="Boolean(errors.notes)"
                             :aria-describedby="
                                 errors.notes
@@ -555,9 +575,8 @@ defineOptions({
                     </div>
 
                     <div
-                        class="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-end"
+                        class="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end"
                     >
-                        <!-- Enhanced Professional Reject Button -->
                         <Dialog
                             v-if="can.reject"
                             v-model:open="rejectDialogOpen"
@@ -566,35 +585,34 @@ defineOptions({
                                 <Button
                                     type="button"
                                     variant="outline"
-                                    class="h-10 min-h-10 gap-2 rounded-lg border-rose-300/80 bg-rose-50/40 px-4 text-xs font-semibold text-rose-700 shadow-2xs transition-all hover:border-rose-400 hover:bg-rose-100/70 hover:text-rose-800 focus-visible:ring-rose-500 dark:border-rose-900/60 dark:bg-rose-950/20 dark:text-rose-300 dark:hover:border-rose-800 dark:hover:bg-rose-950/50 dark:hover:text-rose-200"
+                                    class="border-status-danger/40 text-status-danger hover:border-status-danger hover:bg-status-danger/10 hover:text-status-danger dark:border-status-danger/40 dark:hover:border-status-danger dark:hover:bg-status-danger/10"
                                     data-testid="reject-requisition-button"
                                 >
                                     <XCircle
-                                        class="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400"
+                                        class="size-4"
+                                        aria-hidden="true"
                                     />
-                                    <span>Reject Request</span>
+                                    <span>Reject</span>
                                 </Button>
                             </DialogTrigger>
                             <DialogContent class="sm:max-w-md">
-                                <DialogHeader class="space-y-2">
+                                <DialogHeader>
                                     <DialogTitle
-                                        class="flex items-center gap-2 text-rose-600 dark:text-rose-400"
+                                        class="flex items-center gap-2 text-status-danger"
                                     >
-                                        <AlertTriangle class="h-5 w-5" />
-                                        <span>Reject requisition?</span>
+                                        <AlertTriangle
+                                            class="size-5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Reject this request?</span>
                                     </DialogTitle>
-                                    <DialogDescription
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        Rejecting this requisition permanently
-                                        halts this request. The requester
-                                        (<strong class="text-foreground">{{
+                                    <DialogDescription class="wrap-break-word">
+                                        This request will be stopped for good.
+                                        <strong class="text-foreground">{{
                                             requisition.requester?.name ??
-                                            'Requester'
-                                        }}</strong
-                                        >) will be notified immediately along
-                                        with the official justification provided
-                                        below.
+                                            'The person who made this request'
+                                        }}</strong>
+                                        will be notified and shown your reason.
                                     </DialogDescription>
                                 </DialogHeader>
 
@@ -610,23 +628,24 @@ defineOptions({
                                         processing: rejectProcessing,
                                     }"
                                     @success="rejectDialogOpen = false"
-                                    class="grid gap-4 py-2"
+                                    class="grid min-w-0 grid-cols-1 gap-4"
                                 >
                                     <div class="grid gap-2">
-                                        <Label
-                                            for="reject_notes"
-                                            class="text-xs font-semibold text-foreground"
-                                        >
-                                            Rejection Justification
-                                            <span class="text-rose-500">*</span>
+                                        <Label for="reject_notes">
+                                            Reason for rejection
+                                            <span
+                                                class="text-status-danger"
+                                                aria-hidden="true"
+                                                >*</span
+                                            >
                                         </Label>
                                         <textarea
                                             id="reject_notes"
                                             name="notes"
                                             rows="3"
-                                            placeholder="Provide a clear institutional reason (e.g. Budget limitation, insufficient inventory stock, alternative item requested)…"
+                                            placeholder="For example: Not enough stock this month"
                                             required
-                                            class="flex min-h-[90px] w-full rounded-lg border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                                            class="prism-field min-h-24 sm:min-h-24"
                                         />
                                         <InputError
                                             :message="rejectErrors.notes"
@@ -638,7 +657,6 @@ defineOptions({
                                             <Button
                                                 variant="outline"
                                                 type="button"
-                                                class="rounded-lg text-xs font-medium"
                                             >
                                                 Cancel
                                             </Button>
@@ -647,13 +665,15 @@ defineOptions({
                                             type="submit"
                                             :disabled="rejectProcessing"
                                             variant="destructive"
-                                            class="gap-1.5 rounded-lg text-xs font-semibold shadow-xs"
                                         >
-                                            <XCircle class="h-3.5 w-3.5" />
+                                            <XCircle
+                                                class="size-4"
+                                                aria-hidden="true"
+                                            />
                                             <span>{{
                                                 rejectProcessing
                                                     ? 'Rejecting…'
-                                                    : 'Reject Request'
+                                                    : 'Reject'
                                             }}</span>
                                         </Button>
                                     </DialogFooter>
@@ -661,44 +681,41 @@ defineOptions({
                             </DialogContent>
                         </Dialog>
 
-                        <!-- Primary Approve Button -->
                         <Dialog v-model:open="approveDialogOpen">
                             <DialogTrigger as-child>
                                 <Button
                                     type="button"
                                     :disabled="processing"
-                                    class="h-10 min-h-10 gap-2 rounded-lg px-5 text-xs font-semibold shadow-xs sm:min-h-10"
                                     data-test="approve-requisition-button"
                                     data-testid="approve-requisition-button"
                                 >
-                                    <CheckCircle2 class="h-4 w-4 shrink-0" />
-                                    <span>Approve Request</span>
+                                    <CheckCircle2
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    <span>Approve</span>
                                 </Button>
                             </DialogTrigger>
                             <DialogContent class="sm:max-w-md">
-                                <DialogHeader class="space-y-2">
+                                <DialogHeader>
                                     <DialogTitle
                                         class="flex items-center gap-2 text-primary"
                                     >
-                                        <CheckCircle2 class="h-5 w-5" />
-                                        <span>Approve this requisition?</span>
+                                        <CheckCircle2
+                                            class="size-5 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span>Approve this request?</span>
                                     </DialogTitle>
-                                    <DialogDescription
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        Approving authorizes the supply office
-                                        to issue the requested items. Stock
-                                        availability will be deducted upon
-                                        actual warehouse release.
+                                    <DialogDescription>
+                                        The supply office will be able to
+                                        release the requested items. Stock is
+                                        deducted only when items are released.
                                     </DialogDescription>
                                 </DialogHeader>
                                 <DialogFooter class="gap-2 sm:justify-end">
                                     <DialogClose as-child>
-                                        <Button
-                                            variant="outline"
-                                            type="button"
-                                            class="rounded-lg text-xs font-medium"
-                                        >
+                                        <Button variant="outline" type="button">
                                             Cancel
                                         </Button>
                                     </DialogClose>
@@ -706,13 +723,15 @@ defineOptions({
                                         type="submit"
                                         form="approve-requisition-form"
                                         :disabled="processing"
-                                        class="gap-1.5 rounded-lg text-xs font-semibold shadow-xs"
                                     >
-                                        <CheckCircle2 class="h-3.5 w-3.5" />
+                                        <CheckCircle2
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />
                                         <span>{{
                                             processing
                                                 ? 'Approving…'
-                                                : 'Approve Request'
+                                                : 'Approve'
                                         }}</span>
                                     </Button>
                                 </DialogFooter>
@@ -728,26 +747,31 @@ defineOptions({
             v-bind="RequisitionController.issue.form(requisition.id)"
             :preserve-state="false"
             v-slot="{ errors, processing }"
-            class="grid flex-1 gap-4"
+            class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)] xl:items-start"
         >
-            <div class="grid gap-3 rounded-xl border border-border/60 p-4">
-                <div class="text-sm font-medium">Items to issue</div>
-                <p class="text-sm text-muted-foreground">
-                    Enter how many units to issue now. You cannot issue more
-                    than the remaining approved quantity.
-                </p>
+            <div class="prism-panel prism-panel-body grid grid-cols-1 gap-4">
+                <div>
+                    <h2 class="prism-section-title">Items to release</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        Enter how many to release now. You can't release more
+                        than the remaining quantity.
+                    </p>
+                </div>
                 <div
                     v-for="(line, index) in requisition.lines"
                     :key="line.id"
-                    class="grid gap-2 rounded-lg border border-border/40 p-3 md:grid-cols-[1.5fr_120px_120px]"
+                    class="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border p-3 sm:p-4 md:grid-cols-[minmax(0,1fr)_9rem_8rem] md:items-center md:gap-4"
                 >
-                    <div>
+                    <div class="min-w-0 wrap-break-word">
                         <div class="font-medium">
-                            {{ line.name ?? line.sku ?? 'Line item' }}
+                            {{ line.name ?? line.sku ?? 'Item' }}
                         </div>
-                        <div class="text-xs text-muted-foreground">
-                            {{ line.sku ?? '—' }} · Remaining
-                            {{ line.qty_remaining }} {{ line.unit ?? '' }}
+                        <div
+                            class="mt-0.5 text-xs text-muted-foreground tabular-nums"
+                        >
+                            {{ line.sku ?? '—' }} · {{ line.qty_remaining }}
+                            {{ line.unit ?? '' }}
+                            remaining
                         </div>
                     </div>
                     <input
@@ -755,9 +779,9 @@ defineOptions({
                         :name="`lines[${index}][id]`"
                         :value="line.id"
                     />
-                    <div class="grid gap-1">
+                    <div class="grid min-w-0 gap-1.5">
                         <label class="text-xs font-medium text-muted-foreground"
-                            >Issue now</label
+                            >Release now</label
                         >
                         <Input
                             :name="`lines[${index}][qty_to_issue]`"
@@ -765,37 +789,42 @@ defineOptions({
                             min="0"
                             :max="line.qty_remaining"
                             inputmode="numeric"
-                            :aria-label="`Quantity to issue for ${line.name ?? line.sku ?? 'item'}`"
+                            class="tabular-nums"
+                            :aria-label="`Quantity to release for ${line.name ?? line.sku ?? 'item'}`"
                             :default-value="line.qty_remaining"
                         />
                     </div>
-                    <div class="text-xs text-muted-foreground md:self-end">
-                        Requested {{ line.qty_requested }}<br />
-                        Issued {{ line.qty_issued }}
+                    <div class="text-xs text-muted-foreground tabular-nums">
+                        Requested: {{ line.qty_requested }}<br />
+                        Released: {{ line.qty_issued }}
                     </div>
                 </div>
                 <InputError :message="errors.lines" />
             </div>
 
-            <div class="grid gap-3 rounded-xl border border-border/60 p-4">
-                <label class="flex items-start gap-3">
+            <div class="prism-panel prism-panel-body grid grid-cols-1 gap-4">
+                <label class="flex min-h-11 items-start gap-3 sm:min-h-0">
                     <input
                         name="mark_as_backordered"
                         type="checkbox"
                         value="1"
-                        class="mt-0.5 h-4 w-4 rounded border border-input"
+                        class="mt-0.5 size-4 shrink-0 rounded border border-input accent-primary"
                     />
                     <span class="text-sm text-muted-foreground">
-                        Mark any unissued quantity as backordered so it can be
-                        fulfilled when stock becomes available.
+                        Mark any remaining quantity as waiting for stock so it
+                        can be released later.
                     </span>
                 </label>
 
-                <div class="grid gap-1">
-                    <label class="text-sm font-medium"
-                        >Issuance notes (optional)</label
+                <div class="grid gap-2">
+                    <label for="issue-notes" class="text-sm font-medium"
+                        >Release notes (optional)</label
                     >
-                    <Input name="notes" placeholder="Optional notes" />
+                    <Input
+                        id="issue-notes"
+                        name="notes"
+                        placeholder="For example: Picked up today"
+                    />
                     <InputError :message="errors.notes" />
                 </div>
             </div>
@@ -805,8 +834,8 @@ defineOptions({
                 :disabled="processing"
                 data-test="issue-requisition-button"
                 data-testid="issue-requisition-button"
-                class="w-full md:w-auto"
-                >{{ processing ? 'Issuing Items…' : 'Issue Items' }}</Button
+                class="w-full sm:w-auto sm:justify-self-end xl:col-span-2"
+                >{{ processing ? 'Releasing…' : 'Release items' }}</Button
             >
         </Form>
     </div>

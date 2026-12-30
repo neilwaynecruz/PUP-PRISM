@@ -49,7 +49,7 @@ const sidebarNavItems = computed<NavItem[]>(() => {
 
     if (canManageApiTokens.value) {
         items.splice(2, 0, {
-            title: 'API Tokens',
+            title: 'API tokens',
             href: apiTokensIndex(),
         });
     }
@@ -66,26 +66,29 @@ function isPendingItem(item: NavItem): boolean {
 </script>
 
 <template>
-    <div class="px-4 py-6" data-testid="settings-layout-page">
-        <Heading
-            title="My settings"
-            description="These settings apply only to your own account. They do not change anything for other users."
-        />
+    <div class="prism-page" data-testid="settings-layout-page">
+        <div class="flex min-w-0 flex-col gap-4">
+            <Heading
+                variant="small"
+                title="Settings"
+                description="Manage your account preferences here. These changes apply only to you."
+            />
 
-        <p
-            v-if="isAdmin"
-            class="-mt-4 mb-6 max-w-2xl rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground"
-        >
-            Looking for system-wide administration? Users, departments,
-            positions, categories, origins, and locations are under
-            <span class="font-medium text-foreground">System</span> in the
-            sidebar.
-        </p>
+            <p
+                v-if="isAdmin"
+                class="max-w-2xl rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm leading-relaxed text-muted-foreground"
+            >
+                To manage users, departments, positions, categories, sources, or
+                locations for everyone, go to
+                <span class="font-medium text-foreground">Administration</span>
+                in the sidebar.
+            </p>
+        </div>
 
-        <div class="flex flex-col lg:flex-row lg:space-x-12">
-            <aside class="w-full max-w-xl lg:w-48">
+        <div class="flex min-w-0 flex-col gap-5 lg:flex-row lg:gap-8 xl:gap-12">
+            <aside class="w-full min-w-0 lg:w-48 lg:shrink-0">
                 <nav
-                    class="flex flex-col space-y-1 space-x-0"
+                    class="flex flex-wrap gap-1 lg:flex-col lg:flex-nowrap"
                     aria-label="Settings"
                 >
                     <Button
@@ -93,8 +96,11 @@ function isPendingItem(item: NavItem): boolean {
                         :key="toUrl(item.href)"
                         variant="ghost"
                         :class="[
-                            'min-h-11 w-full justify-start sm:min-h-9',
-                            { 'bg-muted': isCurrentOrParentUrl(item.href) },
+                            'justify-start lg:w-full',
+                            {
+                                'bg-muted font-semibold text-foreground':
+                                    isCurrentOrParentUrl(item.href),
+                            },
                         ]"
                         as-child
                     >
@@ -119,10 +125,12 @@ function isPendingItem(item: NavItem): boolean {
                 </nav>
             </aside>
 
-            <Separator class="my-6 lg:hidden" />
+            <Separator class="lg:hidden" />
 
-            <div class="flex-1 md:max-w-2xl">
-                <section class="max-w-xl space-y-12">
+            <div class="min-w-0 flex-1">
+                <section
+                    class="flex max-w-4xl min-w-0 flex-col gap-8 sm:gap-10 [&_header>h2]:text-xl sm:[&_header>h2]:text-2xl"
+                >
                     <slot />
                 </section>
             </div>

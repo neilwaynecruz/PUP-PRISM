@@ -5,7 +5,6 @@ namespace App\Services\Reports;
 use App\Models\StockLot;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 
 class ExpirationReportService extends AbstractTableReportService
@@ -22,15 +21,25 @@ class ExpirationReportService extends AbstractTableReportService
             ->with(['product:id,sku,name']);
 
         if ($days !== null) {
-            $cutoff = $today->addDays($days)->endOfDay();
-            $query->whereDate('expires_at', '<=', $cutoff);
+            $query->where('expires_at', '<=', $today->addDays($days)->toDateString());
         }
 
-        /** @var Collection<int, StockLot> $lots */
-        $lots = $query->orderBy('expires_at')->orderBy('received_at')->get();
+        if ($status !== '') {
+            match (strtolower($status)) {
+                'expired' => $query->where('expires_at', '<', $today->toDateString()),
+                'critical' => $query->where('expires_at', '>=', $today->toDateString())
+                    ->where('expires_at', '<=', $today->addDays(15)->toDateString()),
+                'warning' => $query->where('expires_at', '>', $today->addDays(15)->toDateString())
+                    ->where('expires_at', '<=', $today->addDays(30)->toDateString()),
+                'healthy' => $query->where('expires_at', '>', $today->addDays(30)->toDateString()),
+                default => null,
+            };
+        }
 
-        $rows = $lots
-            ->map(function (StockLot $lot) use ($today): array {
+        $query->orderBy('expires_at')->orderBy('received_at');
+
+        $rows = (function () use ($query, $today) {
+            foreach ($query->lazy(200) as $lot) {
                 $expiresAt = CarbonImmutable::parse((string) $lot->expires_at)->startOfDay();
                 $diffDays = (int) $today->diffInDays($expiresAt, false);
 
@@ -41,7 +50,7 @@ class ExpirationReportService extends AbstractTableReportService
                     default => 'HEALTHY',
                 };
 
-                return [
+                yield [
                     'reference_no' => $lot->reference_no ?? "LOT-{$lot->id}",
                     'sku' => $lot->product->sku ?? '',
                     'product_name' => $lot->product->name ?? '',
@@ -49,25 +58,10 @@ class ExpirationReportService extends AbstractTableReportService
                     'received_at' => CarbonImmutable::parse((string) $lot->received_at)->toDateString(),
                     'expires_at' => $expiresAt->toDateString(),
                     'days_until_expiry' => $diffDays < 0 ? 'Expired ('.abs($diffDays).'d ago)' : "{$diffDays}d",
-                    'raw_days' => $diffDays,
                     'expiry_status' => $statusLabel,
                 ];
-            })
-            ->when($status !== '', function ($collection) use ($status) {
-                return $collection->filter(fn (array $item) => strtolower($item['expiry_status']) === strtolower($status));
-            })
-            ->map(fn (array $item) => [
-                'reference_no' => $item['reference_no'],
-                'sku' => $item['sku'],
-                'product_name' => $item['product_name'],
-                'qty_remaining' => $item['qty_remaining'],
-                'received_at' => $item['received_at'],
-                'expires_at' => $item['expires_at'],
-                'days_until_expiry' => $item['days_until_expiry'],
-                'expiry_status' => $item['expiry_status'],
-            ])
-            ->values()
-            ->all();
+            }
+        })();
 
         return new TableReport(
             title: 'Stock Expiration & FEFO Report',

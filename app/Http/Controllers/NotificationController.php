@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,11 +51,11 @@ class NotificationController extends Controller
 
         // Ignore malformed dates instead of letting the database reject the query.
         if ($this->isValidDate($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->where('created_at', '>=', CarbonImmutable::parse($filters['date_from'])->startOfDay());
         }
 
         if ($this->isValidDate($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->where('created_at', '<=', CarbonImmutable::parse($filters['date_to'])->endOfDay());
         }
 
         $notifications = $query
@@ -75,11 +77,16 @@ class NotificationController extends Controller
             ->values()
             ->all();
 
+        $cachedHeader = Cache::get(HandleInertiaRequests::notificationCacheKey((int) $user->id));
+        $unreadCount = is_array($cachedHeader) && isset($cachedHeader['unreadCount'])
+            ? (int) $cachedHeader['unreadCount']
+            : $user->unreadNotifications()->count();
+
         return Inertia::render('notifications/Index', [
             'filters' => $filters,
             'notifications' => $notifications,
-            'categories' => $categories,
-            'unreadCount' => $user->unreadNotifications()->count(),
+            'categories' => fn (): array => $categories,
+            'unreadCount' => $unreadCount,
         ]);
     }
 
@@ -93,6 +100,7 @@ class NotificationController extends Controller
 
         if ($record->read_at === null) {
             $record->markAsRead();
+            HandleInertiaRequests::forgetNotificationCache((int) $request->user()->id);
         }
 
         return redirect()->back(303);
@@ -103,6 +111,7 @@ class NotificationController extends Controller
         $request->user()
             ->unreadNotifications()
             ->update(['read_at' => now()]);
+        HandleInertiaRequests::forgetNotificationCache((int) $request->user()->id);
 
         return redirect()->back(303);
     }

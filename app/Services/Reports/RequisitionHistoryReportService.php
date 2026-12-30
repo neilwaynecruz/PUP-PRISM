@@ -14,9 +14,11 @@ class RequisitionHistoryReportService extends AbstractTableReportService
     {
         $validated = $this->validateReportFilters($request, ['date_from', 'date_to']);
 
+        $search = $request->string('search')->trim()->toString();
         $status = $request->string('status')->trim()->toString();
         $dateFrom = $validated['date_from'] ?? null;
         $dateTo = $validated['date_to'] ?? null;
+        $requesterId = $request->filled('requester_id') ? $request->integer('requester_id') : null;
 
         $query = Requisition::query()
             ->with([
@@ -31,9 +33,20 @@ class RequisitionHistoryReportService extends AbstractTableReportService
                 'issuedPosition.department:id,name',
                 'lines.product:id,sku,name',
             ])
+            ->when($search !== '', function ($query) use ($search): void {
+                $query->where(function ($nested) use ($search): void {
+                    $searchId = ltrim($search, '#');
+                    if (ctype_digit($searchId)) {
+                        $nested->whereKey((int) $searchId);
+                    }
+                    $nested->orWhereHas('requester', fn ($req) => $req->whereLike('name', "%{$search}%")->orWhereLike('email', "%{$search}%"))
+                        ->orWhereHas('lines.product', fn ($prod) => $prod->whereLike('name', "%{$search}%")->orWhereLike('sku', "%{$search}%"));
+                });
+            })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($dateFrom !== null, fn ($query) => $query->whereDate('created_at', '>=', $dateFrom))
-            ->when($dateTo !== null, fn ($query) => $query->whereDate('created_at', '<=', $dateTo))
+            ->when($requesterId !== null, fn ($query) => $query->where('requester_id', $requesterId))
+            ->when($dateFrom !== null, fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== null, fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
@@ -60,6 +73,7 @@ class RequisitionHistoryReportService extends AbstractTableReportService
             title: 'Requisition History Report',
             filenameBase: 'requisition-history-report',
             filters: $this->normalizeFilters([
+                'Search' => $search !== '' ? $search : null,
                 'Status' => $status !== '' ? $status : 'All',
                 'Date from' => $dateFrom,
                 'Date to' => $dateTo,

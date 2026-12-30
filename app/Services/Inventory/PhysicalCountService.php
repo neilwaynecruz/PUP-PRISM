@@ -37,7 +37,7 @@ class PhysicalCountService
 
             $assignedUser = User::query()->whereKey($payload['assigned_to'])->lockForUpdate()->firstOrFail();
             if (! $assignedUser->is_active || ! $assignedUser->hasAnyRole(['Admin', 'Supply Head', 'Property Custodian'])) {
-                throw new \RuntimeException('Choose an active inventory staff member as the assigned counter.');
+                throw new \RuntimeException('Select an active staff member to do this count.');
             }
 
             $products = Product::query()
@@ -84,18 +84,18 @@ class PhysicalCountService
             if ($locationId !== null) {
                 $location = Location::query()->whereKey($locationId)->lockForUpdate()->firstOrFail();
                 if (! $location->is_active) {
-                    throw new \RuntimeException('Choose an active physical location for this count.');
+                    throw new \RuntimeException('Select an active location for this count.');
                 }
             }
 
             if ($locationId !== null && $assets->contains(
                 fn (Asset $asset): bool => $asset->current_location_id !== $locationId,
             )) {
-                throw new \RuntimeException('A selected asset has a different or unrecorded location.');
+                throw new \RuntimeException('A selected asset is in a different location or has no location recorded.');
             }
 
             if ($lots->isEmpty() && $assets->isEmpty()) {
-                throw new \RuntimeException('The selected scope has no stock lots or active assets to count.');
+                throw new \RuntimeException('Your selection has no stock batches or active assets to count.');
             }
 
             $snapshotAt = CarbonImmutable::now();
@@ -112,24 +112,37 @@ class PhysicalCountService
                 'remarks' => $payload['remarks'] ?? null,
             ]);
 
+            $nowString = $snapshotAt->toDateTimeString();
+            $lineRows = [];
+
             foreach ($lots as $lot) {
-                $session->lines()->create([
+                $lineRows[] = [
+                    'inventory_count_session_id' => $session->id,
                     'product_id' => $lot->product_id,
                     'stock_lot_id' => $lot->id,
                     'asset_id' => null,
                     'expected_qty_snapshot' => $lot->qty_remaining,
-                    'review_status' => InventoryCountReviewStatus::Pending,
-                ]);
+                    'review_status' => InventoryCountReviewStatus::Pending->value,
+                    'created_at' => $nowString,
+                    'updated_at' => $nowString,
+                ];
             }
 
             foreach ($assets as $asset) {
-                $session->lines()->create([
+                $lineRows[] = [
+                    'inventory_count_session_id' => $session->id,
                     'product_id' => $asset->product_id,
                     'stock_lot_id' => null,
                     'asset_id' => $asset->id,
                     'expected_qty_snapshot' => 1,
-                    'review_status' => InventoryCountReviewStatus::Pending,
-                ]);
+                    'review_status' => InventoryCountReviewStatus::Pending->value,
+                    'created_at' => $nowString,
+                    'updated_at' => $nowString,
+                ];
+            }
+
+            foreach (array_chunk($lineRows, 200) as $chunk) {
+                InventoryCountLine::query()->insert($chunk);
             }
 
             AuditLogService::logCreated($session, "Physical count {$session->reference_no} created.");
@@ -154,7 +167,7 @@ class PhysicalCountService
                 ->firstOrFail();
 
             if (! in_array($session->status, [InventoryCountStatus::Draft, InventoryCountStatus::InProgress], true)) {
-                throw new \RuntimeException('Counts can only be entered while the session is a draft or in progress.');
+                throw new \RuntimeException('You can only enter quantities while the count is a draft or in progress.');
             }
 
             $lot = null;
@@ -170,13 +183,13 @@ class PhysicalCountService
             if ($line->asset_id !== null) {
                 $asset = Asset::query()->whereKey($line->asset_id)->lockForUpdate()->firstOrFail();
                 if ($asset->lifecycle_status !== AssetLifecycleStatus::Active) {
-                    throw new \RuntimeException('This asset is no longer active. Review the count session before continuing.');
+                    throw new \RuntimeException('This asset is no longer active. Review the count before continuing.');
                 }
                 if ($session->location_id !== null && $asset->current_location_id !== $session->location_id) {
-                    throw new \RuntimeException('This asset moved after the count session was created. Review its location before counting.');
+                    throw new \RuntimeException('This asset moved after the count was created. Check its location before counting.');
                 }
                 if ($countedQuantity > 1) {
-                    throw new \RuntimeException('A tagged asset count must be 0 for missing or 1 for present.');
+                    throw new \RuntimeException('For an asset, enter 0 if it is missing or 1 if it is present.');
                 }
             }
 
@@ -186,7 +199,7 @@ class PhysicalCountService
                 : (int) $line->getAttribute('expected_qty_snapshot');
 
             if ($expectedAtCount < 0) {
-                throw new \RuntimeException('The movement history for this line is inconsistent. Review the stock lot before counting.');
+                throw new \RuntimeException('The stock history for this item does not add up. Check the batch before counting.');
             }
 
             $oldValues = $line->toArray();
@@ -218,20 +231,24 @@ class PhysicalCountService
         return DB::transaction(function () use ($session): InventoryCountSession {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             if (! in_array($session->status, [InventoryCountStatus::Draft, InventoryCountStatus::InProgress], true)) {
-                throw new \RuntimeException('Only draft or in-progress count sessions can be submitted.');
+                throw new \RuntimeException('Only counts that are drafts or in progress can be submitted.');
             }
 
             /** @var Collection<int, InventoryCountLine> $lines */
             $lines = $session->lines()->lockForUpdate()->get();
             if ($lines->isEmpty() || $lines->contains(fn (InventoryCountLine $line): bool => $line->counted_qty === null)) {
-                throw new \RuntimeException('Enter a counted quantity for every line before submitting the session.');
+                throw new \RuntimeException('Enter a counted quantity for every item before submitting the count.');
             }
 
-            foreach ($lines->where('variance_qty', 0) as $line) {
-                $line->update([
-                    'review_status' => InventoryCountReviewStatus::Approved,
-                    'review_notes' => 'No discrepancy found.',
-                ]);
+            $zeroVarianceIds = $lines->where('variance_qty', 0)->modelKeys();
+            if ($zeroVarianceIds !== []) {
+                InventoryCountLine::query()
+                    ->whereKey($zeroVarianceIds)
+                    ->update([
+                        'review_status' => InventoryCountReviewStatus::Approved->value,
+                        'review_notes' => 'No discrepancy found.',
+                        'updated_at' => CarbonImmutable::now(),
+                    ]);
             }
 
             $session->update([
@@ -260,7 +277,7 @@ class PhysicalCountService
                 ->firstOrFail();
 
             if ($session->status !== InventoryCountStatus::Submitted) {
-                throw new \RuntimeException('Count lines can only be reviewed after the session is submitted.');
+                throw new \RuntimeException('You can only review items after the count is submitted.');
             }
 
             if ($line->counted_by === $reviewer->id) {
@@ -268,7 +285,7 @@ class PhysicalCountService
             }
 
             if ($status === InventoryCountReviewStatus::Pending) {
-                throw new \RuntimeException('Choose approve, request recount, or reject.');
+                throw new \RuntimeException('Choose to approve, request a recount, or reject.');
             }
 
             if ($status === InventoryCountReviewStatus::RecountRequested) {
@@ -305,7 +322,7 @@ class PhysicalCountService
         $result = DB::transaction(function () use ($approver, $session, $ipAddress): array {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             if ($session->status !== InventoryCountStatus::Submitted) {
-                throw new \RuntimeException('Only submitted count sessions can be approved.');
+                throw new \RuntimeException('Only submitted counts can be approved.');
             }
 
             /** @var Collection<int, InventoryCountLine> $lines */
@@ -315,11 +332,11 @@ class PhysicalCountService
                 [InventoryCountReviewStatus::Pending, InventoryCountReviewStatus::RecountRequested],
                 true,
             ))) {
-                throw new \RuntimeException('Review every discrepancy before approving this session.');
+                throw new \RuntimeException('Review every difference before approving this count.');
             }
 
             if ($lines->contains(fn (InventoryCountLine $line): bool => $line->variance_qty !== 0 && $line->counted_by === $approver->id)) {
-                throw new \RuntimeException('The session must be approved by someone who did not record its discrepancies.');
+                throw new \RuntimeException('Someone who did not record these differences must approve the count.');
             }
 
             $changes = [];
@@ -364,7 +381,7 @@ class PhysicalCountService
         return DB::transaction(function () use ($session): InventoryCountSession {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             if ($session->status !== InventoryCountStatus::Approved) {
-                throw new \RuntimeException('Only approved count sessions can be completed.');
+                throw new \RuntimeException('Only approved counts can be completed.');
             }
 
             $session->update([
@@ -382,7 +399,7 @@ class PhysicalCountService
         return DB::transaction(function () use ($session): InventoryCountSession {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             if (! in_array($session->status, [InventoryCountStatus::Draft, InventoryCountStatus::InProgress, InventoryCountStatus::Submitted], true)) {
-                throw new \RuntimeException('This count session can no longer be cancelled.');
+                throw new \RuntimeException('This count can no longer be cancelled.');
             }
 
             $session->update([

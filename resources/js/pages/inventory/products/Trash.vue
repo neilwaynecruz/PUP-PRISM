@@ -1,5 +1,13 @@
 <script setup lang="ts">
-defineOptions({ name: 'ProductTrashPage' });
+defineOptions({
+    name: 'ProductTrashPage',
+    layout: {
+        breadcrumbs: [
+            { title: 'Products', href: productsIndex() },
+            { title: 'Deleted products', href: productsTrash() },
+        ],
+    },
+});
 
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
@@ -12,7 +20,7 @@ import {
 import { computed, ref } from 'vue';
 import AdminCodeBadge from '@/components/admin/AdminCodeBadge.vue';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
-import AdminTableShell from '@/components/admin/AdminTableShell.vue';
+
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -36,6 +44,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useBulkSelection } from '@/composables/useBulkSelection';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     bulkForceDelete,
     bulkRestore,
@@ -87,6 +96,13 @@ const dateTo = ref(props.filters.date_to ?? '');
 const deletedBy = ref(
     props.filters.deleted_by ? String(props.filters.deleted_by) : '',
 );
+
+const deletedBySelection = computed({
+    get: () => deletedBy.value || 'all',
+    set: (value: string) => {
+        deletedBy.value = value === 'all' ? '' : value;
+    },
+});
 
 const hasActiveFilters = computed(() => {
     return (
@@ -257,121 +273,101 @@ function confirmBulkForceDelete(): void {
 </script>
 
 <template>
-    <Head title="Trash — Products" />
+    <Head title="Deleted products" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6 lg:p-8">
+    <div class="prism-page">
         <!-- Page Header -->
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div>
-                <Heading
-                    variant="small"
-                    title="Product Trash"
-                    description="Deleted product records are retained here for accountability and historical reference. Items can be restored or permanently removed."
-                />
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Deleted products"
+                description="Review products moved to trash. You can restore them or delete them permanently."
+                class="min-w-0"
+            />
+            <div class="prism-actions">
+                <Button variant="outline" as-child>
+                    <Link :href="productsIndex.url()">
+                        <ArrowLeft />
+                        <span>Back to products</span>
+                    </Link>
+                </Button>
             </div>
-
-            <Button
-                variant="outline"
-                size="sm"
-                as-child
-                class="h-9 gap-1.5 rounded-lg text-xs"
-            >
-                <Link :href="productsIndex.url()">
-                    <ArrowLeft class="h-3.5 w-3.5" />
-                    <span>Back to products</span>
-                </Link>
-            </Button>
         </div>
 
         <!-- Filters Section -->
-        <div
-            class="rounded-xl border border-border/70 bg-card/95 p-4 shadow-2xs ring-1 ring-black/[0.02] dark:border-border/60 dark:bg-card/90 dark:ring-white/[0.03]"
-        >
+        <div class="prism-panel p-4">
             <div
-                class="mb-3 flex items-center justify-between border-b border-border/40 pb-2.5"
+                class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"
             >
                 <div class="flex items-center gap-2">
-                    <Filter class="h-3.5 w-3.5 text-primary" />
-                    <span
-                        class="text-xs font-semibold tracking-wide text-foreground uppercase"
-                        >Filter Deleted Records</span
+                    <Filter class="size-4 shrink-0 text-primary" />
+                    <span class="text-sm font-semibold text-foreground"
+                        >Filters</span
                     >
                 </div>
                 <button
                     v-if="hasActiveFilters"
                     type="button"
-                    class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    class="min-h-11 rounded-lg px-2 text-sm text-muted-foreground hover:text-foreground hover:underline sm:min-h-8"
                     @click="resetFilters"
                 >
-                    Reset filters
+                    Clear filters
                 </button>
             </div>
 
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <!-- Search -->
-                <div class="grid gap-1.5">
-                    <Label
-                        for="search"
-                        class="text-xs font-medium text-muted-foreground"
+            <div
+                class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto]"
+            >
+                <div
+                    class="grid min-w-0 grid-cols-1 content-start gap-1.5 sm:col-span-2 lg:col-span-3 xl:col-span-1"
+                >
+                    <Label for="search" class="leading-snug text-foreground"
                         >Search</Label
                     >
                     <Input
                         id="search"
                         v-model="search"
-                        placeholder="SKU or product name…"
-                        class="h-10 rounded-lg text-sm"
+                        aria-label="Search deleted products"
+                        placeholder="Name or product code"
+                        class="rounded-lg"
                         @keyup.enter="applyFilters"
                     />
                 </div>
-
-                <!-- Date From -->
-                <div class="grid gap-1.5">
-                    <Label
-                        for="date_from"
-                        class="text-xs font-medium text-muted-foreground"
-                        >Deleted From</Label
+                <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                    <Label for="date_from" class="leading-snug text-foreground"
+                        >Deleted from</Label
                     >
                     <Input
                         id="date_from"
                         v-model="dateFrom"
                         type="date"
-                        class="h-10 rounded-lg text-sm"
+                        class="rounded-lg"
                     />
                 </div>
-
-                <!-- Date To -->
-                <div class="grid gap-1.5">
-                    <Label
-                        for="date_to"
-                        class="text-xs font-medium text-muted-foreground"
-                        >Deleted To</Label
+                <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                    <Label for="date_to" class="leading-snug text-foreground"
+                        >Deleted until</Label
                     >
                     <Input
                         id="date_to"
                         v-model="dateTo"
                         type="date"
-                        class="h-10 rounded-lg text-sm"
+                        class="rounded-lg"
                     />
                 </div>
-
-                <!-- Deleted By -->
-                <div class="grid gap-1.5">
-                    <Label
-                        for="deleted_by"
-                        class="text-xs font-medium text-muted-foreground"
-                        >Deleted By</Label
+                <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                    <Label for="deleted_by" class="leading-snug text-foreground"
+                        >Deleted by</Label
                     >
-                    <Select v-model="deletedBy">
+                    <Select v-model="deletedBySelection">
                         <SelectTrigger
                             id="deleted_by"
-                            class="h-10 rounded-lg text-sm"
+                            class="w-full min-w-0 rounded-lg"
                         >
                             <SelectValue placeholder="All users" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All users</SelectItem>
+                            <SelectItem value="all">All users</SelectItem>
                             <SelectItem
                                 v-for="user in deleters"
                                 :key="user.id"
@@ -382,28 +378,22 @@ function confirmBulkForceDelete(): void {
                         </SelectContent>
                     </Select>
                 </div>
-
-                <!-- Filter Actions -->
-                <div class="grid gap-1.5">
-                    <Label class="invisible hidden text-xs sm:block"
-                        >Filter Action</Label
+                <div
+                    class="flex min-w-0 items-center gap-2 lg:col-span-3 lg:justify-end xl:col-span-1"
+                >
+                    <Button class="flex-1 lg:flex-none" @click="applyFilters"
+                        >Apply filters</Button
                     >
-                    <div class="flex items-center gap-2">
-                        <Button
-                            class="h-10 flex-1 rounded-lg text-xs font-semibold"
-                            @click="applyFilters"
-                        >
-                            Filter
-                        </Button>
-                        <Button
-                            v-if="hasActiveFilters"
-                            variant="outline"
-                            class="h-10 rounded-lg px-3 text-xs"
-                            @click="resetFilters"
-                        >
-                            <RotateCcw class="h-3.5 w-3.5" />
-                        </Button>
-                    </div>
+                    <Button
+                        v-if="hasActiveFilters"
+                        variant="outline"
+                        size="icon"
+                        aria-label="Clear filters"
+                        title="Clear filters"
+                        @click="resetFilters"
+                    >
+                        <RotateCcw />
+                    </Button>
                 </div>
             </div>
         </div>
@@ -411,69 +401,68 @@ function confirmBulkForceDelete(): void {
         <!-- Bulk Action Bar -->
         <div
             v-if="hasSelection"
-            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 shadow-2xs dark:border-primary/30 dark:bg-primary/10"
+            class="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-primary/30 dark:bg-primary/10"
         >
-            <div class="flex items-center gap-2">
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 sm:justify-start"
+            >
                 <span
-                    class="inline-flex h-6 items-center rounded-full bg-primary/15 px-2.5 text-xs font-semibold text-primary"
+                    class="prism-pill border-primary/25 bg-primary/10 text-primary"
+                    >{{ selectedIds.size }} selected</span
                 >
-                    {{ selectedIds.size }} selected
-                </span>
                 <button
                     type="button"
-                    class="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                    class="min-h-11 rounded-lg px-2 text-sm text-muted-foreground hover:text-foreground hover:underline sm:min-h-8"
                     @click="clearSelection"
                 >
                     Clear selection
                 </button>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="prism-actions">
                 <Button
                     variant="outline"
                     size="sm"
-                    class="h-8 gap-1.5 rounded-lg text-xs font-semibold text-primary"
+                    class="text-primary"
                     @click="openBulkRestoreDialog"
                 >
-                    <RotateCcw class="h-3.5 w-3.5" />
-                    <span>Restore selected</span>
+                    <RotateCcw />
+                    <span>Restore</span>
                 </Button>
                 <Button
                     variant="destructive"
                     size="sm"
-                    class="h-8 gap-1.5 rounded-lg text-xs font-semibold"
                     @click="openBulkForceDeleteDialog"
                 >
-                    <Trash2 class="h-3.5 w-3.5" />
+                    <Trash2 />
                     <span>Delete permanently</span>
                 </Button>
             </div>
         </div>
 
         <!-- Main Deleted Products Content -->
-        <div class="flex flex-col gap-4">
+        <div class="flex min-w-0 flex-col gap-4">
             <!-- Mobile Cards (< 768px) -->
-            <div class="grid gap-3 md:hidden">
+            <div class="grid grid-cols-1 gap-4 md:hidden">
                 <div
                     v-if="products.data.length === 0"
-                    class="rounded-xl border border-dashed border-border/70 p-8 text-center"
+                    class="rounded-xl border border-dashed border-border text-center"
                 >
                     <EmptyState
                         icon="trash"
                         :title="
                             hasActiveFilters
-                                ? 'No deleted products match your filter'
-                                : 'Trash is empty'
+                                ? 'No matching deleted products'
+                                : 'No deleted products yet'
                         "
                         :description="
                             hasActiveFilters
-                                ? 'Try adjusting your search criteria.'
-                                : 'Deleted products will appear here for recovery or permanent removal.'
+                                ? 'Try a different search or clear your filters.'
+                                : 'Products you move to trash will appear here, where you can restore them or delete them permanently.'
                         "
                         :action-label="
                             hasActiveFilters
                                 ? 'Clear filters'
-                                : 'Back to Products'
+                                : 'Back to products'
                         "
                         :action-href="
                             hasActiveFilters ? undefined : productsIndex.url()
@@ -481,94 +470,99 @@ function confirmBulkForceDelete(): void {
                         @action="hasActiveFilters ? resetFilters() : undefined"
                     />
                 </div>
-
                 <div
                     v-for="p in products.data"
                     :key="p.id"
-                    class="flex flex-col rounded-xl border border-border/70 bg-card p-4 shadow-2xs"
+                    class="prism-panel flex flex-col p-4"
                     :class="{
-                        'border-primary/40 bg-primary/[0.03] ring-1 ring-primary/20':
+                        'border-primary/40 bg-primary/3 ring-1 ring-primary/20':
                             selectedIds.has(p.id),
                     }"
                 >
                     <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-start gap-3">
+                        <div class="flex min-w-0 items-start gap-3">
                             <Checkbox
                                 :model-value="selectedIds.has(p.id)"
                                 @update:model-value="() => toggleSelect(p.id)"
                                 aria-label="Select product"
                                 class="mt-1"
                             />
-                            <div>
-                                <div class="font-medium text-foreground">
+                            <div class="min-w-0">
+                                <div
+                                    class="font-medium wrap-break-word text-foreground"
+                                >
                                     {{ p.name }}
                                 </div>
-                                <div class="mt-1 flex items-center gap-2">
-                                    <AdminCodeBadge :value="p.sku" />
+                                <div
+                                    class="mt-2 flex flex-wrap items-center gap-2"
+                                >
+                                    <AdminCodeBadge
+                                        :value="p.sku"
+                                        class="max-w-full break-all"
+                                    />
                                     <span
-                                        class="inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase"
+                                        class="prism-pill"
                                         :class="
                                             p.type === 'consumable'
-                                                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                                : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
+                                                ? 'border-border bg-muted text-foreground'
+                                                : 'border-status-info/25 bg-status-info/10 text-status-info'
                                         "
+                                        >{{ statusLabel(p.type) }}</span
                                     >
-                                        {{ p.type }}
-                                    </span>
                                 </div>
                             </div>
                         </div>
                     </div>
-
                     <div
-                        class="mt-3 grid gap-1.5 border-t border-border/40 pt-3 text-xs"
+                        class="mt-4 grid grid-cols-1 gap-2 border-t border-border pt-3 text-sm"
                     >
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground"
-                                >Deleted At:</span
+                        <div class="flex items-start justify-between gap-4">
+                            <span class="shrink-0 text-muted-foreground"
+                                >Date deleted:</span
                             >
-                            <span class="font-medium text-foreground">{{
-                                formatDateTime(p.deleted_at)
-                            }}</span>
+                            <span
+                                class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                                >{{ formatDateTime(p.deleted_at) }}</span
+                            >
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-muted-foreground"
-                                >Deleted By:</span
+                        <div class="flex items-start justify-between gap-4">
+                            <span class="shrink-0 text-muted-foreground"
+                                >Deleted by:</span
                             >
-                            <span class="font-medium text-foreground">{{
-                                p.deleted_by?.name ?? 'System'
-                            }}</span>
+                            <span
+                                class="min-w-0 text-right font-medium wrap-break-word text-foreground tabular-nums"
+                                >{{ p.deleted_by?.name ?? 'System' }}</span
+                            >
                         </div>
                         <div
                             v-if="p.deletion_reason"
-                            class="flex flex-col gap-0.5 pt-1"
+                            class="flex flex-col gap-0.5"
                         >
                             <span class="text-muted-foreground">Reason:</span>
-                            <span class="text-foreground italic">{{
+                            <span class="wrap-break-word text-foreground">{{
                                 p.deletion_reason
                             }}</span>
                         </div>
                     </div>
-
                     <div
-                        class="mt-4 flex items-center gap-2 border-t border-border/40 pt-3"
+                        class="mt-4 flex flex-col gap-2 border-t border-border pt-3 min-[400px]:flex-row"
                     >
                         <Button
                             variant="outline"
                             size="sm"
-                            class="h-11 min-h-[44px] flex-1 gap-1.5 rounded-lg text-xs font-medium"
+                            class="min-h-11 min-[400px]:flex-1"
                             @click="openRestoreDialog(p)"
                         >
-                            <RotateCcw class="h-3.5 w-3.5 text-primary" />
+                            <RotateCcw class="text-primary" />
                             <span>Restore</span>
                         </Button>
                         <Button
                             variant="destructive"
                             size="sm"
-                            class="h-11 min-h-[44px] flex-1 gap-1.5 rounded-lg text-xs font-semibold"
+                            class="min-h-11 min-[400px]:flex-1"
                             @click="openForceDeleteDialog(p)"
                         >
-                            <Trash2 class="h-3.5 w-3.5" />
+                            <Trash2 />
                             <span>Delete permanently</span>
                         </Button>
                     </div>
@@ -576,270 +570,266 @@ function confirmBulkForceDelete(): void {
             </div>
 
             <!-- Desktop Table (>= 768px) -->
-            <div class="hidden md:block">
-                <AdminTableShell min-width="1200px">
-                    <caption class="sr-only">
-                        Deleted products retained in trash
-                    </caption>
-                    <colgroup>
-                        <col class="w-12" />
-                        <col class="w-36" />
-                        <col class="min-w-[180px]" />
-                        <col class="w-36" />
-                        <col class="w-40" />
-                        <col class="w-36" />
-                        <col class="w-32" />
-                        <col class="w-44" />
-                        <col class="w-44" />
-                    </colgroup>
-                    <thead
-                        class="border-b border-border/70 bg-muted/40 text-left text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+            <div class="prism-panel hidden overflow-hidden md:block">
+                <div class="prism-table-scroll">
+                    <table
+                        class="table-fixed"
+                        :class="
+                            products.data.length > 0 ? 'min-w-[1480px]' : ''
+                        "
                     >
-                        <tr>
-                            <th class="px-4 py-3.5">
-                                <Checkbox
-                                    :model-value="
-                                        allSelected
-                                            ? true
-                                            : someSelected
-                                              ? 'indeterminate'
-                                              : false
-                                    "
-                                    @update:model-value="toggleSelectAll"
-                                    aria-label="Select all"
-                                />
-                            </th>
-                            <th scope="col" class="px-4 py-3.5">SKU</th>
-                            <th scope="col" class="px-4 py-3.5">
-                                Product Name
-                            </th>
-                            <th scope="col" class="px-4 py-3.5">Type</th>
-                            <th scope="col" class="px-4 py-3.5">Category</th>
-                            <th scope="col" class="px-4 py-3.5">Deleted At</th>
-                            <th scope="col" class="px-4 py-3.5">Deleted By</th>
-                            <th scope="col" class="px-4 py-3.5">Reason</th>
-                            <th scope="col" class="px-4 py-3.5 text-right">
-                                Actions
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-border/60">
-                        <tr v-if="products.data.length === 0">
-                            <td colspan="9" class="p-0 text-center">
-                                <EmptyState
-                                    icon="trash"
-                                    :title="
-                                        hasActiveFilters
-                                            ? 'No deleted products match your filter'
-                                            : 'Trash is empty'
-                                    "
-                                    :description="
-                                        hasActiveFilters
-                                            ? 'Try adjusting your search criteria.'
-                                            : 'Deleted products will appear here for recovery or permanent removal.'
-                                    "
-                                    :action-label="
-                                        hasActiveFilters
-                                            ? 'Clear filters'
-                                            : 'Back to Products'
-                                    "
-                                    :action-href="
-                                        hasActiveFilters
-                                            ? undefined
-                                            : productsIndex.url()
-                                    "
-                                    @action="
-                                        hasActiveFilters
-                                            ? resetFilters()
-                                            : undefined
-                                    "
-                                />
-                            </td>
-                        </tr>
-
-                        <tr
-                            v-for="p in products.data"
-                            :key="p.id"
-                            class="transition-colors hover:bg-muted/30"
-                            :class="{
-                                'bg-primary/5 hover:bg-primary/8':
-                                    selectedIds.has(p.id),
-                            }"
-                        >
-                            <td class="px-4 py-3">
-                                <Checkbox
-                                    :model-value="selectedIds.has(p.id)"
-                                    @update:model-value="
-                                        () => toggleSelect(p.id)
-                                    "
-                                    aria-label="Select product"
-                                />
-                            </td>
-
-                            <td class="px-4 py-3">
-                                <AdminCodeBadge :value="p.sku" />
-                            </td>
-
-                            <td class="px-4 py-3 font-medium text-foreground">
-                                {{ p.name }}
-                            </td>
-
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span
-                                    class="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium capitalize"
-                                    :class="
-                                        p.type === 'consumable'
-                                            ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                            : 'bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                                    "
+                        <caption class="sr-only">
+                            Deleted products in trash
+                        </caption>
+                        <colgroup v-if="products.data.length > 0">
+                            <col class="w-12" />
+                            <col class="w-40" />
+                            <col />
+                            <col class="w-28" />
+                            <col class="w-36" />
+                            <col class="w-44" />
+                            <col class="w-36" />
+                            <col class="w-40" />
+                            <col class="w-72" />
+                        </colgroup>
+                        <thead class="border-b border-border text-left">
+                            <tr>
+                                <th class="px-4 py-3.5">
+                                    <Checkbox
+                                        :model-value="
+                                            allSelected
+                                                ? true
+                                                : someSelected
+                                                  ? 'indeterminate'
+                                                  : false
+                                        "
+                                        @update:model-value="toggleSelectAll"
+                                        aria-label="Select all products"
+                                    />
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">
+                                    Product code
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">
+                                    Product name
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">Type</th>
+                                <th scope="col" class="px-4 py-3.5">
+                                    Category
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">
+                                    Date deleted
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">
+                                    Deleted by
+                                </th>
+                                <th scope="col" class="px-4 py-3.5">Reason</th>
+                                <th scope="col" class="px-4 py-3.5 text-right">
+                                    Actions
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-border">
+                            <tr v-if="products.data.length === 0">
+                                <td colspan="9" class="p-0 text-center">
+                                    <EmptyState
+                                        icon="trash"
+                                        :title="
+                                            hasActiveFilters
+                                                ? 'No matching deleted products'
+                                                : 'No deleted products yet'
+                                        "
+                                        :description="
+                                            hasActiveFilters
+                                                ? 'Try a different search or clear your filters.'
+                                                : 'Products you move to trash will appear here, where you can restore them or delete them permanently.'
+                                        "
+                                        :action-label="
+                                            hasActiveFilters
+                                                ? 'Clear filters'
+                                                : 'Back to products'
+                                        "
+                                        :action-href="
+                                            hasActiveFilters
+                                                ? undefined
+                                                : productsIndex.url()
+                                        "
+                                        @action="
+                                            hasActiveFilters
+                                                ? resetFilters()
+                                                : undefined
+                                        "
+                                    />
+                                </td>
+                            </tr>
+                            <tr
+                                v-for="p in products.data"
+                                :key="p.id"
+                                class="transition-colors hover:bg-muted/30"
+                                :class="{
+                                    'bg-primary/5 hover:bg-primary/8':
+                                        selectedIds.has(p.id),
+                                }"
+                            >
+                                <td class="px-4 py-3">
+                                    <Checkbox
+                                        :model-value="selectedIds.has(p.id)"
+                                        @update:model-value="
+                                            () => toggleSelect(p.id)
+                                        "
+                                        aria-label="Select product"
+                                    />
+                                </td>
+                                <td class="px-4 py-3">
+                                    <AdminCodeBadge
+                                        :value="p.sku"
+                                        class="max-w-full break-all"
+                                    />
+                                </td>
+                                <td
+                                    class="px-4 py-3 font-medium wrap-break-word text-foreground"
                                 >
-                                    {{ p.type }}
-                                </span>
-                            </td>
-
-                            <td
-                                class="truncate px-4 py-3 text-muted-foreground"
-                            >
-                                {{ p.category ?? '—' }}
-                            </td>
-
-                            <td
-                                class="px-4 py-3 text-xs whitespace-nowrap text-muted-foreground"
-                            >
-                                {{ formatDateTime(p.deleted_at) }}
-                            </td>
-
-                            <td
-                                class="truncate px-4 py-3 text-muted-foreground"
-                            >
-                                {{ p.deleted_by?.name ?? '—' }}
-                            </td>
-
-                            <td
-                                class="max-w-[180px] truncate px-4 py-3 text-xs text-muted-foreground"
-                                :title="p.deletion_reason ?? undefined"
-                            >
-                                {{ p.deletion_reason ?? 'No reason recorded' }}
-                            </td>
-
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <div
-                                    class="flex items-center justify-end gap-1.5 whitespace-nowrap"
+                                    {{ p.name }}
+                                </td>
+                                <td class="px-4 py-3 whitespace-nowrap">
+                                    <span
+                                        class="prism-pill"
+                                        :class="
+                                            p.type === 'consumable'
+                                                ? 'border-border bg-muted text-foreground'
+                                                : 'border-status-info/25 bg-status-info/10 text-status-info'
+                                        "
+                                        >{{ statusLabel(p.type) }}</span
+                                    >
+                                </td>
+                                <td
+                                    class="truncate px-4 py-3 text-muted-foreground"
+                                    :title="p.category ?? undefined"
                                 >
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        class="h-8 gap-1 rounded-lg px-2 text-xs font-medium"
-                                        @click="openRestoreDialog(p)"
+                                    {{ p.category ?? '—' }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-muted-foreground tabular-nums"
+                                >
+                                    {{ formatDateTime(p.deleted_at) }}
+                                </td>
+                                <td
+                                    class="truncate px-4 py-3 text-muted-foreground"
+                                    :title="p.deleted_by?.name ?? undefined"
+                                >
+                                    {{ p.deleted_by?.name ?? '—' }}
+                                </td>
+                                <td
+                                    class="truncate px-4 py-3 text-muted-foreground"
+                                    :title="p.deletion_reason ?? undefined"
+                                >
+                                    {{ p.deletion_reason ?? 'No reason given' }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-right whitespace-nowrap"
+                                >
+                                    <div
+                                        class="flex items-center justify-end gap-1.5 whitespace-nowrap"
                                     >
-                                        <RotateCcw
-                                            class="h-3 w-3 text-primary"
-                                        />
-                                        <span>Restore</span>
-                                    </Button>
-
-                                    <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        class="h-8 gap-1 rounded-lg px-2 text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-700"
-                                        @click="openForceDeleteDialog(p)"
-                                    >
-                                        <Trash2 class="h-3 w-3" />
-                                        <span>Permanent</span>
-                                    </Button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </AdminTableShell>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            @click="openRestoreDialog(p)"
+                                        >
+                                            <RotateCcw class="text-primary" />
+                                            <span>Restore</span>
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            class="text-status-danger hover:bg-status-danger/10 hover:text-status-danger"
+                                            @click="openForceDeleteDialog(p)"
+                                        >
+                                            <Trash2 />
+                                            <span>Delete permanently</span>
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
             <!-- Pagination -->
             <div
                 v-if="products.links.length > 3"
-                class="flex items-center justify-center pt-2"
+                class="flex min-w-0 items-center justify-center"
             >
                 <AdminPagination :links="products.links" />
             </div>
         </div>
 
-        <!-- Single Restore Confirmation Dialog -->
         <Dialog v-model:open="restoreDialogOpen">
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
-                    <DialogTitle class="flex items-center gap-2">
-                        <RotateCcw class="h-5 w-5 text-primary" />
-                        <span>Restore product?</span>
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="flex items-start gap-2 leading-snug">
+                        <RotateCcw
+                            class="mt-0.5 size-5 shrink-0 text-primary"
+                        />
+                        <span>Restore this product?</span>
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        This will restore
-                        <strong class="text-foreground">{{
+                    <DialogDescription class="wrap-break-word"
+                        ><strong class="text-foreground">{{
                             selectedProduct?.name
                         }}</strong>
-                        <span class="font-mono text-xs">
-                            ({{ selectedProduct?.sku }})</span
+                        <span class="font-mono text-xs"
+                            >({{ selectedProduct?.sku }})</span
                         >
-                        back to the active catalog and make it available for
-                        requisitions and receiving.
-                    </DialogDescription>
+                        will return to your product list with the same status as
+                        before.</DialogDescription
+                    >
                 </DialogHeader>
 
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="outline" class="rounded-lg"
-                            >Cancel</Button
-                        >
+                        <Button variant="outline">Cancel</Button>
                     </DialogClose>
-                    <Button
-                        class="rounded-lg font-semibold"
-                        :disabled="isProcessing"
-                        @click="confirmRestore"
-                    >
-                        {{ isProcessing ? 'Restoring…' : 'Restore product' }}
+                    <Button :disabled="isProcessing" @click="confirmRestore">
+                        {{ isProcessing ? 'Restoring…' : 'Restore' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
-        <!-- Single Permanent Delete Confirmation Dialog -->
         <Dialog v-model:open="forceDeleteDialogOpen">
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
+                <DialogHeader class="min-w-0">
                     <DialogTitle
-                        class="flex items-center gap-2 text-rose-600 dark:text-rose-400"
+                        class="flex items-start gap-2 leading-snug text-status-danger"
                     >
-                        <AlertTriangle class="h-5 w-5" />
-                        <span>Permanently delete product?</span>
+                        <AlertTriangle class="mt-0.5 size-5 shrink-0" />
+                        <span>Delete this product permanently?</span>
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        This will permanently remove
-                        <strong class="text-foreground">{{
+                    <DialogDescription class="wrap-break-word"
+                        ><strong class="text-foreground">{{
                             selectedProduct?.name
                         }}</strong>
-                        <span class="font-mono text-xs">
-                            ({{ selectedProduct?.sku }})</span
+                        <span class="font-mono text-xs"
+                            >({{ selectedProduct?.sku }})</span
                         >
-                        from the database.
-                    </DialogDescription>
+                        will be removed from PRISM for good.</DialogDescription
+                    >
                 </DialogHeader>
-
                 <div
-                    class="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3.5 text-xs text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300"
+                    class="rounded-lg border border-status-danger/25 bg-status-danger/10 p-4 text-sm text-foreground"
                 >
-                    <span class="font-bold">Caution:</span> This action is
-                    permanent and cannot be undone. All catalog history
-                    associated with this item will be deleted.
+                    <span class="font-semibold text-status-danger"
+                        >Warning:</span
+                    >
+                    You can't undo this. You won't be able to restore this
+                    product.
                 </div>
-
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="outline" class="rounded-lg"
-                            >Cancel</Button
-                        >
+                        <Button variant="outline">Cancel</Button>
                     </DialogClose>
                     <Button
                         variant="destructive"
-                        class="rounded-lg font-semibold"
                         :disabled="isProcessing"
                         @click="confirmForceDelete"
                     >
@@ -848,86 +838,74 @@ function confirmBulkForceDelete(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
-        <!-- Bulk Restore Dialog -->
         <Dialog v-model:open="bulkRestoreDialogOpen">
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
-                    <DialogTitle class="flex items-center gap-2">
-                        <RotateCcw class="h-5 w-5 text-primary" />
-                        <span>Bulk restore products?</span>
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="flex items-start gap-2 leading-snug">
+                        <RotateCcw
+                            class="mt-0.5 size-5 shrink-0 text-primary"
+                        />
+                        <span>Restore the selected products?</span>
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        This will restore
-                        <strong class="text-foreground"
+                    <DialogDescription class="wrap-break-word"
+                        ><strong class="text-foreground tabular-nums"
                             >{{ selectedIds.size }} selected
                             {{
                                 selectedIds.size === 1 ? 'product' : 'products'
                             }}</strong
                         >
-                        to the active inventory catalog.
-                    </DialogDescription>
+                        will return to your product list with the same status as
+                        before.</DialogDescription
+                    >
                 </DialogHeader>
 
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="outline" class="rounded-lg"
-                            >Cancel</Button
-                        >
+                        <Button variant="outline">Cancel</Button>
                     </DialogClose>
                     <Button
-                        class="rounded-lg font-semibold"
                         :disabled="isProcessing"
                         @click="confirmBulkRestore"
                     >
-                        {{ isProcessing ? 'Restoring…' : 'Restore selected' }}
+                        {{ isProcessing ? 'Restoring…' : 'Restore' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
-        <!-- Bulk Permanent Delete Dialog -->
         <Dialog v-model:open="bulkForceDeleteDialogOpen">
             <DialogContent class="sm:max-w-md">
-                <DialogHeader class="space-y-2">
+                <DialogHeader class="min-w-0">
                     <DialogTitle
-                        class="flex items-center gap-2 text-rose-600 dark:text-rose-400"
+                        class="flex items-start gap-2 leading-snug text-status-danger"
                     >
-                        <AlertTriangle class="h-5 w-5" />
-                        <span
-                            >Permanently delete
-                            {{ selectedIds.size }} products?</span
-                        >
+                        <AlertTriangle class="mt-0.5 size-5 shrink-0" />
+                        <span>Delete the selected products permanently?</span>
                     </DialogTitle>
-                    <DialogDescription class="text-sm text-muted-foreground">
-                        This will permanently remove
-                        <strong class="text-foreground"
+                    <DialogDescription class="wrap-break-word"
+                        ><strong class="text-foreground tabular-nums"
                             >{{ selectedIds.size }} selected
                             {{
                                 selectedIds.size === 1 ? 'product' : 'products'
                             }}</strong
                         >
-                        from the database.
-                    </DialogDescription>
+                        will be removed from PRISM for good.</DialogDescription
+                    >
                 </DialogHeader>
-
                 <div
-                    class="rounded-xl border border-rose-500/25 bg-rose-500/10 p-3.5 text-xs text-rose-800 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300"
+                    class="rounded-lg border border-status-danger/25 bg-status-danger/10 p-4 text-sm text-foreground"
                 >
-                    <span class="font-bold">Caution:</span> This action cannot
-                    be undone. Products referenced by existing purchase orders
-                    or historical audits cannot be permanently removed.
+                    <span class="font-semibold text-status-danger"
+                        >Warning:</span
+                    >
+                    You can't undo this. Products linked to other records, such
+                    as purchase orders, can't be deleted permanently.
                 </div>
-
-                <DialogFooter class="gap-2 sm:justify-end">
+                <DialogFooter>
                     <DialogClose as-child>
-                        <Button variant="outline" class="rounded-lg"
-                            >Cancel</Button
-                        >
+                        <Button variant="outline">Cancel</Button>
                     </DialogClose>
                     <Button
                         variant="destructive"
-                        class="rounded-lg font-semibold"
                         :disabled="isProcessing"
                         @click="confirmBulkForceDelete"
                     >

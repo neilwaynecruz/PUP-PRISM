@@ -69,18 +69,18 @@ class ForecastBacktester
 
         $methodDefinitions = [
             'exponential_smoothing' => [
-                'label' => 'Exponential Smoothing',
+                'label' => 'Recent trend',
                 'predictions' => $this->exponentialSmoothing->forecast($trainingData, $evaluationDays),
             ],
             'moving_average' => [
-                'label' => 'Moving Average',
+                'label' => 'Simple average',
                 'predictions' => $this->movingAverage->forecast($trainingData, $evaluationDays),
             ],
         ];
 
         if ($trainingCount >= 56) {
             $methodDefinitions['seasonal'] = [
-                'label' => 'Seasonal Pattern',
+                'label' => 'Weekly pattern',
                 'predictions' => $this->seasonalMethod->forecast($trainingData, $evaluationDays),
             ];
         }

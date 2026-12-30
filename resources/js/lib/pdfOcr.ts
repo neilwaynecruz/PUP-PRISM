@@ -82,7 +82,7 @@ export async function openOcrPdf(
 
         if (pdfDocument.numPages > 20) {
             throw new Error(
-                'This PDF is too large for on-device OCR: use a PDF with at most 20 pages, or export the needed page as an image.',
+                'This PDF is too large to scan. Use a PDF with 20 pages or fewer, or save the page you need as an image.',
             );
         }
 

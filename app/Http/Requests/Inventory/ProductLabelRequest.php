@@ -70,7 +70,7 @@ class ProductLabelRequest extends FormRequest
                 if ($productCount > 0 && $productCount * $copies > self::MAX_LABELS) {
                     $validator->errors()->add(
                         'copies',
-                        'This request would create more than 500 labels. Reduce the selected products or copies.',
+                        'You can print up to 500 labels at a time. Select fewer products or reduce the number of copies.',
                     );
                 }
             },
@@ -94,7 +94,7 @@ class ProductLabelRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'selection_scope.required_without' => 'Select products or explicitly choose all products matching the current filters.',
+            'selection_scope.required_without' => 'Select products, or choose all products that match your filters.',
             'product_ids.max' => 'Select no more than 500 products at a time.',
             'product_ids.*.exists' => 'One or more selected products are no longer available.',
         ];

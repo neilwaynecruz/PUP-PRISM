@@ -54,6 +54,7 @@ async function registerServiceWorker(): Promise<void> {
             if (existing) {
                 registrationFailed.value = false;
                 trackServiceWorkerUpdate(existing);
+                void existing.update();
 
                 return;
             }

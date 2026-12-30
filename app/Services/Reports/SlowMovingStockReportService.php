@@ -7,9 +7,7 @@ use App\Models\Product;
 use App\Models\StockMovement;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class SlowMovingStockReportService extends AbstractTableReportService
 {
@@ -18,34 +16,33 @@ class SlowMovingStockReportService extends AbstractTableReportService
         $days = max(30, min(365, $request->integer('days', 90)));
         $cutoff = CarbonImmutable::now()->subDays($days);
 
-        $recentIssueCounts = StockMovement::query()
+        $recentlyIssuedProductIds = StockMovement::query()
             ->where('movement_type', 'issue')
             ->where('performed_at', '>=', $cutoff)
-            ->select('product_id', DB::raw('CAST(COUNT(*) AS INTEGER) as issue_count'))
-            ->groupBy('product_id')
-            ->pluck('issue_count', 'product_id');
+            ->distinct()
+            ->pluck('product_id');
 
-        /** @var Collection<int, Product> $products */
-        $products = Product::query()
+        $query = Product::query()
             ->where('type', ProductType::Consumable)
             ->where('is_active', true)
-            ->whereHas('stock', fn ($query) => $query->where('on_hand_qty', '>', 0))
+            ->whereHas('stock', fn ($q) => $q->where('on_hand_qty', '>', 0))
+            ->when($recentlyIssuedProductIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $recentlyIssuedProductIds))
             ->with(['stock:id,product_id,on_hand_qty', 'category:id,name'])
-            ->orderBy('name')
-            ->get(['id', 'sku', 'name', 'category_id']);
+            ->select(['id', 'sku', 'name', 'category_id'])
+            ->orderBy('name');
 
-        $rows = $products
-            ->filter(fn (Product $product) => (int) ($recentIssueCounts[$product->id] ?? 0) === 0)
-            ->map(fn (Product $product) => [
-                'sku' => $product->sku,
-                'product_name' => $product->name,
-                'category' => $product->category->name ?? '',
-                'on_hand_qty' => $product->stock->on_hand_qty ?? 0,
-                'issues_in_window' => 0,
-                'window_days' => $days,
-            ])
-            ->values()
-            ->all();
+        $rows = (function () use ($query, $days) {
+            foreach ($query->lazy(200) as $product) {
+                yield [
+                    'sku' => $product->sku,
+                    'product_name' => $product->name,
+                    'category' => $product->category->name ?? '',
+                    'on_hand_qty' => $product->stock->on_hand_qty ?? 0,
+                    'issues_in_window' => 0,
+                    'window_days' => $days,
+                ];
+            }
+        })();
 
         return new TableReport(
             title: 'Slow-Moving Stock Report',

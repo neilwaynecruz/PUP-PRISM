@@ -40,7 +40,7 @@ test.describe('Stock Receiving Flow', () => {
                 .click(),
         ]);
         await expect(page.getByTestId('product-on-hand-value')).toHaveText(
-            /(?:On hand:\s*)?125/,
+            /(?:In stock:\s*)?125/,
         );
     });
 
@@ -75,7 +75,7 @@ test.describe('Stock Receiving Flow', () => {
         );
         await expect(
             page.getByText(
-                'Individual assets are tracked by property identifier and custodian assignment.',
+                'Each asset has its own asset tag and can be assigned to a person responsible.',
             ),
         ).toBeVisible();
     });

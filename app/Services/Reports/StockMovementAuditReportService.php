@@ -29,8 +29,8 @@ class StockMovementAuditReportService extends AbstractTableReportService
                 'accountablePosition.department:id,name',
             ])
             ->when($type !== '', fn ($builder) => $builder->where('movement_type', $type))
-            ->when($dateFrom !== null, fn ($builder) => $builder->whereDate('performed_at', '>=', $dateFrom))
-            ->when($dateTo !== null, fn ($builder) => $builder->whereDate('performed_at', '<=', $dateTo))
+            ->when($dateFrom !== null, fn ($builder) => $builder->where('performed_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== null, fn ($builder) => $builder->where('performed_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->when($performedBy !== null, fn ($builder) => $builder->where('performed_by', $performedBy))
             ->when($search !== '', function ($builder) use ($search) {
                 $builder->where(function ($builder) use ($search) {

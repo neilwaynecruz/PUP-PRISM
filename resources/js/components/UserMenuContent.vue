@@ -37,34 +37,41 @@ defineProps<Props>();
     <DropdownMenuSeparator />
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="myHandovers()">
-                <ArrowLeftRight class="mr-2 h-4 w-4" />
-                My Pending Handovers
+            <Link
+                class="flex w-full cursor-pointer items-center"
+                :href="myHandovers()"
+            >
+                <ArrowLeftRight class="size-4" />
+                My handovers
             </Link>
         </DropdownMenuItem>
         <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="edit()" prefetch>
-                <Settings class="mr-2 h-4 w-4" />
+            <Link
+                class="flex w-full cursor-pointer items-center"
+                :href="edit()"
+                prefetch
+            >
+                <Settings class="size-4" />
                 Settings
             </Link>
         </DropdownMenuItem>
         <DropdownMenuItem :as-child="true">
             <Link
-                class="block w-full cursor-pointer"
+                class="flex w-full cursor-pointer items-center"
                 :href="editAppearance()"
                 prefetch
             >
-                <Palette class="mr-2 h-4 w-4" />
+                <Palette class="size-4" />
                 Appearance
             </Link>
         </DropdownMenuItem>
         <DropdownMenuItem :as-child="true">
             <Link
-                class="block w-full cursor-pointer"
+                class="flex w-full cursor-pointer items-center"
                 :href="notificationsIndex()"
                 prefetch
             >
-                <Bell class="mr-2 h-4 w-4" />
+                <Bell class="size-4" />
                 Notifications
             </Link>
         </DropdownMenuItem>
@@ -73,11 +80,11 @@ defineProps<Props>();
     <DropdownMenuItem as-child>
         <button
             type="button"
-            class="flex min-h-11 w-full items-center px-2 py-1.5 text-sm"
+            class="flex w-full cursor-pointer items-center px-2 py-1.5 text-sm"
             @click="performAccountSwitch()"
         >
-            <ArrowLeftRight class="mr-2 h-4 w-4" />
-            Switch user
+            <ArrowLeftRight class="size-4" />
+            Switch account
         </button>
     </DropdownMenuItem>
     <DropdownMenuItem as-child>
@@ -87,8 +94,8 @@ defineProps<Props>();
             data-testid="logout-button"
             @click="performLogout"
         >
-            <LogOut class="mr-2 h-4 w-4" />
-            Log out
+            <LogOut class="size-4" />
+            Sign out
         </button>
     </DropdownMenuItem>
 </template>

@@ -45,8 +45,14 @@ class HandoverReceiptController extends Controller
             abort(403);
         }
 
+        $emblemPath = public_path('Icons/prism-icon-192x192.png');
+        $emblemDataUri = is_file($emblemPath)
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($emblemPath))
+            : null;
+
         $pdf = Pdf::loadView('inventory.handover_receipt', [
             'handover' => $handoverLog,
+            'emblemDataUri' => $emblemDataUri,
         ])->setPaper('a4');
 
         return $pdf->download("internal-property-accountability-receipt-{$handoverLog->id}.pdf");

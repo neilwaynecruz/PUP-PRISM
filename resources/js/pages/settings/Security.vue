@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useTwoFactorAuth } from '@/composables/useTwoFactorAuth';
+import { edit as editProfile } from '@/routes/profile';
 import { edit } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
@@ -48,7 +49,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'Security settings',
+                title: 'Settings',
+                href: editProfile(),
+            },
+            {
+                title: 'Security',
                 href: edit(),
             },
         ],
@@ -74,12 +79,15 @@ onUnmounted(() => clearTwoFactorAuthData());
 <template>
     <Head title="Security settings" />
 
-    <div class="space-y-6" data-testid="security-settings-page">
+    <div
+        class="flex max-w-2xl min-w-0 flex-col gap-6"
+        data-testid="security-settings-page"
+    >
         <Heading
             variant="small"
             :level="2"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
+            title="Change password"
+            description="Choose a long, unique password to keep your account secure."
         />
 
         <Form
@@ -93,17 +101,17 @@ onUnmounted(() => clearTwoFactorAuthData());
                 'password_confirmation',
                 'current_password',
             ]"
-            class="space-y-6"
+            class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="current_password">Current password</Label>
                 <PasswordInput
                     id="current_password"
                     name="current_password"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="current-password"
-                    placeholder="Current password"
+                    placeholder="Enter your current password"
                     :aria-invalid="Boolean(errors.current_password)"
                     :aria-describedby="
                         errors.current_password
@@ -117,14 +125,14 @@ onUnmounted(() => clearTwoFactorAuthData());
                 />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="new-password"
-                    placeholder="New password"
+                    placeholder="Enter a new password"
                     :aria-invalid="Boolean(errors.password)"
                     :aria-describedby="
                         errors.password ? 'new-password-error' : undefined
@@ -136,14 +144,14 @@ onUnmounted(() => clearTwoFactorAuthData());
                 />
             </div>
 
-            <div class="grid gap-2">
-                <Label for="password_confirmation">Confirm password</Label>
+            <div class="grid grid-cols-1 gap-2">
+                <Label for="password_confirmation">Confirm new password</Label>
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     autocomplete="new-password"
-                    placeholder="Confirm password"
+                    placeholder="Enter the new password again"
                     :aria-invalid="Boolean(errors.password_confirmation)"
                     :aria-describedby="
                         errors.password_confirmation
@@ -157,28 +165,32 @@ onUnmounted(() => clearTwoFactorAuthData());
                 />
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="prism-actions">
                 <Button
                     :disabled="processing"
                     data-test="update-password-button"
                 >
-                    Save password
+                    {{ processing ? 'Saving…' : 'Save changes' }}
                 </Button>
             </div>
         </Form>
     </div>
 
-    <div v-if="canManageTwoFactor" class="space-y-6">
+    <div
+        v-if="canManageTwoFactor"
+        class="flex max-w-2xl min-w-0 flex-col gap-6"
+    >
         <Alert
             v-if="shouldShowMandatoryTwoFactorNotice"
-            class="border-amber-500/40 bg-amber-50/60 text-amber-950 dark:bg-amber-950/20 dark:text-amber-100"
+            class="border-status-warning/40 bg-status-warning/10 text-foreground"
         >
-            <ShieldAlert class="size-4" />
-            <AlertTitle>Two-factor authentication required</AlertTitle>
+            <ShieldAlert class="size-4 text-status-warning!" />
+            <AlertTitle class="line-clamp-none"
+                >Two-factor authentication required</AlertTitle
+            >
             <AlertDescription>
-                Admin and Supply Head accounts must confirm two-factor
-                authentication before they can access protected areas. Finish
-                setup here to restore full access.
+                Admin and Supply Head accounts need two-factor authentication.
+                Finish setting it up here to get full access.
             </AlertDescription>
         </Alert>
 
@@ -186,22 +198,19 @@ onUnmounted(() => clearTwoFactorAuthData());
             variant="small"
             :level="2"
             title="Two-factor authentication"
-            description="Manage your two-factor authentication settings"
+            description="Add a second step when you sign in to better protect your account."
         />
 
-        <div
-            v-if="!twoFactorConfirmed"
-            class="flex flex-col items-start justify-start space-y-4"
-        >
-            <p class="text-sm text-muted-foreground">
+        <div v-if="!twoFactorConfirmed" class="flex min-w-0 flex-col gap-4">
+            <p class="text-sm leading-relaxed text-muted-foreground">
                 {{
                     hasPendingTwoFactorSetup
-                        ? 'Finish confirming your authenticator app to complete two-factor setup and unlock recovery codes.'
-                        : 'When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.'
+                        ? 'Confirm the code from your authenticator app to finish setup and get your recovery codes.'
+                        : 'After you enable two-factor authentication, you will enter a code from an authenticator app on your phone each time you sign in.'
                 }}
             </p>
 
-            <div>
+            <div class="prism-actions">
                 <Button
                     v-if="hasSetupData || hasPendingTwoFactorSetup"
                     @click="openTwoFactorSetupModal"
@@ -212,39 +221,38 @@ onUnmounted(() => clearTwoFactorAuthData());
                     v-else
                     v-bind="enable.form()"
                     :options="{ preserveScroll: true }"
+                    class="flex flex-col"
                     @success="openTwoFactorSetupModal"
                     #default="{ processing }"
                 >
                     <Button type="submit" :disabled="processing">
-                        Enable 2FA
+                        Enable two-factor
                     </Button>
                 </Form>
             </div>
         </div>
 
-        <div v-else class="flex flex-col items-start justify-start space-y-4">
-            <p class="text-sm text-muted-foreground">
-                You will be prompted for a secure, random pin during login,
-                which you can retrieve from the TOTP-supported application on
-                your phone.
+        <div v-else class="flex min-w-0 flex-col gap-4">
+            <p class="text-sm leading-relaxed text-muted-foreground">
+                Two-factor authentication is on. Each time you sign in, enter
+                the code from your authenticator app.
             </p>
 
-            <div class="relative inline">
+            <div class="prism-actions">
                 <Dialog>
                     <DialogTrigger as-child>
                         <Button variant="destructive" type="button">
-                            Disable 2FA
+                            Disable two-factor
                         </Button>
                     </DialogTrigger>
                     <DialogContent>
-                        <DialogHeader class="space-y-3">
+                        <DialogHeader>
                             <DialogTitle
                                 >Disable two-factor authentication?</DialogTitle
                             >
                             <DialogDescription>
-                                This will remove the extra security layer from
-                                your account. You will only need your password
-                                to log in.
+                                Your account will be less protected. You will
+                                only need your password to sign in.
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">
@@ -256,14 +264,14 @@ onUnmounted(() => clearTwoFactorAuthData());
                             <Form
                                 v-bind="disable.form()"
                                 #default="{ processing }"
-                                class="inline"
+                                class="flex flex-col"
                             >
                                 <Button
                                     variant="destructive"
                                     type="submit"
                                     :disabled="processing"
                                 >
-                                    Disable 2FA
+                                    Disable two-factor
                                 </Button>
                             </Form>
                         </DialogFooter>

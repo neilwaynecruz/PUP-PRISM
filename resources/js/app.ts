@@ -1,14 +1,9 @@
 import { createInertiaApp, router } from '@inertiajs/vue3';
-import { configureEcho } from '@laravel/echo-vue';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
-import { toast } from 'vue-sonner';
 import { initializeTheme } from '@/composables/useAppearance';
 import { initializeAppNavigation } from '@/composables/useAppNavigation';
 import { initializePwa } from '@/composables/usePwa';
-import AppLayout from '@/layouts/AppLayout.vue';
-import AuthLayout from '@/layouts/AuthLayout.vue';
-import SettingsLayout from '@/layouts/settings/Layout.vue';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeSessionGuard } from '@/lib/sessionGuard';
 
@@ -19,12 +14,22 @@ if (
     typeof reverbAppKey === 'string' &&
     reverbAppKey.trim() !== ''
 ) {
-    configureEcho({
-        broadcaster: 'reverb',
+    void import('@laravel/echo-vue').then(({ configureEcho }) => {
+        configureEcho({
+            broadcaster: 'reverb',
+        });
     });
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'PRISM';
+
+async function notifyToast(
+    type: 'warning' | 'error',
+    message: string,
+): Promise<void> {
+    const { toast } = await import('vue-sonner');
+    toast[type](message);
+}
 
 if (typeof window !== 'undefined') {
     let lastNetworkToastAt = 0;
@@ -44,15 +49,17 @@ if (typeof window !== 'undefined') {
             typeof navigator !== 'undefined' && navigator.onLine === false;
 
         if (isOffline) {
-            toast.warning(
-                'You are currently offline. Viewing cached data where available; changes cannot be submitted until your connection returns.',
+            void notifyToast(
+                'warning',
+                'You are offline. You can view saved information, but you need to reconnect before submitting changes.',
             );
 
             return;
         }
 
-        toast.error(
-            'Unable to reach the server. Please check your connection and try again.',
+        void notifyToast(
+            'error',
+            "We couldn't connect to PRISM. Please check your connection and try again.",
         );
     });
 
@@ -61,34 +68,79 @@ if (typeof window !== 'undefined') {
 
         if (status === 419) {
             event.preventDefault();
-            toast.warning(
-                'Your session has expired. Refreshing your security token—please try your action again.',
+            void notifyToast(
+                'warning',
+                'This page was open for a while and needed a refresh. Please try again.',
             );
             router.reload({ only: ['auth', 'flash'] });
         }
     });
 }
 
+const pageModules = import.meta.glob<DefineComponent>('./pages/**/*.vue');
+const loadedLayouts: Partial<
+    Record<'app' | 'auth' | 'settings', DefineComponent>
+> = {};
+
+async function ensureLayoutLoaded(name: string): Promise<void> {
+    if (name.startsWith('auth/')) {
+        if (!loadedLayouts.auth) {
+            const mod = await import('@/layouts/AuthLayout.vue');
+            loadedLayouts.auth = mod.default as DefineComponent;
+        }
+
+        return;
+    }
+
+    const tasks: Promise<void>[] = [];
+
+    if (!loadedLayouts.app) {
+        tasks.push(
+            import('@/layouts/AppLayout.vue').then((mod) => {
+                loadedLayouts.app = mod.default as DefineComponent;
+            }),
+        );
+    }
+
+    if (name.startsWith('settings/') && !loadedLayouts.settings) {
+        tasks.push(
+            import('@/layouts/settings/Layout.vue').then((mod) => {
+                loadedLayouts.settings = mod.default as DefineComponent;
+            }),
+        );
+    }
+
+    if (tasks.length > 0) {
+        await Promise.all(tasks);
+    }
+}
+
 createInertiaApp({
-    // An explicit resolver avoids warming every inventory page on the login screen.
-    resolve: (name) =>
-        resolvePageComponent(
-            `./pages/${name}.vue`,
-            import.meta.glob<DefineComponent>('./pages/**/*.vue'),
-        ),
+    // Resolve the page component and only its required layout chunk in parallel.
+    resolve: async (name) => {
+        const [page] = await Promise.all([
+            resolvePageComponent(`./pages/${name}.vue`, pageModules),
+            ensureLayoutLoaded(name),
+        ]);
+
+        return page;
+    },
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
-        switch (true) {
-            case name.startsWith('auth/'):
-                return AuthLayout;
-            case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
-            default:
-                return AppLayout;
+        if (name.startsWith('auth/')) {
+            return loadedLayouts.auth;
         }
+
+        if (name.startsWith('settings/')) {
+            return [loadedLayouts.app, loadedLayouts.settings].filter(
+                Boolean,
+            ) as DefineComponent[];
+        }
+
+        return loadedLayouts.app;
     },
     progress: {
-        color: '#4B5563',
+        color: '#6f142f',
     },
 });
 

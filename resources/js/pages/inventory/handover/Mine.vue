@@ -1,11 +1,16 @@
 <script setup lang="ts">
-defineOptions({ name: 'PersonalHandoverPage' });
-
 import { Form, Head, Link } from '@inertiajs/vue3';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import { index, mine, receipt, review } from '@/routes/inventory/handover';
+
+defineOptions({
+    name: 'PersonalHandoverPage',
+    layout: { breadcrumbs: [{ title: 'My handovers', href: mine() }] },
+});
 
 defineProps<{
     view: 'pending' | 'all';
@@ -23,28 +28,27 @@ defineProps<{
     };
 }>();
 
-const statusLabels = {
-    pending: 'Pending',
-    verified: 'Accepted',
-    cancelled: 'Cancelled',
+const statusClasses = {
+    pending:
+        'border-status-warning/30 bg-status-warning/10 text-status-warning',
+    verified:
+        'border-status-success/30 bg-status-success/10 text-status-success',
+    cancelled: 'border-border bg-muted text-muted-foreground',
 };
 </script>
 
 <template>
-    <main
-        class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 sm:p-6"
-        data-testid="my-handovers-page"
-    >
-        <Head title="My Pending Handovers" />
+    <div class="prism-page" data-testid="my-handovers-page">
+        <Head title="My handovers" />
         <Heading
-            title="My Pending Handovers"
-            description="Review assets assigned to you and sign to acknowledge accountability. No email link is needed."
+            variant="small"
+            title="My handovers"
+            description="Review assets being handed over to you and sign to accept responsibility. You don't need an email link."
         />
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="prism-toolbar gap-2">
             <Button
                 as-child
                 :variant="view === 'pending' ? 'default' : 'outline'"
-                class="min-h-11"
             >
                 <Link
                     :href="mine()"
@@ -52,32 +56,32 @@ const statusLabels = {
                     >Pending</Link
                 >
             </Button>
-            <Button
-                as-child
-                :variant="view === 'all' ? 'default' : 'outline'"
-                class="min-h-11"
-            >
+            <Button as-child :variant="view === 'all' ? 'default' : 'outline'">
                 <Link
                     :href="mine({ query: { view: 'all' } })"
                     :aria-current="view === 'all' ? 'page' : undefined"
-                    >All my handovers</Link
+                    >All statuses</Link
                 >
             </Button>
-            <Button v-if="can_manage" as-child variant="ghost" class="min-h-11">
-                <Link :href="index()">Manage handovers and resend emails</Link>
+            <Button
+                v-if="can_manage"
+                as-child
+                variant="ghost"
+                class="sm:ml-auto"
+            >
+                <Link :href="index()">Manage handovers</Link>
             </Button>
         </div>
-        <p class="text-sm leading-relaxed text-muted-foreground">
-            Only you can accept your assigned handovers. Review sessions expire
-            after 15 minutes; if interrupted, return here to start again. Email
-            sending status is separate from handover acceptance.
+        <p class="max-w-3xl text-sm leading-relaxed text-muted-foreground">
+            Only you can accept these handovers. You have 15 minutes to finish a
+            review. If it expires, come back here to start again.
         </p>
         <section
             v-if="handovers.data.length === 0"
-            class="rounded-xl border bg-card p-8 text-center"
+            class="prism-panel px-4 py-10 text-center sm:p-10"
             aria-label="No handovers"
         >
-            <h2 class="font-semibold">
+            <h2 class="prism-section-title">
                 {{
                     view === 'pending'
                         ? 'No pending handovers'
@@ -85,32 +89,39 @@ const statusLabels = {
                 }}
             </h2>
             <p class="mt-2 text-sm text-muted-foreground">
-                Handovers assigned to your signed-in account will appear here.
+                {{
+                    view === 'pending'
+                        ? 'New handovers sent to you will appear here. Select “All statuses” to see past handovers.'
+                        : 'Handovers sent to you will appear here.'
+                }}
             </p>
         </section>
-        <ul v-else class="grid gap-4" aria-label="Your handovers">
+        <ul
+            v-else
+            class="grid grid-cols-1 gap-4 xl:grid-cols-2"
+            aria-label="Your handovers"
+        >
             <li
                 v-for="handover in handovers.data"
                 :key="handover.id"
-                class="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                class="prism-panel prism-panel-body flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
                 <div class="min-w-0 space-y-2">
                     <span
-                        class="inline-flex rounded-md border bg-muted px-2 py-1 text-xs font-medium"
-                        >{{ statusLabels[handover.status] }}</span
+                        class="prism-pill"
+                        :class="statusClasses[handover.status]"
+                        >{{ statusLabel(handover.status) }}</span
                     >
-                    <h2 class="font-semibold break-words">
+                    <h2 class="font-semibold wrap-break-word">
                         {{ handover.asset_name ?? 'Asset' }}
                     </h2>
-                    <p class="text-sm break-words text-muted-foreground">
-                        {{ handover.tag_code ?? 'No tag' }} · From
+                    <p class="text-sm wrap-break-word text-muted-foreground">
+                        {{ handover.tag_code ?? 'No asset tag' }} · From
                         {{ handover.from_name ?? 'Property office' }}
                     </p>
-                    <p class="text-xs text-muted-foreground">
+                    <p class="text-xs text-muted-foreground tabular-nums">
                         Handover #{{ handover.id }} ·
-                        {{
-                            new Date(handover.initiated_at).toLocaleDateString()
-                        }}
+                        {{ formatDisplayDate(handover.initiated_at) }}
                     </p>
                 </div>
                 <Form
@@ -122,9 +133,9 @@ const statusLabels = {
                     <Button
                         type="submit"
                         :disabled="processing"
-                        class="min-h-11 w-full sm:w-auto"
+                        class="w-full sm:w-auto"
                         >{{
-                            processing ? 'Opening review…' : 'Review and Accept'
+                            processing ? 'Opening…' : 'Review and accept'
                         }}</Button
                     >
                 </Form>
@@ -132,7 +143,7 @@ const statusLabels = {
                     v-else-if="handover.status === 'verified'"
                     as-child
                     variant="outline"
-                    class="min-h-11 shrink-0"
+                    class="shrink-0"
                 >
                     <a :href="receipt(handover.id).url"
                         >Download receipt (PDF)</a
@@ -141,5 +152,5 @@ const statusLabels = {
             </li>
         </ul>
         <AdminPagination :links="handovers.links" />
-    </main>
+    </div>
 </template>

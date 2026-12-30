@@ -359,7 +359,7 @@ describe('Notification delivery channels', function () {
         expect($handover->toArray($user))->toMatchArray([
             'category' => 'handover',
             'severity' => 'info',
-            'message' => 'An internal asset handover is awaiting your review. Sign in and open My Pending Handovers; email delivery may be delayed.',
+            'message' => 'An asset handover is waiting for your review. Open My handovers to review it. The email may be delayed.',
             'url' => route('inventory.handover.mine'),
         ]);
         expect(json_encode($handover->toArray($user), JSON_THROW_ON_ERROR))->not->toContain('verification-token');

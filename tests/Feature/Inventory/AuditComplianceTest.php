@@ -106,6 +106,6 @@ test('handover receipt view states internal accountability wording', function ()
         ]),
     ])->render();
 
-    expect($html)->toContain('For internal accountability only.');
+    expect($html)->toContain('For internal responsibility only.');
     expect($html)->toContain('does not replace external legal contracts');
 });

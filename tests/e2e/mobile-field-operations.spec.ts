@@ -16,17 +16,17 @@ test.describe('Mobile Field Operations', () => {
         await expect(page.getByTestId('receiving-page')).toBeVisible();
 
         await page
-            .getByRole('button', { name: 'Batch delivery', exact: true })
+            .getByRole('button', { name: 'Multiple items', exact: true })
             .click();
         await expect(
             page.getByTestId('receiving-batch-mobile-lines'),
         ).toBeVisible();
         await expect(
-            page.getByRole('button', { name: 'Batch scan tags' }).first(),
+            page.getByRole('button', { name: 'Scan asset tags' }).first(),
         ).toBeVisible();
 
-        await page.getByRole('button', { name: 'Add Delivery Line' }).click();
-        await expect(page.getByText('Batch line 2')).toBeVisible();
+        await page.getByRole('button', { name: 'Add item' }).click();
+        await expect(page.getByText('Item 2')).toBeVisible();
     });
 
     test('bookings puts the request form first on mobile and keeps scanner access visible', async ({
@@ -36,9 +36,7 @@ test.describe('Mobile Field Operations', () => {
 
         await page.goto('/inventory/bookings');
         await expect(page.getByTestId('bookings-page')).toBeVisible();
-        await expect(
-            page.getByText('New booking request').first(),
-        ).toBeVisible();
+        await expect(page.getByText('New booking').first()).toBeVisible();
         await expect(page.getByTestId('booking-scan-button')).toBeVisible();
         await expect(
             page
@@ -84,7 +82,7 @@ test.describe('Mobile Field Operations', () => {
         await page.getByTestId('booking-scan-button').click();
         await expect(
             page.getByText(
-                'Camera access was blocked. Allow camera permission or enter the code manually.',
+                'Camera access is blocked. Allow camera access in your browser settings, or enter the code yourself.',
             ),
         ).toBeVisible();
         await expect(page.getByTestId('booking-asset-select')).toBeVisible();
@@ -121,7 +119,7 @@ test.describe('Mobile Field Operations', () => {
         await page.getByTestId('booking-scan-button').click();
         await expect(
             page.getByText(
-                'No camera was found on this device. Enter the code manually.',
+                "We couldn't find a camera on this device. Please enter the code yourself.",
             ),
         ).toBeVisible();
         await page.getByRole('button', { name: 'Close' }).first().click();
@@ -134,7 +132,7 @@ test.describe('Mobile Field Operations', () => {
         await page.getByTestId('booking-scan-button').click();
         await expect(
             page.getByText(
-                'The camera is unavailable or already in use by another app. Close the other app and retry, or enter the code manually.',
+                "We couldn't use the camera. Close any other app that may be using it and try again, or enter the code yourself.",
             ),
         ).toBeVisible();
         await expect(page.getByTestId('booking-asset-select')).toBeVisible();
@@ -157,7 +155,7 @@ test.describe('Mobile Field Operations', () => {
         await expect(page.getByText('Camera not supported')).toBeVisible();
         await expect(
             page.getByText(
-                'This browser does not support camera scanning. Enter the code manually.',
+                "This browser can't scan with the camera. Please enter the code yourself.",
             ),
         ).toBeVisible();
         await expect(page.getByTestId('booking-asset-select')).toBeVisible();
@@ -179,7 +177,7 @@ test.describe('Mobile Field Operations', () => {
         await page.getByTestId('booking-scan-button').click();
         await expect(
             page.getByText(
-                'Camera scanning requires a secure HTTPS connection. Enter the code manually.',
+                'Scanning with the camera needs a secure (HTTPS) connection. Please enter the code yourself.',
             ),
         ).toBeVisible();
         await expect(page.getByTestId('booking-asset-select')).toBeVisible();

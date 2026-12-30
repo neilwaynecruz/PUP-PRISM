@@ -185,7 +185,7 @@ test('requisition issuance prevents issuing expired lots to university personnel
             requisition: $requisition,
             linePayloads: [['id' => $line->id, 'qty_to_issue' => 8]],
         );
-    })->toThrow(RuntimeException::class, 'Expired lots cannot be issued');
+    })->toThrow(RuntimeException::class, 'Expired batches cannot be released');
 
     // Both lots remain untouched
     $expiredLot->refresh();

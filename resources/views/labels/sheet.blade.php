@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>{{ $title ?? 'PRISM Product Labels' }}</title>
+    <title>{{ $title ?? 'PRISM product labels' }}</title>
     <style>
         @page {
             margin: {{ $margin_mm ?? 8 }}mm;
@@ -14,8 +14,8 @@
             padding: 0;
         }
         body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            color: #111827;
+            font-family: "DejaVu Sans", sans-serif;
+            color: #1c1716;
             background: #ffffff;
             font-size: 8pt;
             line-height: 1.15;
@@ -60,23 +60,23 @@
             vertical-align: middle;
         }
         .sku-code {
-            font-family: "Courier New", Courier, monospace;
+            font-family: "DejaVu Sans Mono", monospace;
             font-size: 6.5pt;
             font-weight: 600;
-            color: #1e293b;
-            letter-spacing: 0.5pt;
+            color: #1c1716;
+            letter-spacing: 0.4pt;
             line-height: 1.1;
         }
         .category-name {
             font-size: 5.5pt;
-            color: #64748b;
+            color: #5f5550;
             margin-top: 0.5mm;
             text-transform: uppercase;
             line-height: 1.1;
         }
         .brand-footer {
             font-size: 5pt;
-            color: #880000;
+            color: #6f142f;
             font-weight: bold;
             letter-spacing: 0.8pt;
             margin-top: 0.5mm;
@@ -104,7 +104,7 @@
                                         <img src="data:image/svg+xml;base64,{{ $cell['qr_base64'] }}"
                                              width="{{ $qr_size_px }}"
                                              height="{{ $qr_size_px }}"
-                                             alt="QR Code for {{ $cell['sku'] }}" />
+                                             alt="QR code for {{ $cell['sku'] }}" />
                                     </div>
 
                                     @if ($show_sku)
@@ -115,7 +115,7 @@
                                         <div class="category-name">{{ $cell['category'] }}</div>
                                     @endif
 
-                                    <div class="brand-footer">PRISM</div>
+                                    <div class="brand-footer">PRISM · PUP SAN JUAN</div>
                                 </td>
                             @else
                                 <td class="label-cell" style="border: none; background: transparent; width: {{ $col_width_pct }}%;"></td>

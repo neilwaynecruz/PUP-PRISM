@@ -2,6 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { RotateCcw } from 'lucide-vue-next';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import { trash as inventoryTrash } from '@/routes/inventory';
 
 export type RecentlyDeletedItem = {
@@ -21,18 +22,28 @@ function deletedBadgeClass(type: string): string {
     const value = type.toLowerCase();
 
     if (value === 'product') {
-        return 'border-sky-500/20 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+        return 'border-status-info/25 bg-status-info/10 text-status-info';
     }
 
     if (value === 'booking') {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
     }
 
     if (value === 'requisition') {
-        return 'border-primary/20 bg-primary/10 text-primary';
+        return 'border-primary/25 bg-primary/10 text-primary';
     }
 
-    return 'border-slate-500/20 bg-slate-500/10 text-slate-700 dark:text-slate-300';
+    return 'border-border bg-muted/60 text-muted-foreground';
+}
+
+function deletedTypeLabel(type: string): string {
+    return type.toLowerCase() === 'requisition' ? 'Request' : statusLabel(type);
+}
+
+function deletedName(item: RecentlyDeletedItem): string {
+    return item.type.toLowerCase() === 'requisition'
+        ? item.name.replace(/^Requisition #/, 'Request #')
+        : item.name;
 }
 
 function restoreItem(url: string): void {
@@ -41,48 +52,50 @@ function restoreItem(url: string): void {
 </script>
 
 <template>
-    <div class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
-        <div class="mb-4 flex items-center justify-between">
-            <div class="flex items-center gap-2">
-                <div
-                    class="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-500/15 text-slate-600 ring-1 ring-slate-500/20 dark:text-slate-300"
-                >
-                    <RotateCcw class="h-4 w-4" />
+    <div class="prism-panel prism-panel-body">
+        <div
+            class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="prism-icon-box text-muted-foreground">
+                    <RotateCcw aria-hidden="true" class="h-4 w-4" />
                 </div>
-                <div>
-                    <div class="text-sm font-semibold tracking-tight">
-                        Recently Deleted
-                    </div>
+                <div class="min-w-0">
+                    <div class="prism-section-title">Recently deleted</div>
                     <div class="text-xs text-muted-foreground">
-                        Recoverable inventory records
+                        Records you can still restore
                     </div>
                 </div>
+                <span
+                    class="prism-pill bg-muted/60 font-mono font-semibold text-muted-foreground"
+                >
+                    {{ items.length }}
+                </span>
             </div>
-            <Button
-                variant="ghost"
-                size="sm"
-                as-child
-                class="rounded-xl border border-slate-500/20 bg-slate-500/10 text-slate-700 hover:bg-slate-500/15 dark:text-slate-200"
-            >
-                <Link :href="inventoryTrash()">View Trash</Link>
+            <Button variant="outline" size="sm" as-child>
+                <Link :href="inventoryTrash()">View trash</Link>
             </Button>
         </div>
-        <ul class="space-y-2 text-sm">
+        <ul
+            class="scrollbar-thin grid max-h-96 grid-cols-1 gap-2 overflow-y-auto overscroll-contain pr-1.5 text-sm sm:max-h-72 xl:grid-cols-2"
+        >
             <li
                 v-for="item in items"
                 :key="`${item.type}-${item.id}`"
-                class="flex items-center justify-between gap-3 rounded-2xl border border-border/40 bg-background/50 p-3 transition-colors hover:border-slate-500/25 hover:bg-slate-500/5"
+                class="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25 sm:flex-row sm:items-center sm:justify-between"
             >
-                <div class="flex items-center gap-3">
+                <div
+                    class="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+                >
                     <span
-                        class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase"
+                        class="prism-pill font-semibold"
                         :class="deletedBadgeClass(item.type)"
                     >
-                        {{ item.type }}
+                        {{ deletedTypeLabel(item.type) }}
                     </span>
-                    <div>
-                        <div class="font-medium">{{ item.name }}</div>
-                        <div class="text-xs text-muted-foreground">
+                    <div class="min-w-0 wrap-break-word">
+                        <div class="font-medium">{{ deletedName(item) }}</div>
+                        <div class="text-xs text-muted-foreground tabular-nums">
                             <template
                                 v-if="
                                     item.deleted_by &&
@@ -98,7 +111,7 @@ function restoreItem(url: string): void {
                 <Button
                     variant="ghost"
                     size="sm"
-                    class="h-8 rounded-xl border border-emerald-500/20 bg-emerald-500/10 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-300"
+                    class="border border-status-success/30 bg-status-success/10 font-semibold text-status-success hover:bg-status-success/15 hover:text-status-success dark:hover:bg-status-success/15"
                     @click="restoreItem(item.restore_url)"
                 >
                     Restore

@@ -50,7 +50,7 @@ class RequisitionWorkflowService
             foreach ($linesInput as $index => $line) {
                 if (! $productsBySku->has($line['sku'])) {
                     throw ValidationException::withMessages([
-                        "lines.{$index}.sku" => 'This product is no longer available for requisitions. Choose another product.',
+                        "lines.{$index}.sku" => 'This product is no longer available to request. Select another product.',
                     ]);
                 }
             }
@@ -154,7 +154,7 @@ class RequisitionWorkflowService
             $locked = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
             if ($actor->id === $locked->requester_id) {
-                abort(403, __('You cannot approve your own requisition.'));
+                abort(403, __('You cannot approve your own request.'));
             }
 
             if ($locked->status !== RequisitionStatus::Submitted) {
@@ -198,7 +198,7 @@ class RequisitionWorkflowService
             $locked = Requisition::query()->whereKey($requisition->id)->lockForUpdate()->firstOrFail();
 
             if ($actor->id === $locked->requester_id) {
-                abort(403, __('You cannot reject your own requisition.'));
+                abort(403, __('You cannot reject your own request.'));
             }
 
             if ($locked->status !== RequisitionStatus::Submitted) {

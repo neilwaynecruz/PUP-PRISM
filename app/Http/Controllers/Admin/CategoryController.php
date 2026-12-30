@@ -64,7 +64,7 @@ class CategoryController extends Controller
 
         AuditLogService::logCreated($category, "Category {$category->name} created.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Category created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Category added.')]);
 
         return to_route('admin.categories.edit', $category);
     }
@@ -82,9 +82,9 @@ class CategoryController extends Controller
                 'is_active' => (bool) $category->is_active,
             ],
             'usage' => $this->usage->presentCounts($counts),
-            'impactWarnings' => $this->usage->referenceWarnings($category),
+            'impactWarnings' => $this->usage->referenceWarnings($category, $counts),
             'can' => [
-                'delete' => $this->usage->canDeleteReference($category),
+                'delete' => $this->usage->canDeleteReference($category, $counts),
                 'deactivate' => $category->is_active,
             ],
         ]);
@@ -109,7 +109,7 @@ class CategoryController extends Controller
         if (! $this->usage->canDeleteReference($category)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('This category is used by products. Deactivate it instead.'),
+                'message' => __('Products use this category, so you cannot delete it. Deactivate it instead.'),
             ]);
 
             return back();

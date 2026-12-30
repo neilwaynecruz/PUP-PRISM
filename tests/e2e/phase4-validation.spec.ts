@@ -48,7 +48,11 @@ async function loginAsAdmin(
 async function confirmModalAction(page: Page): Promise<void> {
     const dialog = page.getByRole('dialog').last();
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /^Confirm/ }).click();
+    await dialog
+        .getByRole('button', {
+            name: /^(Submit for review|Apply differences|Complete count|Schedule|Start work|Mark as completed|Approve)$/,
+        })
+        .click();
     await expect(dialog).toBeHidden();
 }
 
@@ -64,14 +68,14 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
         await expect(
             page.getByRole('heading', {
                 level: 1,
-                name: 'Physical inventory counts',
+                name: 'Physical counts',
             }),
         ).toBeVisible();
 
         await page
-            .getByLabel('Scope or area')
+            .getByLabel('Count name or area')
             .fill('Central supply stockroom quarterly count');
-        await page.getByLabel('Assigned counter').selectOption({
+        await page.getByLabel('Assigned to').selectOption({
             label: 'Adrian Mercado',
         });
         await page
@@ -79,9 +83,7 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             .filter({ hasText: 'Multipurpose Copy Paper, A4, 80 gsm' })
             .getByRole('checkbox')
             .check();
-        await page
-            .getByRole('button', { name: 'Create Count Session' })
-            .click();
+        await page.getByRole('button', { name: 'Start count' }).click();
         await page.waitForURL(/\/inventory\/counts\/\d+$/);
 
         const line = page
@@ -95,25 +97,25 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
 
         expect(snapshot).toMatch(/^\d+$/);
         await line.getByLabel('Counted quantity').fill(snapshot!);
-        await line.getByRole('button', { name: 'Save Count' }).click();
+        await line.getByRole('button', { name: 'Save count' }).click();
         await expect(line.locator('dd').nth(2)).toHaveText(snapshot!);
 
-        await page.getByRole('button', { name: 'Submit for Review' }).click();
+        await page.getByRole('button', { name: 'Submit for review' }).click();
         await confirmModalAction(page);
         await expect(
-            page.getByLabel('Count session summary').getByText('Submitted'),
+            page.getByLabel('Count summary').getByText('Submitted'),
         ).toBeVisible();
         await page
-            .getByRole('button', { name: 'Post Approved Differences' })
+            .getByRole('button', { name: 'Apply approved differences' })
             .click();
         await confirmModalAction(page);
         await expect(
-            page.getByLabel('Count session summary').getByText('Approved'),
+            page.getByLabel('Count summary').getByText('Approved'),
         ).toBeVisible();
-        await page.getByRole('button', { name: 'Complete Session' }).click();
+        await page.getByRole('button', { name: 'Complete count' }).click();
         await confirmModalAction(page);
         await expect(
-            page.getByLabel('Count session summary').getByText('Completed'),
+            page.getByLabel('Count summary').getByText('Completed'),
         ).toBeVisible();
 
         expect(browserErrors).toEqual([]);
@@ -129,7 +131,7 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
         await page.goto('/admin/locations');
         await page.getByLabel('Location code').fill(locationCode);
         await page.getByLabel('Name').fill(locationName);
-        await page.getByRole('button', { name: 'Create Location' }).click();
+        await page.getByRole('button', { name: 'Add location' }).click();
         await expect(
             page.getByText(locationName, { exact: true }),
         ).toBeVisible();
@@ -147,13 +149,13 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
         const tomorrowDate = tomorrow.toISOString().slice(0, 10);
         const issue = 'Phase 4 validation inspection';
 
-        await page.getByLabel('Reported issue').fill(issue);
+        await page.getByLabel('Issue or work needed').fill(issue);
         await page
-            .getByLabel('Scheduled service date')
+            .getByLabel('Scheduled date (optional)')
             .first()
             .fill(tomorrowDate);
         await page
-            .getByRole('button', { name: 'Create Maintenance Request' })
+            .getByRole('button', { name: 'Submit maintenance request' })
             .click();
 
         let maintenance = page
@@ -168,20 +170,20 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             .filter({ hasText: issue })
             .first();
         await expect(maintenance).toContainText('Scheduled');
-        await maintenance.getByRole('button', { name: 'Start Work' }).click();
+        await maintenance.getByRole('button', { name: 'Start work' }).click();
         await confirmModalAction(page);
         maintenance = page
             .locator('article')
             .filter({ hasText: issue })
             .first();
-        await expect(maintenance).toContainText('In Progress');
+        await expect(maintenance).toContainText('In progress');
         await maintenance.getByText('Service details', { exact: true }).click();
         await maintenance
             .getByLabel('Findings')
             .fill('Inspection completed; no additional defect found.');
         await maintenance.getByLabel('Repair cost').fill('125.50');
         await maintenance
-            .getByRole('button', { name: 'Mark Completed' })
+            .getByRole('button', { name: 'Mark as completed' })
             .click();
         await confirmModalAction(page);
         maintenance = page
@@ -201,7 +203,7 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             mimeType: 'application/pdf',
             buffer: Buffer.from('%PDF-1.4\n% Phase 4 validation\n%%EOF'),
         });
-        await page.getByRole('button', { name: 'Upload Document' }).click();
+        await page.getByRole('button', { name: 'Upload document' }).click();
         const documentCard = page
             .locator('article')
             .filter({ hasText: documentTitle })
@@ -222,14 +224,14 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             'application/pdf',
         );
 
-        await page.getByLabel('Destination').selectOption({
+        await page.getByLabel('New location').selectOption({
             label: `${locationCode} — ${locationName}`,
         });
         await page
             .getByPlaceholder('Why is this asset moving?')
             .fill('Move the asset to its validated operating room.');
         await page
-            .getByRole('button', { name: 'Submit Transfer Request' })
+            .getByRole('button', { name: 'Submit transfer request' })
             .click();
         let transfer = page
             .locator('article')
@@ -252,18 +254,20 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             redirectTo: assetUrl,
         });
         await page
-            .getByText('Propose a lifecycle or condition change', {
+            .getByText('Request a change', {
                 exact: true,
             })
             .click();
         await page.getByLabel('Change type').selectOption('retirement');
         await page.getByLabel('Method').fill('Administrative retirement');
-        await page.getByLabel('Supporting reference').fill('P4-E2E-RETIREMENT');
+        await page
+            .getByLabel('Supporting document (optional)')
+            .fill('P4-E2E-RETIREMENT');
         await page
             .getByLabel('Reason')
             .last()
             .fill('The asset completed its supported service life.');
-        await page.getByRole('button', { name: 'Submit for Approval' }).click();
+        await page.getByRole('button', { name: 'Submit for approval' }).click();
         await expect(
             page
                 .locator('article')
@@ -290,18 +294,20 @@ test.describe.serial('Phase 4 inventory and asset validation', () => {
             redirectTo: assetUrl,
         });
         await page
-            .getByText('Propose a lifecycle or condition change', {
+            .getByText('Request a change', {
                 exact: true,
             })
             .click();
         await expect(page.getByLabel('Change type')).toHaveValue('disposal');
         await page.getByLabel('Method').fill('Authorized disposal');
-        await page.getByLabel('Supporting reference').fill('P4-E2E-DISPOSAL');
+        await page
+            .getByLabel('Supporting document (optional)')
+            .fill('P4-E2E-DISPOSAL');
         await page
             .getByLabel('Reason')
             .last()
             .fill('Dispose of the retired asset under the recorded approval.');
-        await page.getByRole('button', { name: 'Submit for Approval' }).click();
+        await page.getByRole('button', { name: 'Submit for approval' }).click();
         await expect(
             page
                 .locator('article')

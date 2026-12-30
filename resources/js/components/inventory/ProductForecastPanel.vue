@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { BadgeAlert, Radar, ShieldCheck, Sparkles } from 'lucide-vue-next';
+import { BadgeAlert, ShieldCheck, TrendingUp } from 'lucide-vue-next';
 import { computed } from 'vue';
 import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 
 type ForecastPoint = {
     date: string;
@@ -118,10 +119,10 @@ const forecastDividerX = computed(() => {
 
 function formatDate(value: string | null): string {
     if (!value) {
-        return 'Not projected';
+        return 'No estimate';
     }
 
-    return formatDisplayDate(value, 'Not projected');
+    return formatDisplayDate(value, 'No estimate');
 }
 
 function formatDateTime(value: string): string {
@@ -135,191 +136,224 @@ function formatDateTime(value: string): string {
     });
 }
 
+function formatDays(days: number): string {
+    return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 function methodLabel(method: string): string {
     const labels: Record<string, string> = {
-        moving_average: 'Moving average',
-        exponential_smoothing: 'Exponential smoothing',
-        seasonal: 'Seasonal pattern',
+        moving_average: 'Simple average',
+        exponential_smoothing: 'Recent trend',
+        seasonal: 'Weekly pattern',
     };
 
-    return labels[method] ?? method;
+    return labels[method] ?? statusLabel(method);
 }
 </script>
 
 <template>
-    <section
-        class="overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm"
-    >
-        <div
-            class="border-b border-border/50 bg-linear-to-r from-sky-500/10 via-primary/8 to-transparent px-5 py-4"
-        >
+    <section class="prism-panel overflow-hidden">
+        <div class="border-b border-border bg-muted/25 p-4 sm:px-6 sm:py-5">
             <div
                 class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"
             >
-                <div>
-                    <div
-                        class="flex items-center gap-2 text-xs font-semibold tracking-[0.24em] text-primary/80 uppercase"
-                    >
-                        <Radar class="h-3.5 w-3.5" />
-                        Demand Forecast
-                    </div>
-                    <h2 class="mt-2 font-display text-xl font-semibold">
-                        Forward-looking consumption signal
+                <div class="min-w-0">
+                    <h2 class="font-display text-xl font-semibold">
+                        Usage forecast
                     </h2>
                     <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
-                        This panel translates recent issuance history into a
-                        short-term stockout forecast and reorder target.
+                        PRISM uses recent releases to estimate when this supply
+                        may run out and how much to order.
                     </p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
+                <div
+                    v-if="forecast"
+                    class="flex flex-wrap items-center gap-2 lg:shrink-0"
+                >
                     <span
-                        class="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-xs font-medium text-muted-foreground"
+                        class="prism-pill border-border bg-card text-muted-foreground"
                     >
                         {{
-                            forecast?.source === 'live'
+                            forecast.source === 'live'
                                 ? 'Live preview'
-                                : 'Daily snapshot'
+                                : 'Saved daily forecast'
                         }}
                     </span>
                     <span
-                        class="rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-medium text-primary"
+                        class="prism-pill border-primary/25 bg-primary/10 text-primary"
                     >
-                        {{ methodLabel(forecast?.method ?? '') }}
+                        Method: {{ methodLabel(forecast.method) }}
                     </span>
                 </div>
             </div>
         </div>
 
-        <div v-if="!forecast" class="px-5 py-8 text-sm text-muted-foreground">
-            No forecast is available for this product yet.
+        <div
+            v-if="!forecast"
+            class="px-4 py-8 text-center text-sm text-muted-foreground sm:px-6"
+        >
+            <p class="font-semibold text-foreground">No forecast yet</p>
+            <p class="mt-1">
+                A forecast will appear here once this supply has enough usage
+                history.
+            </p>
         </div>
 
-        <div v-else class="px-5 py-5">
+        <div v-else class="prism-panel-body flex flex-col gap-5">
             <div
                 v-if="!forecast.has_sufficient_history"
-                class="mb-5 rounded-2xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-800 dark:text-amber-200"
+                class="rounded-xl border border-status-warning/30 bg-status-warning/10 px-4 py-3 text-sm text-foreground"
             >
-                The model is still warming up. Recent issuance history is thin,
-                so treat this forecast as directional guidance rather than a
-                final reorder decision.
+                There is not enough usage history for a reliable forecast yet.
+                Use these figures as a rough guide when you decide what to
+                order.
             </div>
 
-            <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div
-                    class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                    class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                 >
                     <div
-                        class="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-muted-foreground uppercase"
+                        class="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground"
                     >
-                        Avg daily demand
-                        <Sparkles class="h-4 w-4 text-primary" />
+                        Daily usage
+                        <TrendingUp
+                            aria-hidden="true"
+                            class="size-4 shrink-0 text-primary"
+                        />
                     </div>
-                    <div class="mt-2 font-display text-3xl font-semibold">
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold tabular-nums"
+                    >
                         {{ forecast.predicted_daily_consumption.toFixed(2) }}
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        Based on {{ forecast.history_window_days }} days of
-                        history
+                        Based on {{ formatDays(forecast.history_window_days) }}
+                        of history
                     </div>
                 </div>
 
                 <div
-                    class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                    class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                 >
                     <div
-                        class="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-muted-foreground uppercase"
+                        class="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground"
                     >
-                        Stockout horizon
-                        <BadgeAlert class="h-4 w-4 text-rose-500" />
+                        Days of stock left
+                        <BadgeAlert
+                            aria-hidden="true"
+                            class="size-4 shrink-0 text-status-danger"
+                        />
                     </div>
-                    <div class="mt-2 font-display text-3xl font-semibold">
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold tabular-nums"
+                    >
                         {{
                             forecast.predicted_days_until_stockout === null
-                                ? '--'
+                                ? '—'
                                 : forecast.predicted_days_until_stockout
                         }}
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
                         {{
                             forecast.predicted_stockout_date
-                                ? `Projected around ${formatDate(forecast.predicted_stockout_date)}`
-                                : 'No stockout date projected'
+                                ? `May run out around ${formatDate(forecast.predicted_stockout_date)}`
+                                : 'No estimate available'
                         }}
                     </div>
                 </div>
 
                 <div
-                    class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                    class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                 >
                     <div
-                        class="flex items-center justify-between text-[11px] font-semibold tracking-[0.22em] text-muted-foreground uppercase"
+                        class="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground"
                     >
-                        Suggested reorder
-                        <ShieldCheck class="h-4 w-4 text-emerald-500" />
+                        Quantity to order
+                        <ShieldCheck
+                            aria-hidden="true"
+                            class="size-4 shrink-0 text-status-success"
+                        />
                     </div>
-                    <div class="mt-2 font-display text-3xl font-semibold">
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold tabular-nums"
+                    >
                         {{ forecast.recommended_reorder_qty }}
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        Covers lead time plus safety stock
+                        Covers delivery time and reserve stock
                     </div>
                 </div>
 
                 <div
-                    class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                    class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                 >
-                    <div
-                        class="text-[11px] font-semibold tracking-[0.22em] text-muted-foreground uppercase"
-                    >
+                    <div class="text-sm font-medium text-muted-foreground">
                         Confidence
                     </div>
-                    <div class="mt-2 font-display text-3xl font-semibold">
-                        {{ forecast.confidence_score?.toFixed(0) ?? '0' }}%
+                    <div
+                        class="mt-2 font-display text-3xl font-semibold tabular-nums"
+                    >
+                        {{
+                            forecast.confidence_score === null ||
+                            forecast.confidence_score === undefined
+                                ? '—'
+                                : `${forecast.confidence_score.toFixed(0)}%`
+                        }}
                     </div>
                     <div class="mt-1 text-xs text-muted-foreground">
-                        Generated {{ formatDateTime(forecast.generated_at) }}
+                        Updated {{ formatDateTime(forecast.generated_at) }}
                     </div>
                 </div>
             </div>
 
-            <div class="mt-5 grid gap-4 xl:grid-cols-[1.25fr_0.75fr]">
+            <div
+                class="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]"
+            >
                 <div
-                    class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                    class="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-background/50 p-4"
                 >
-                    <div class="mb-4 flex items-center justify-between gap-3">
-                        <div>
-                            <div class="text-sm font-semibold tracking-tight">
-                                Recent demand vs forecast
+                    <div
+                        class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+                    >
+                        <div class="min-w-0">
+                            <div class="prism-section-title">
+                                Past and expected usage
                             </div>
-                            <div class="text-xs text-muted-foreground">
-                                Last 21 history points and next 14 forecast days
+                            <div class="mt-1 text-xs text-muted-foreground">
+                                The last 21 days and the next 14 days
                             </div>
                         </div>
                         <div
-                            class="flex items-center gap-3 text-xs text-muted-foreground"
+                            class="flex shrink-0 flex-wrap items-center gap-3 text-xs text-muted-foreground"
                         >
                             <span class="inline-flex items-center gap-1.5">
                                 <span
-                                    class="h-2 w-2 rounded-full bg-slate-400"
+                                    aria-hidden="true"
+                                    class="size-2 rounded-full bg-muted-foreground"
                                 />
-                                History
+                                Past usage
                             </span>
                             <span class="inline-flex items-center gap-1.5">
-                                <span class="h-2 w-2 rounded-full bg-primary" />
-                                Forecast
+                                <span
+                                    aria-hidden="true"
+                                    class="size-2 rounded-full bg-primary"
+                                />
+                                Expected usage
                             </span>
                         </div>
                     </div>
 
                     <div
-                        class="overflow-hidden rounded-xl border border-border/40 bg-card/80 p-3"
+                        class="relative w-full min-w-0 overflow-hidden rounded-lg border border-border bg-card p-3"
                     >
                         <svg
                             :viewBox="`0 0 ${chartWidth} ${chartHeight}`"
-                            class="h-52 w-full"
+                            preserveAspectRatio="none"
+                            class="block h-44 w-full sm:h-52 xl:h-60"
                             role="img"
-                            aria-label="Demand forecast chart"
+                            aria-label="Chart of past and expected usage"
                         >
                             <line
                                 v-for="guide in [0.25, 0.5, 0.75]"
@@ -335,8 +369,9 @@ function methodLabel(method: string): string {
                                     (chartHeight - chartPadding * 2) * guide
                                 "
                                 stroke="currentColor"
-                                class="text-border/50"
+                                class="text-border"
                                 stroke-dasharray="4 6"
+                                vector-effect="non-scaling-stroke"
                             />
 
                             <line
@@ -348,6 +383,7 @@ function methodLabel(method: string): string {
                                 stroke="currentColor"
                                 class="text-primary/50"
                                 stroke-dasharray="6 4"
+                                vector-effect="non-scaling-stroke"
                             />
 
                             <polyline
@@ -355,10 +391,11 @@ function methodLabel(method: string): string {
                                 :points="historyLine"
                                 fill="none"
                                 stroke="currentColor"
-                                stroke-width="3"
-                                class="text-slate-400"
+                                stroke-width="2.5"
+                                class="text-muted-foreground"
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
+                                vector-effect="non-scaling-stroke"
                             />
 
                             <polyline
@@ -366,80 +403,90 @@ function methodLabel(method: string): string {
                                 :points="forecastLine"
                                 fill="none"
                                 stroke="currentColor"
-                                stroke-width="3.5"
+                                stroke-width="3"
                                 class="text-primary"
                                 stroke-linecap="round"
                                 stroke-linejoin="round"
+                                vector-effect="non-scaling-stroke"
                             />
                         </svg>
                     </div>
                 </div>
 
-                <div class="grid gap-4">
+                <div
+                    class="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-1"
+                >
                     <div
-                        class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                        class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                     >
-                        <div class="text-sm font-semibold tracking-tight">
-                            Inventory posture
-                        </div>
-                        <div class="mt-4 grid gap-3 text-sm">
+                        <div class="prism-section-title">Stock summary</div>
+                        <div class="mt-4 grid grid-cols-1 gap-3 text-sm">
                             <div
                                 class="flex items-center justify-between gap-3"
                             >
-                                <span class="text-muted-foreground"
-                                    >On hand</span
+                                <span class="min-w-0 text-muted-foreground"
+                                    >In stock</span
                                 >
-                                <span class="font-semibold">
+                                <span
+                                    class="shrink-0 text-right font-semibold tabular-nums"
+                                >
                                     {{ forecast.current_on_hand_qty }}
                                 </span>
                             </div>
                             <div
                                 class="flex items-center justify-between gap-3"
                             >
-                                <span class="text-muted-foreground"
-                                    >Reorder point</span
+                                <span class="min-w-0 text-muted-foreground"
+                                    >Reorder level</span
                                 >
-                                <span class="font-semibold">
+                                <span
+                                    class="shrink-0 text-right font-semibold tabular-nums"
+                                >
                                     {{ forecast.reorder_point_qty }}
                                 </span>
                             </div>
                             <div
                                 class="flex items-center justify-between gap-3"
                             >
-                                <span class="text-muted-foreground"
-                                    >Lead time buffer</span
+                                <span class="min-w-0 text-muted-foreground"
+                                    >Delivery time</span
                                 >
-                                <span class="font-semibold">
-                                    {{ forecast.lead_time_days }} days
+                                <span
+                                    class="shrink-0 text-right font-semibold tabular-nums"
+                                >
+                                    {{ formatDays(forecast.lead_time_days) }}
                                 </span>
                             </div>
                             <div
                                 class="flex items-center justify-between gap-3"
                             >
-                                <span class="text-muted-foreground"
-                                    >Safety stock</span
+                                <span class="min-w-0 text-muted-foreground"
+                                    >Reserve stock</span
                                 >
-                                <span class="font-semibold">
-                                    {{ forecast.safety_stock_days }} days
+                                <span
+                                    class="shrink-0 text-right font-semibold tabular-nums"
+                                >
+                                    {{ formatDays(forecast.safety_stock_days) }}
                                 </span>
                             </div>
                         </div>
                     </div>
 
                     <div
-                        class="rounded-2xl border border-border/50 bg-background/70 p-4"
+                        class="min-w-0 rounded-xl border border-border bg-background/50 p-4"
                     >
-                        <div class="text-sm font-semibold tracking-tight">
-                            Analyst note
-                        </div>
+                        <div class="prism-section-title">Recommendation</div>
                         <p class="mt-3 text-sm leading-6 text-muted-foreground">
                             {{
                                 forecast.predicted_days_until_stockout !==
                                     null &&
                                 forecast.predicted_days_until_stockout <=
                                     forecast.lead_time_days
-                                    ? 'Demand is projected to outrun current stock before the normal replenishment lead time closes. Prioritize this item in the next purchasing cycle.'
-                                    : 'Current stock still covers the projected lead time window, but the reorder target helps avoid a reactive stockout later in the month.'
+                                    ? 'This supply may run out before a new order arrives. Give it priority in your next purchase.'
+                                    : forecast.predicted_days_until_stockout ===
+                                        null
+                                      ? 'There is not enough usage data to estimate when this supply will run out. Check your stock before ordering.'
+                                      : 'You have enough stock to last through the usual delivery time. Ordering the suggested quantity helps you avoid running out later.'
                             }}
                         </p>
                     </div>

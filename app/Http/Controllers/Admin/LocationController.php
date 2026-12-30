@@ -20,14 +20,23 @@ class LocationController extends Controller
     {
         $this->authorize('viewAny', Location::class);
 
+        $locations = Location::query()
+            ->with(['department:id,name', 'parent:id,code,name'])
+            ->withCount(['assets', 'children'])
+            ->orderBy('name')
+            ->get();
+
         return Inertia::render('admin/Locations/Index', [
-            'locations' => Location::query()
-                ->with(['department:id,name', 'parent:id,code,name'])
-                ->withCount(['assets', 'children'])
-                ->orderBy('name')
-                ->get(),
+            'locations' => $locations,
             'departments' => Department::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'parentLocations' => Location::query()->where('is_active', true)->orderBy('name')->get(['id', 'code', 'name']),
+            'parentLocations' => $locations
+                ->where('is_active', true)
+                ->map(fn (Location $location): array => [
+                    'id' => $location->id,
+                    'code' => $location->code,
+                    'name' => $location->name,
+                ])
+                ->values(),
             'facilityGroups' => collect(FacilityGroup::cases())->map(fn (FacilityGroup $group) => [
                 'value' => $group->value,
                 'label' => $group->label(),
@@ -44,7 +53,7 @@ class LocationController extends Controller
     {
         $location = Location::create($request->validated());
         AuditLogService::logCreated($location);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The location has been created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Location added.')]);
 
         return back();
     }
@@ -54,7 +63,7 @@ class LocationController extends Controller
         $oldValues = $location->toArray();
         $location->update($request->validated());
         AuditLogService::logUpdated($location, $oldValues);
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The location has been updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Location updated.')]);
 
         return back();
     }
@@ -65,7 +74,7 @@ class LocationController extends Controller
         $oldValues = $location->toArray();
         $location->update(['is_active' => false]);
         AuditLogService::logUpdated($location, $oldValues, "Location {$location->code} deactivated.");
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The location has been deactivated. Existing history is preserved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Location deactivated. Its history is kept.')]);
 
         return back();
     }

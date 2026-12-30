@@ -77,7 +77,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['product_ids' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The physical count session has been created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Count created.')]);
 
         return to_route('inventory.counts.show', $session);
     }
@@ -128,7 +128,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['counted_qty' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The counted quantity has been saved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Counted quantity saved.')]);
 
         return back();
     }
@@ -143,7 +143,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['session' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The count is ready for review.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Count submitted for review.')]);
 
         return back();
     }
@@ -166,7 +166,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['review_status' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The discrepancy review has been saved.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Review saved.')]);
 
         return back();
     }
@@ -181,7 +181,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['session' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The reviewed stock adjustments have been posted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Count approved and differences applied.')]);
 
         return back();
     }
@@ -196,7 +196,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['session' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The physical count session is complete.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Count completed.')]);
 
         return back();
     }
@@ -211,7 +211,7 @@ class InventoryCountController extends Controller
             return back()->withErrors(['session' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The physical count session has been cancelled.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Count cancelled.')]);
 
         return back();
     }

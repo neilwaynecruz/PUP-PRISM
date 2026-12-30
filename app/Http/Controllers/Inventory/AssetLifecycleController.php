@@ -20,7 +20,7 @@ class AssetLifecycleController extends Controller
             return back()->withErrors(['event_type' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The lifecycle change has been submitted for approval.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset status change submitted for approval.')]);
 
         return back();
     }
@@ -33,7 +33,7 @@ class AssetLifecycleController extends Controller
             return back()->withErrors(['lifecycle' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The asset lifecycle has been updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset status updated.')]);
 
         return back();
     }
@@ -46,7 +46,7 @@ class AssetLifecycleController extends Controller
             return back()->withErrors(['lifecycle' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The lifecycle change has been rejected.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Asset status change rejected.')]);
 
         return back();
     }

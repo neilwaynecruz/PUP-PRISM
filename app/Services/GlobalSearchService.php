@@ -75,7 +75,7 @@ class GlobalSearchService
                 'type' => 'product',
                 'id' => $product->id,
                 'title' => $product->name,
-                'subtitle' => "{$product->sku} · {$product->type->value}",
+                'subtitle' => "{$product->sku} · {$product->type->label()}",
                 'url' => route('inventory.products.show', $product, absolute: false),
             ])
             ->all();
@@ -102,7 +102,7 @@ class GlobalSearchService
                 'type' => 'asset',
                 'id' => $asset->id,
                 'title' => $asset->tag_code,
-                'subtitle' => trim(($asset->product->name ?? 'Asset').' · '.$asset->status->value),
+                'subtitle' => trim(($asset->product->name ?? 'Asset').' · '.$asset->status->label()),
                 'url' => route('inventory.assets.show', $asset, absolute: false),
             ])
             ->all();
@@ -134,8 +134,8 @@ class GlobalSearchService
             ->map(fn (Requisition $requisition) => [
                 'type' => 'requisition',
                 'id' => $requisition->id,
-                'title' => 'Requisition #'.$requisition->id,
-                'subtitle' => trim(($requisition->requester->name ?? $requisition->requester->email ?? 'Unknown').' · '.$requisition->status->value),
+                'title' => 'Request #'.$requisition->id,
+                'subtitle' => trim(($requisition->requester->name ?? $requisition->requester->email ?? 'Unknown').' · '.$requisition->status->label()),
                 'url' => route('inventory.requisitions.show', $requisition, absolute: false),
             ])
             ->all();
@@ -148,7 +148,7 @@ class GlobalSearchService
     {
         /** @var Collection<int, Booking> $bookings */
         $bookings = Booking::query()
-            ->with(['asset:id,tag_code,product_id', 'asset.product:id,name', 'requester:id,name,email'])
+            ->with(['asset:id,tag_code', 'requester:id,name,email'])
             ->where(function (Builder $query) use ($term) {
                 if ($this->recordNumber($term) !== null) {
                     $query->whereKey($this->recordNumber($term));
@@ -199,8 +199,8 @@ class GlobalSearchService
             ->map(fn (PurchaseOrder $purchaseOrder) => [
                 'type' => 'purchase_order',
                 'id' => $purchaseOrder->id,
-                'title' => $purchaseOrder->po_number ?? 'PO #'.$purchaseOrder->id,
-                'subtitle' => trim(($purchaseOrder->supplier->name ?? 'Supplier').' · '.$purchaseOrder->status->value),
+                'title' => $purchaseOrder->po_number ?? 'Purchase order #'.$purchaseOrder->id,
+                'subtitle' => trim(($purchaseOrder->supplier->name ?? 'Supplier').' · '.$purchaseOrder->status->label()),
                 'url' => route('inventory.purchase-orders.show', $purchaseOrder, absolute: false),
             ])
             ->all();

@@ -23,52 +23,76 @@ const emit = defineEmits<{
     'update:open': [value: boolean];
     confirm: [];
 }>();
+
+function requestCount(count: number, qualifier = ''): string {
+    const noun = count === 1 ? 'request' : 'requests';
+
+    return qualifier ? `${count} ${qualifier} ${noun}` : `${count} ${noun}`;
+}
 </script>
 
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
         <DialogContent class="sm:max-w-md">
-            <DialogHeader class="space-y-3">
+            <DialogHeader>
                 <DialogTitle>
                     {{
                         pendingBulkAction === 'approve'
-                            ? `Approve ${approvableCount} requisition(s)?`
-                            : `Issue ${issuableCount} requisition(s)?`
+                            ? `Approve ${requestCount(approvableCount)}?`
+                            : `Release items for ${requestCount(issuableCount)}?`
                     }}
                 </DialogTitle>
                 <DialogDescription>
                     <template v-if="pendingBulkAction === 'approve'">
-                        This will approve
-                        <strong
-                            >{{ approvableCount }} submitted
-                            requisition(s)</strong
-                        >
-                        and transition them to Approved status for inventory
-                        fulfillment.
+                        The supply office will be able to release the items in
+                        <strong>{{
+                            requestCount(approvableCount, 'submitted')
+                        }}</strong
+                        >.
                         <span
                             v-if="selectedCount > approvableCount"
                             class="mt-2 block text-xs text-muted-foreground"
                         >
-                            Note:
-                            {{ selectedCount - approvableCount }}
-                            selected requisition(s) are not in submitted status
-                            and will be excluded.
+                            We'll skip
+                            {{
+                                requestCount(
+                                    selectedCount - approvableCount,
+                                    'selected',
+                                )
+                            }}
+                            that
+                            {{
+                                selectedCount - approvableCount === 1
+                                    ? "isn't"
+                                    : "aren't"
+                            }}
+                            waiting for approval.
                         </span>
                     </template>
                     <template v-else>
-                        This will issue inventory for
-                        <strong
-                            >{{ issuableCount }} approved requisition(s)</strong
-                        >
+                        We'll release items for
+                        <strong>{{
+                            requestCount(issuableCount, 'approved')
+                        }}</strong>
                         based on available stock.
                         <span
                             v-if="selectedCount > issuableCount"
                             class="mt-2 block text-xs text-muted-foreground"
                         >
-                            Note:
-                            {{ selectedCount - issuableCount }}
-                            selected requisition(s) cannot be issued and will be
-                            excluded.
+                            We'll skip
+                            {{
+                                requestCount(
+                                    selectedCount - issuableCount,
+                                    'selected',
+                                )
+                            }}
+                            that
+                            {{
+                                selectedCount - issuableCount === 1
+                                    ? "isn't"
+                                    : "aren't"
+                            }}
+                            ready for release.
                         </span>
                     </template>
                 </DialogDescription>
@@ -86,14 +110,17 @@ const emit = defineEmits<{
                             ? approvableCount === 0
                             : issuableCount === 0)
                     "
+                    class="tabular-nums"
                     @click="emit('confirm')"
                 >
                     {{
-                        processing
-                            ? 'Processing…'
-                            : pendingBulkAction === 'approve'
-                              ? `Approve Requisitions (${approvableCount})`
-                              : `Issue Requisitions (${issuableCount})`
+                        pendingBulkAction === 'approve'
+                            ? processing
+                                ? 'Approving…'
+                                : `Approve (${approvableCount})`
+                            : processing
+                              ? 'Releasing…'
+                              : `Release (${issuableCount})`
                     }}
                 </Button>
             </DialogFooter>

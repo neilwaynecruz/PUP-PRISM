@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { AlertOctagon } from 'lucide-vue-next';
 import { formatDisplayDateTime } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 
 export type DashboardAlertItem = {
     id: number;
@@ -13,68 +14,90 @@ defineProps<{
     alerts: DashboardAlertItem[];
 }>();
 
+const alertTypeLabels: Record<string, string> = {
+    expiring: 'Expiring soon',
+    forecast_stockout: 'Running out soon',
+};
+
+function alertTypeLabel(type: string): string {
+    return alertTypeLabels[type.toLowerCase()] ?? statusLabel(type);
+}
+
 function alertBadgeClass(type: string): string {
     const value = type.toLowerCase();
 
-    if (value.includes('expiry') || value.includes('expired')) {
-        return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+    if (
+        value.includes('expiry') ||
+        value.includes('expired') ||
+        value.includes('expiring')
+    ) {
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
     }
 
     if (value.includes('stock') || value.includes('low')) {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
     }
 
     if (value.includes('forecast')) {
-        return 'border-primary/20 bg-primary/10 text-primary';
+        return 'border-primary/25 bg-primary/10 text-primary';
     }
 
-    return 'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+    return 'border-status-info/25 bg-status-info/10 text-status-info';
 }
 </script>
 
 <template>
-    <div class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
-        <div class="mb-4 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div
-                    class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/20 dark:text-rose-300"
-                >
-                    <AlertOctagon class="h-4 w-4" />
+    <div class="prism-panel prism-panel-body h-full">
+        <div class="mb-4 flex items-center justify-between gap-3">
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="prism-icon-box text-destructive">
+                    <AlertOctagon aria-hidden="true" class="h-4 w-4" />
                 </div>
-                <div>
-                    <div class="text-sm font-semibold tracking-tight">
-                        System Alerts
-                    </div>
+                <div class="min-w-0">
+                    <div class="prism-section-title">Alerts</div>
                     <div class="text-xs text-muted-foreground">
-                        Active operational warnings
+                        Active alerts that need your attention
                     </div>
                 </div>
             </div>
+            <span
+                v-if="alerts.length > 0"
+                class="prism-pill bg-muted/60 font-mono font-semibold text-muted-foreground"
+            >
+                {{ alerts.length }}
+            </span>
         </div>
         <div
             v-if="alerts.length === 0"
-            class="rounded-2xl border border-dashed border-emerald-500/20 bg-emerald-500/5 px-5 py-8 text-center text-sm text-muted-foreground"
+            class="rounded-lg border border-dashed border-status-success/30 bg-status-success/5 px-4 py-8 text-center text-sm text-muted-foreground"
         >
-            No active alerts.
+            No active alerts right now.
         </div>
-        <ul v-else class="space-y-3 text-sm">
+        <ul
+            v-else
+            class="scrollbar-thin max-h-72 space-y-2 overflow-y-auto overscroll-contain pr-1.5 text-sm"
+        >
             <li
                 v-for="a in alerts"
                 :key="a.id"
-                class="rounded-2xl border border-rose-500/15 bg-background/50 p-4 transition-colors hover:border-rose-500/30 hover:bg-rose-500/5"
+                class="rounded-lg border border-border bg-background/50 p-3 transition-colors hover:border-foreground/25"
             >
                 <div
                     class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
                 >
                     <span
-                        class="inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase"
+                        class="prism-pill font-semibold"
                         :class="alertBadgeClass(a.type)"
                     >
-                        {{ a.type }}
+                        {{ alertTypeLabel(a.type) }}
                     </span>
-                    <span>{{ formatDisplayDateTime(a.detected_at) }}</span>
+                    <span class="tabular-nums">{{
+                        formatDisplayDateTime(a.detected_at)
+                    }}</span>
                 </div>
-                <div class="mt-1.5 leading-relaxed">{{ a.message }}</div>
+                <div class="mt-1.5 leading-relaxed wrap-break-word">
+                    {{ a.message }}
+                </div>
             </li>
         </ul>
     </div>

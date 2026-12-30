@@ -22,8 +22,9 @@ defineOptions({
     name: 'ProfileSettingsPage',
     layout: {
         breadcrumbs: [
+            { title: 'Settings', href: edit() },
             {
-                title: 'Profile settings',
+                title: 'Profile',
                 href: edit(),
             },
         ],
@@ -37,69 +38,64 @@ const user = computed(() => page.props.auth.user);
 <template>
     <Head title="Profile settings" />
 
-    <div class="flex flex-col space-y-6" data-testid="profile-settings-page">
+    <div
+        class="flex max-w-2xl min-w-0 flex-col gap-6"
+        data-testid="profile-settings-page"
+    >
         <Heading
             variant="small"
             :level="2"
-            title="Profile information"
-            description="Update your name and email address"
+            title="Profile"
+            description="Update your name and email address."
         />
 
         <Form
             v-bind="ProfileController.update.form()"
-            class="space-y-6"
+            class="flex flex-col gap-5"
             v-slot="{ errors, processing }"
         >
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="name">Name</Label>
                 <Input
                     id="name"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     name="name"
                     :default-value="user.name"
                     required
                     autocomplete="name"
-                    placeholder="Full name"
+                    placeholder="Enter your full name"
                     :aria-invalid="Boolean(errors.name)"
                     :aria-describedby="errors.name ? 'name-error' : undefined"
                 />
-                <InputError
-                    id="name-error"
-                    class="mt-2"
-                    :message="errors.name"
-                />
+                <InputError id="name-error" :message="errors.name" />
             </div>
 
-            <div class="grid gap-2">
+            <div class="grid grid-cols-1 gap-2">
                 <Label for="email">Email address</Label>
                 <Input
                     id="email"
                     type="email"
-                    class="mt-1 block w-full"
+                    class="block w-full"
                     name="email"
                     :default-value="user.email"
                     required
                     autocomplete="username"
-                    placeholder="Email address"
+                    placeholder="name@example.com"
                     :aria-invalid="Boolean(errors.email)"
                     :aria-describedby="errors.email ? 'email-error' : undefined"
                 />
-                <InputError
-                    id="email-error"
-                    class="mt-2"
-                    :message="errors.email"
-                />
+                <InputError id="email-error" :message="errors.email" />
             </div>
 
             <div v-if="mustVerifyEmail && !user.email_verified_at">
-                <p class="-mt-4 text-sm text-muted-foreground">
-                    Your email address is unverified.
+                <p class="text-sm text-muted-foreground">
+                    Your email address is not verified yet.
                     <Link
                         :href="send()"
                         as="button"
-                        class="text-foreground underline decoration-neutral-300 underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! dark:decoration-neutral-500"
+                        class="inline-flex min-h-11 items-center text-left text-foreground underline decoration-muted-foreground underline-offset-4 transition-colors duration-300 ease-out hover:decoration-current! sm:min-h-0"
                     >
-                        Click here to resend the verification email.
+                        Resend verification email
                     </Link>
                 </p>
 
@@ -107,16 +103,19 @@ const user = computed(() => page.props.auth.user);
                     v-if="status === 'verification-link-sent'"
                     role="status"
                     aria-live="polite"
-                    class="mt-2 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+                    class="mt-2 text-sm font-medium text-status-success"
                 >
-                    A new verification link has been sent to your email address.
+                    Verification email sent.
                 </div>
             </div>
 
-            <div class="flex items-center gap-4">
-                <Button :disabled="processing" data-test="update-profile-button"
-                    >Save</Button
+            <div class="prism-actions">
+                <Button
+                    :disabled="processing"
+                    data-test="update-profile-button"
                 >
+                    {{ processing ? 'Saving…' : 'Save changes' }}
+                </Button>
             </div>
         </Form>
     </div>

@@ -86,10 +86,10 @@ class ProductController extends Controller
                 'active' => $active,
             ],
             'products' => (new ProductCollection($products))->toArray($request),
-            'categories' => $this->categoryOptions(),
-            'origins' => $this->originOptions(),
-            'suppliers' => $this->supplierOptions(),
-            'unitsOfMeasurement' => $this->unitOptions(),
+            'categories' => fn (): array => $this->categoryOptions(),
+            'origins' => fn (): array => $this->originOptions(),
+            'suppliers' => fn (): array => $this->supplierOptions(),
+            'unitsOfMeasurement' => fn (): array => $this->unitOptions(),
             'exportUrls' => [
                 'csv' => route('inventory.reports.products', [
                     'format' => 'csv',
@@ -238,7 +238,7 @@ class ProductController extends Controller
 
         AuditLogService::logCreated($product);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product added.')]);
 
         return to_route('inventory.products.index');
     }
@@ -258,7 +258,7 @@ class ProductController extends Controller
             ->find($productId);
 
         if (! $product instanceof Product) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Product not found or has been permanently deleted.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('We couldn\'t find this product. It may have been deleted permanently.')]);
 
             return Inertia::location(route('inventory.products.index'));
         }
@@ -291,7 +291,7 @@ class ProductController extends Controller
                 'performed_at' => $m->performed_at->toIso8601String(),
                 'notes' => $m->notes,
                 'reference' => $m->requisition_id !== null
-                    ? "Requisition #{$m->requisition_id}"
+                    ? "Request #{$m->requisition_id}"
                     : ($m->stockLot?->reference_no !== null
                         ? "Receiving {$m->stockLot->reference_no}"
                         : ($m->asset?->tag_code !== null ? "Asset {$m->asset->tag_code}" : null)),
@@ -358,7 +358,7 @@ class ProductController extends Controller
             ->find($product);
 
         if (! $product) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Product not found or has been permanently deleted.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('We couldn\'t find this product. It may have been deleted permanently.')]);
 
             return Inertia::location(route('inventory.products.index'));
         }
@@ -366,7 +366,7 @@ class ProductController extends Controller
         $this->authorize('update', $product);
 
         if ($product->trashed()) {
-            Inertia::flash('toast', ['type' => 'warning', 'message' => __('This product is in trash. Restore it before editing.')]);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('This product is in the trash. Restore it before editing.')]);
 
             return Inertia::location(route('inventory.products.trash'));
         }
@@ -413,7 +413,7 @@ class ProductController extends Controller
 
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Unable to delete this product because it is referenced by other records.'),
+                'message' => __('You cannot delete this product because other records use it.'),
             ]);
 
             return back();
@@ -502,13 +502,13 @@ class ProductController extends Controller
             AuditLogService::logForceDeleted($product);
             $product->forceDelete();
 
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Product permanently deleted.')]);
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Product deleted permanently.')]);
         } catch (QueryException $e) {
             report($e);
 
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Unable to permanently delete this product because it is referenced by other records.'),
+                'message' => __('You cannot delete this product permanently because other records use it.'),
             ]);
         }
 
@@ -554,12 +554,12 @@ class ProductController extends Controller
         $errors = $outcome['skipped'];
 
         $message = trans_choice(
-            '{1} :count product permanently deleted.|[0,*] :count products permanently deleted.',
+            '{1} :count product deleted permanently.|[0,*] :count products deleted permanently.',
             $deleted,
             ['count' => $deleted],
         );
         if ($errors > 0) {
-            $message .= " {$errors} could not be deleted due to references.";
+            $message .= " {$errors} could not be deleted because other records use them.";
         }
 
         Inertia::flash('toast', [
@@ -689,7 +689,7 @@ class ProductController extends Controller
         );
 
         if ($skipped > 0) {
-            $message .= " {$skipped} already matched that category.";
+            $message .= " {$skipped} already in that category.";
         }
 
         Inertia::flash('toast', [
@@ -867,10 +867,33 @@ class ProductController extends Controller
      */
     private function unitOptions(?int $includeId = null): array
     {
+        if ($includeId === null) {
+            return Cache::remember(
+                UnitOfMeasurement::OPTIONS_CACHE_KEY,
+                now()->addMinutes(5),
+                static function (): array {
+                    /** @var Collection<int, UnitOfMeasurement> $units */
+                    $units = UnitOfMeasurement::query()
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->get(['id', 'name', 'abbreviation']);
+
+                    return $units
+                        ->map(fn (UnitOfMeasurement $unit) => [
+                            'id' => $unit->id,
+                            'name' => $unit->name,
+                            'abbreviation' => $unit->abbreviation,
+                        ])
+                        ->values()
+                        ->all();
+                },
+            );
+        }
+
         $query = UnitOfMeasurement::query()
             ->where(function ($query) use ($includeId): void {
                 $query->where('is_active', true)
-                    ->when($includeId !== null, fn ($query) => $query->orWhere('id', $includeId));
+                    ->orWhere('id', $includeId);
             })
             ->orderBy('name');
 

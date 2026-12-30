@@ -21,7 +21,7 @@ class AssetMaintenanceController extends Controller
             return back()->withErrors(['asset_id' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The maintenance request has been created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Maintenance request added.')]);
 
         return back();
     }
@@ -41,7 +41,7 @@ class AssetMaintenanceController extends Controller
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The maintenance status has been updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Maintenance status updated.')]);
 
         return back();
     }

@@ -9,7 +9,7 @@ import {
     SlidersHorizontal,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Badge } from '@/components/ui/badge';
+import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -53,9 +53,8 @@ defineOptions({
     name: 'BulkLabelSheetPage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: productsIndex() },
             { title: 'Products', href: productsIndex() },
-            { title: 'Bulk QR Labels', href: '#' },
+            { title: 'Print QR labels', href: '#' },
         ],
     },
 });
@@ -85,40 +84,40 @@ watch(copies, (value) => {
 const gridPresets = [
     {
         id: 'compact_30',
-        name: 'Compact (30 / sheet)',
-        description: '3 columns × 10 rows • Maximum paper savings',
+        name: 'Compact (30  per sheet)',
+        description: '3 columns × 10 rows • Uses the least paper',
         cols: 3,
         rows: 10,
         perSheet: 30,
     },
     {
         id: 'standard_24',
-        name: 'Standard (24 / sheet)',
-        description: '3 columns × 8 rows • Balanced size and readability',
+        name: 'Standard (24  per sheet)',
+        description: '3 columns × 8 rows • Good for everyday use',
         cols: 3,
         rows: 8,
         perSheet: 24,
     },
     {
         id: 'medium_18',
-        name: 'Medium (18 / sheet)',
-        description: '3 columns × 6 rows • Higher QR readability',
+        name: 'Medium (18  per sheet)',
+        description: '3 columns × 6 rows • Easier to scan',
         cols: 3,
         rows: 6,
         perSheet: 18,
     },
     {
         id: 'large_12',
-        name: 'Large (12 / sheet)',
-        description: '2 columns × 6 rows • Ideal for asset property tags',
+        name: 'Large (12  per sheet)',
+        description: '2 columns × 6 rows • Good for asset tags',
         cols: 2,
         rows: 6,
         perSheet: 12,
     },
     {
         id: 'single_1',
-        name: 'Single (1 / sheet)',
-        description: '1 label per sheet • Full-page placard',
+        name: 'Single (1  per sheet)',
+        description: '1 label per sheet • Full-page sign',
         cols: 1,
         rows: 1,
         perSheet: 1,
@@ -252,10 +251,18 @@ function handleDownloadPdf(): void {
     form.method = 'POST';
     form.action = productLabelsPdf.url();
 
-    // CSRF Token
-    const csrfToken = (
-        document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement
+    // CSRF Token (meta tag with XSRF cookie fallback)
+    const metaToken = (
+        document.querySelector(
+            'meta[name="csrf-token"]',
+        ) as HTMLMetaElement | null
     )?.content;
+    const cookieToken = document.cookie
+        .split('; ')
+        .find((row) => row.startsWith('XSRF-TOKEN='))
+        ?.split('=')[1];
+    const csrfToken =
+        metaToken || (cookieToken ? decodeURIComponent(cookieToken) : '');
 
     if (csrfToken) {
         const csrfInput = document.createElement('input');
@@ -291,86 +298,54 @@ function handleDownloadPdf(): void {
 </script>
 
 <template>
-    <Head title="Bulk QR Labels & Printable Sheets" />
+    <Head title="Print QR labels" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6 print:p-0">
+    <div class="prism-page print:p-0">
         <!-- Top Toolbar Header (Hidden when printing) -->
-        <div
-            class="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between print:hidden"
-        >
-            <div>
-                <div class="flex items-center gap-2">
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        class="h-8 gap-1.5 px-2.5 text-xs text-muted-foreground"
-                        as-child
-                    >
-                        <Link :href="productsIndex()">
-                            <ArrowLeft class="h-3.5 w-3.5" />
-                            <span>Back to Products</span>
-                        </Link>
-                    </Button>
-                    <Badge
-                        variant="outline"
-                        class="text-xs font-normal text-muted-foreground"
-                    >
-                        Phase 7 Workflow Optimization
-                    </Badge>
-                </div>
-                <h1
-                    class="mt-2 text-2xl font-bold tracking-tight text-foreground"
-                >
-                    Bulk QR Label Printing
-                </h1>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Paper-saving multi-label sheet generator. Preview your
-                    sheets, adjust copy count and layouts, or download a
-                    combined PDF.
-                </p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    class="h-9 gap-2 rounded-lg text-xs font-semibold"
-                    @click="handleDownloadPdf"
-                >
-                    <Download class="h-4 w-4 text-primary" />
-                    <span>Download Combined PDF</span>
+        <div class="prism-page-header print:hidden">
+            <Heading
+                variant="small"
+                title="Print QR labels"
+                description="Choose a layout and the number of copies, then print your labels or download them as a PDF."
+                class="min-w-0"
+            />
+            <div class="prism-actions">
+                <Button variant="ghost" as-child>
+                    <Link :href="productsIndex()">
+                        <ArrowLeft />
+                        <span>Back to products</span>
+                    </Link>
                 </Button>
-                <Button
-                    size="sm"
-                    class="h-9 gap-2 rounded-lg text-xs font-semibold shadow-sm"
-                    @click="handlePrint"
-                >
-                    <Printer class="h-4 w-4" />
-                    <span>Print Labels</span>
+                <Button variant="outline" @click="handleDownloadPdf">
+                    <Download class="text-primary" />
+                    <span>Download PDF</span>
+                </Button>
+                <Button @click="handlePrint">
+                    <Printer />
+                    <span>Print labels</span>
                 </Button>
             </div>
         </div>
 
-        <!-- Layout Controls and Paper-Saving Metrics Bar (Hidden in Print) -->
-        <div class="grid gap-4 lg:grid-cols-[1fr_340px] print:hidden">
-            <!-- Sheet Configuration Controls -->
-            <div class="rounded-xl border border-border/60 bg-card p-4 sm:p-5">
-                <div
-                    class="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                >
-                    <SlidersHorizontal class="h-4 w-4 text-primary" />
-                    <span>Sheet Layout & Preferences</span>
+        <!-- Layout Controls and Summary (Hidden in Print) -->
+        <div
+            class="grid grid-cols-1 gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_320px] print:hidden"
+        >
+            <div class="prism-panel prism-panel-body">
+                <div class="flex items-center gap-2">
+                    <SlidersHorizontal class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">Label settings</h2>
                 </div>
 
-                <div class="mt-4 grid gap-4 sm:grid-cols-2 md:grid-cols-4">
-                    <!-- Grid Preset -->
-                    <div class="grid gap-1.5">
-                        <Label class="text-xs font-medium"
-                            >Sheet arrangement</Label
-                        >
+                <div
+                    class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-3"
+                >
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
+                        <Label for="label-layout">Layout</Label>
                         <select
+                            id="label-layout"
                             v-model="gridPreset"
-                            class="h-9 rounded-lg border border-border/60 bg-background px-3 text-xs font-medium text-foreground transition focus:ring-1 focus:ring-ring focus:outline-none"
+                            class="prism-field truncate"
                         >
                             <option
                                 v-for="preset in gridPresets"
@@ -380,57 +355,57 @@ function handleDownloadPdf(): void {
                                 {{ preset.name }}
                             </option>
                         </select>
+                        <p class="text-xs text-muted-foreground">
+                            {{ activePreset.description }}
+                        </p>
                     </div>
-
-                    <!-- Paper Size -->
-                    <div class="grid gap-1.5">
-                        <Label class="text-xs font-medium">Paper format</Label>
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
+                        <Label for="label-paper-size">Paper size</Label>
                         <select
+                            id="label-paper-size"
                             v-model="paperSize"
-                            class="h-9 rounded-lg border border-border/60 bg-background px-3 text-xs font-medium text-foreground transition focus:ring-1 focus:ring-ring focus:outline-none"
+                            class="prism-field truncate"
                         >
                             <option value="a4">A4 (210 × 297 mm)</option>
                             <option value="letter">Letter (8.5 × 11 in)</option>
                         </select>
                     </div>
-
-                    <!-- Copies per product -->
-                    <div class="grid gap-1.5">
-                        <Label class="text-xs font-medium"
-                            >Copies per item</Label
-                        >
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-2">
+                        <Label for="label-copies">Copies per product</Label>
                         <Input
+                            id="label-copies"
                             v-model.number="copies"
                             type="number"
                             min="1"
                             :max="maxCopies"
-                            class="h-9 rounded-lg text-xs font-semibold"
+                            class="rounded-lg tabular-nums"
                         />
-                        <p class="text-[11px] text-muted-foreground">
-                            Maximum {{ maxCopies }} per product for this batch.
+                        <p class="text-xs text-muted-foreground">
+                            Up to {{ maxCopies }} per product for this
+                            selection.
                         </p>
                     </div>
-
-                    <!-- Label Content Toggles -->
-                    <div class="grid gap-2 sm:col-span-2 md:col-span-1">
-                        <Label class="text-xs font-medium"
-                            >Included fields</Label
+                    <div
+                        class="grid min-w-0 grid-cols-1 content-start gap-2 sm:col-span-2 2xl:col-span-3"
+                    >
+                        <Label>Details to include</Label>
+                        <div
+                            class="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-6"
                         >
-                        <div class="flex flex-col gap-1.5">
                             <label
-                                class="flex cursor-pointer items-center gap-2 text-xs font-medium"
+                                class="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-9"
                             >
                                 <Checkbox
-                                    aria-label="Include product SKU"
+                                    aria-label="Include product code"
                                     :model-value="showSku"
                                     @update:model-value="
                                         (value) => (showSku = value === true)
                                     "
                                 />
-                                <span>Product SKU</span>
+                                <span>Product code</span>
                             </label>
                             <label
-                                class="flex cursor-pointer items-center gap-2 text-xs font-medium"
+                                class="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-9"
                             >
                                 <Checkbox
                                     aria-label="Include product name"
@@ -439,10 +414,10 @@ function handleDownloadPdf(): void {
                                         (value) => (showName = value === true)
                                     "
                                 />
-                                <span>Product Name</span>
+                                <span>Product name</span>
                             </label>
                             <label
-                                class="flex cursor-pointer items-center gap-2 text-xs font-medium"
+                                class="flex min-h-11 cursor-pointer items-center gap-2 text-sm sm:min-h-9"
                             >
                                 <Checkbox
                                     aria-label="Include product category"
@@ -459,67 +434,66 @@ function handleDownloadPdf(): void {
                 </div>
             </div>
 
-            <!-- Efficiency & Sustainability Summary Card -->
             <div
-                class="flex flex-col justify-between rounded-xl border border-emerald-500/20 bg-emerald-50/50 p-4 sm:p-5 dark:border-emerald-950 dark:bg-emerald-950/20"
+                class="prism-panel prism-panel-body flex flex-col justify-between gap-4"
             >
                 <div>
-                    <div
-                        class="flex items-center gap-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300"
-                    >
-                        <Leaf class="h-4 w-4" />
-                        <span>Sustainability & Resource Savings</span>
+                    <div class="flex items-center gap-2">
+                        <Leaf class="size-4 shrink-0 text-status-success" />
+                        <h2 class="prism-section-title">Summary</h2>
                     </div>
-                    <div class="mt-3 grid grid-cols-2 gap-3 text-left">
-                        <div>
-                            <div class="text-[11px] text-muted-foreground">
-                                Total Labels
+                    <div class="mt-4 grid grid-cols-2 gap-4">
+                        <div class="min-w-0">
+                            <div class="text-sm text-muted-foreground">
+                                Total labels
                             </div>
-                            <div class="text-lg font-bold text-foreground">
+                            <div
+                                class="text-2xl font-semibold text-foreground tabular-nums"
+                            >
                                 {{ totalLabelsCount }}
                             </div>
                         </div>
-                        <div>
-                            <div class="text-[11px] text-muted-foreground">
-                                Pages Needed
+                        <div class="min-w-0">
+                            <div class="text-sm text-muted-foreground">
+                                Pages needed
                             </div>
                             <div
-                                class="text-lg font-bold text-emerald-700 dark:text-emerald-400"
+                                class="text-2xl font-semibold text-foreground tabular-nums"
                             >
                                 {{ sheetsCount }}
-                                {{ sheetsCount === 1 ? 'page' : 'pages' }}
                             </div>
                         </div>
                     </div>
                 </div>
-
                 <div
-                    class="mt-3 border-t border-emerald-200/50 pt-2 text-[11px] text-emerald-800 dark:border-emerald-800/40 dark:text-emerald-300"
+                    class="border-t border-border pt-3 text-sm text-muted-foreground"
                 >
-                    <span class="font-semibold">Paper Saved:</span>
+                    <span class="font-semibold text-status-success"
+                        >Paper saved:</span
+                    >
                     {{ paperSavedSheets }}
                     {{ paperSavedSheets === 1 ? 'sheet' : 'sheets' }} compared
-                    to printing single-product labels!
+                    with printing one label per page.
                 </div>
             </div>
         </div>
 
         <!-- Live Print Preview Sheets -->
         <div class="print:block">
-            <div class="mb-3 flex items-center justify-between print:hidden">
-                <div
-                    class="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                >
-                    <Eye class="h-3.5 w-3.5 text-primary" />
-                    <span
-                        >Print Sheet Preview ({{ sheetsCount }}
-                        {{ sheetsCount === 1 ? 'Sheet' : 'Sheets' }})</span
-                    >
+            <div
+                class="mb-4 flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2 print:hidden"
+            >
+                <div class="flex items-center gap-2">
+                    <Eye class="size-4 shrink-0 text-primary" />
+                    <h2 class="prism-section-title">
+                        Preview ({{ sheetsCount }}
+                        {{ sheetsCount === 1 ? 'sheet' : 'sheets' }})
+                    </h2>
                 </div>
-                <div class="text-xs text-muted-foreground">
+                <div class="text-sm text-muted-foreground">
                     Paper size:
-                    <span class="font-medium text-foreground uppercase">{{
-                        paperSize
+                    <span class="font-medium text-foreground">{{
+                        paperSize === 'a4' ? 'A4' : 'Letter'
                     }}</span>
                     • Layout:
                     <span class="font-medium text-foreground">{{

@@ -4,14 +4,14 @@ import {
     AlertCircle,
     AlertTriangle,
     ArrowUpRight,
-    BrainCircuit,
     Calendar,
+    CalendarClock,
     Clock,
     Eye,
     Gauge,
+    ListOrdered,
     PackageSearch,
     Radar,
-    ShieldCheck,
     TrendingUp,
 } from 'lucide-vue-next';
 import { computed, ref } from 'vue';
@@ -77,15 +77,15 @@ const filteredItems = computed(() => {
 
 function formatDate(value: string | null): string {
     if (!value) {
-        return 'Not scheduled';
+        return 'Not available';
     }
 
-    return formatDisplayDate(value, 'Not scheduled');
+    return formatDisplayDate(value, 'Not available');
 }
 
 function formatDateTime(value: string | null): string {
     if (!value) {
-        return 'Pending first run';
+        return 'Not yet';
     }
 
     return new Date(value).toLocaleString('en-PH', {
@@ -95,6 +95,10 @@ function formatDateTime(value: string | null): string {
         minute: '2-digit',
         hour12: true,
     });
+}
+
+function formatConfidence(score: number | null | undefined): string {
+    return score === null || score === undefined ? '—' : `${score.toFixed(0)}%`;
 }
 
 function bufferPercentage(onHand: number, reorderPoint: number): number {
@@ -110,18 +114,30 @@ function bufferPercentage(onHand: number, reorderPoint: number): number {
 
 function bufferBarColor(days: number | null): string {
     if (days === null) {
-        return 'bg-slate-400 dark:bg-slate-500';
+        return 'bg-muted-foreground';
     }
 
     if (days <= 7) {
-        return 'bg-rose-500';
+        return 'bg-status-danger';
     }
 
     if (days <= 14) {
-        return 'bg-amber-500';
+        return 'bg-status-warning';
     }
 
-    return 'bg-emerald-500';
+    return 'bg-status-success';
+}
+
+function daysLeftTone(days: number): string {
+    if (days <= 7) {
+        return 'border-status-danger/30 bg-status-danger/10 text-status-danger';
+    }
+
+    if (days <= 14) {
+        return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
+    }
+
+    return 'border-status-success/30 bg-status-success/10 text-status-success';
 }
 
 function confidenceTier(score: number | null): {
@@ -131,113 +147,104 @@ function confidenceTier(score: number | null): {
 } {
     if (score === null || score === undefined) {
         return {
-            label: 'Baseline',
+            label: 'Not available',
             colorClass: 'text-muted-foreground',
-            badgeClass: 'border-border/60 bg-muted/40 text-muted-foreground',
+            badgeClass: 'border-border bg-muted text-muted-foreground',
         };
     }
 
     if (score >= 80) {
         return {
-            label: 'High Confidence',
-            colorClass: 'text-emerald-700 dark:text-emerald-300',
+            label: 'High',
+            colorClass: 'text-status-success',
             badgeClass:
-                'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+                'border-status-success/30 bg-status-success/10 text-status-success',
         };
     }
 
     if (score >= 60) {
         return {
             label: 'Moderate',
-            colorClass: 'text-sky-700 dark:text-sky-300',
+            colorClass: 'text-status-info',
             badgeClass:
-                'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+                'border-status-info/30 bg-status-info/10 text-status-info',
         };
     }
 
     return {
-        label: 'Learning',
-        colorClass: 'text-amber-700 dark:text-amber-300',
+        label: 'Low',
+        colorClass: 'text-status-warning',
         badgeClass:
-            'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
+            'border-status-warning/30 bg-status-warning/10 text-status-warning',
     };
 }
 </script>
 
 <template>
     <section
-        class="relative overflow-hidden rounded-3xl border border-border/80 bg-card shadow-sm transition-shadow duration-300 hover:shadow-md"
+        class="prism-surface min-w-0 overflow-hidden rounded-xl border border-border"
         aria-labelledby="demand-intelligence-title"
     >
-        <!-- Subtle Atmospheric Ambient Glow -->
-        <div
-            class="pointer-events-none absolute -top-24 -left-20 h-64 w-64 rounded-full bg-primary/8 blur-3xl"
-            aria-hidden="true"
-        />
-        <div
-            class="pointer-events-none absolute -right-20 -bottom-24 h-64 w-64 rounded-full bg-amber-500/8 blur-3xl"
-            aria-hidden="true"
-        />
-
-        <!-- Section Header Bar -->
-        <header
-            class="relative border-b border-border/60 bg-muted/20 px-5 py-5 sm:px-6"
-        >
+        <header class="border-b border-border bg-muted/25 p-4 sm:px-6 sm:py-5">
             <div
-                class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+                class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between"
             >
-                <div class="space-y-1">
+                <div class="min-w-0 space-y-1.5">
                     <div
-                        class="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wider text-primary uppercase"
+                        class="inline-flex items-center gap-2 text-xs font-semibold text-brand-gold"
                     >
-                        <Radar
-                            class="size-3.5 animate-spin-slow motion-reduce:animate-none"
-                        />
-                        <span>Predictive Intelligence</span>
-                        <span
-                            class="inline-block size-1.5 rounded-full bg-emerald-500"
-                            aria-hidden="true"
-                        />
+                        <Radar aria-hidden="true" class="size-3.5" />
+                        <span>Restocking outlook</span>
                     </div>
                     <h2
                         id="demand-intelligence-title"
-                        class="font-display text-2xl font-bold tracking-tight text-foreground"
+                        class="font-display text-2xl font-normal tracking-tight text-foreground"
                     >
-                        Demand and Stockout Intelligence
+                        Usage and stock forecast
                     </h2>
-                    <p class="max-w-2xl text-sm text-muted-foreground">
-                        AI forecasting monitors consumption velocity and
-                        prioritizes inventory items projected to deplete before
-                        scheduled procurement cycles.
+                    <p
+                        class="max-w-2xl text-sm leading-relaxed text-muted-foreground"
+                    >
+                        See how quickly supplies are used so you can reorder
+                        before they run out.
                     </p>
                 </div>
 
-                <!-- Snapshot Meta Chips -->
                 <div
-                    class="flex flex-wrap items-center gap-2 text-xs sm:self-start lg:self-center"
+                    class="flex min-w-0 flex-wrap items-center gap-2 text-xs xl:shrink-0 xl:justify-end"
                 >
                     <div
-                        class="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-muted-foreground shadow-2xs backdrop-blur-xs"
+                        class="inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-muted-foreground"
                     >
-                        <Calendar class="size-3.5 text-primary" />
-                        <div>
+                        <Calendar
+                            aria-hidden="true"
+                            class="size-3.5 shrink-0 text-primary"
+                        />
+                        <div class="min-w-0">
                             <span class="font-medium text-muted-foreground">
-                                Forecast Date:
+                                Forecast date:
                             </span>
-                            <span class="font-semibold text-foreground">
+                            <span
+                                class="font-semibold text-foreground tabular-nums"
+                            >
                                 {{ formatDate(summary.forecast_date) }}
                             </span>
                         </div>
                     </div>
                     <div
-                        class="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/80 px-3 py-2 text-muted-foreground shadow-2xs backdrop-blur-xs"
+                        class="inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-muted-foreground"
                     >
-                        <Clock class="size-3.5 text-primary" />
-                        <div>
+                        <Clock
+                            aria-hidden="true"
+                            class="size-3.5 shrink-0 text-primary"
+                        />
+                        <div class="min-w-0">
                             <span class="font-medium text-muted-foreground">
-                                Generated:
+                                Last updated:
                             </span>
-                            <span class="font-semibold text-foreground">
+                            <span
+                                class="font-semibold text-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(summary.last_generated_at) }}
                             </span>
                         </div>
@@ -246,222 +253,213 @@ function confidenceTier(score: number | null): {
             </div>
         </header>
 
-        <!-- KPI Summary Cards Grid -->
+        <!-- Summary cards -->
         <div
-            class="relative grid gap-3 border-b border-border/60 p-5 sm:px-6 sm:py-5 md:grid-cols-3"
+            class="grid grid-cols-1 gap-4 border-b border-border p-4 sm:p-6 lg:grid-cols-3"
         >
-            <!-- Urgent Metric (< 7 Days) -->
             <div
-                class="group relative overflow-hidden rounded-2xl border p-4.5 transition-all duration-200"
+                class="min-w-0 rounded-xl border p-4 transition-colors duration-200"
                 :class="
                     summary.urgent_count > 0
-                        ? 'border-rose-500/35 bg-rose-500/8 hover:border-rose-500/50 hover:bg-rose-500/12'
-                        : 'border-border/70 bg-muted/15 hover:border-border'
+                        ? 'border-destructive/35 bg-destructive/[0.05]'
+                        : 'border-border bg-background/50'
                 "
             >
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span
-                        class="text-[11px] font-bold tracking-widest uppercase"
+                        class="min-w-0 text-sm font-medium"
                         :class="
                             summary.urgent_count > 0
-                                ? 'text-rose-700 dark:text-rose-300'
+                                ? 'text-destructive'
                                 : 'text-muted-foreground'
                         "
                     >
-                        Urgent Depletion
+                        Urgent
                     </span>
                     <div
-                        class="flex size-9 items-center justify-center rounded-xl"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card"
                         :class="
                             summary.urgent_count > 0
-                                ? 'bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/30 dark:text-rose-300'
-                                : 'bg-muted text-muted-foreground ring-1 ring-border'
+                                ? 'text-destructive'
+                                : 'text-muted-foreground'
                         "
                     >
-                        <AlertTriangle class="size-4" />
+                        <AlertTriangle aria-hidden="true" class="size-4" />
                     </div>
                 </div>
                 <div
-                    class="mt-2 font-display text-3xl font-extrabold tracking-tight"
+                    class="mt-3 font-display text-[2rem] leading-none font-normal tracking-tight tabular-nums"
                     :class="
                         summary.urgent_count > 0
-                            ? 'text-rose-700 dark:text-rose-300'
+                            ? 'text-destructive'
                             : 'text-foreground'
                     "
                 >
                     {{ summary.urgent_count }}
                 </div>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Projected to stock out within
+                <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Supplies expected to run out within
                     <strong class="font-semibold text-foreground">7 days</strong
-                    >. Immediate PO creation recommended.
+                    >. Order these now.
                 </p>
             </div>
 
-            <!-- At Risk Metric (8–14 Days) -->
             <div
-                class="group relative overflow-hidden rounded-2xl border p-4.5 transition-all duration-200"
+                class="min-w-0 rounded-xl border p-4 transition-colors duration-200"
                 :class="
                     summary.at_risk_count > 0
-                        ? 'border-amber-500/35 bg-amber-500/8 hover:border-amber-500/50 hover:bg-amber-500/12'
-                        : 'border-border/70 bg-muted/15 hover:border-border'
+                        ? 'border-brand-gold/35 bg-brand-gold/[0.06]'
+                        : 'border-border bg-background/50'
                 "
             >
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span
-                        class="text-[11px] font-bold tracking-widest uppercase"
+                        class="min-w-0 text-sm font-medium"
                         :class="
                             summary.at_risk_count > 0
-                                ? 'text-amber-800 dark:text-amber-200'
+                                ? 'text-brand-gold'
                                 : 'text-muted-foreground'
                         "
                     >
-                        At Risk Horizon
+                        At risk
                     </span>
                     <div
-                        class="flex size-9 items-center justify-center rounded-xl"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card"
                         :class="
                             summary.at_risk_count > 0
-                                ? 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 dark:text-amber-300'
-                                : 'bg-muted text-muted-foreground ring-1 ring-border'
+                                ? 'text-brand-gold'
+                                : 'text-muted-foreground'
                         "
                     >
-                        <TrendingUp class="size-4" />
+                        <TrendingUp aria-hidden="true" class="size-4" />
                     </div>
                 </div>
                 <div
-                    class="mt-2 font-display text-3xl font-extrabold tracking-tight"
+                    class="mt-3 font-display text-[2rem] leading-none font-normal tracking-tight tabular-nums"
                     :class="
                         summary.at_risk_count > 0
-                            ? 'text-amber-800 dark:text-amber-200'
+                            ? 'text-brand-gold'
                             : 'text-foreground'
                     "
                 >
                     {{ summary.at_risk_count }}
                 </div>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    Projected stockout within
+                <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Supplies expected to run out in
                     <strong class="font-semibold text-foreground"
                         >8 to 14 days</strong
-                    >. Schedule replenishment.
+                    >. Plan your next order.
                 </p>
             </div>
 
-            <!-- Model Reliability / Confidence -->
             <div
-                class="group relative overflow-hidden rounded-2xl border border-sky-500/30 bg-sky-500/8 p-4.5 transition-all duration-200 hover:border-sky-500/45 hover:bg-sky-500/12"
+                class="min-w-0 rounded-xl border border-border bg-background/50 p-4 transition-colors duration-200"
             >
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span
-                        class="text-[11px] font-bold tracking-widest text-sky-800 uppercase dark:text-sky-200"
+                        class="min-w-0 text-sm font-medium text-muted-foreground"
                     >
-                        Engine Confidence
+                        Average confidence
                     </span>
                     <div
-                        class="flex size-9 items-center justify-center rounded-xl bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/30 dark:text-sky-300"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary"
                     >
-                        <Gauge class="size-4" />
+                        <Gauge aria-hidden="true" class="size-4" />
                     </div>
                 </div>
                 <div
-                    class="mt-2 flex items-baseline gap-2 font-display text-3xl font-extrabold tracking-tight text-sky-800 dark:text-sky-200"
+                    class="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1 font-display text-[2rem] leading-none font-normal tracking-tight text-foreground tabular-nums"
                 >
+                    <span>{{
+                        formatConfidence(summary.average_confidence)
+                    }}</span>
                     <span
-                        >{{
-                            summary.average_confidence?.toFixed(0) ?? '0'
-                        }}%</span
+                        class="font-sans text-xs font-medium text-muted-foreground"
                     >
-                    <span class="text-xs font-semibold text-muted-foreground">
                         {{ confidenceTier(summary.average_confidence).label }}
                     </span>
                 </div>
                 <div
-                    class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sky-500/20"
+                    class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
                 >
                     <div
-                        class="h-full rounded-full bg-sky-500 transition-all duration-500"
+                        class="h-full rounded-full bg-primary transition-[width] duration-500"
                         :style="{
                             width: `${Math.min(100, Math.max(0, summary.average_confidence ?? 0))}%`,
                         }"
                     />
                 </div>
-                <p class="mt-1.5 text-xs text-muted-foreground">
-                    Aggregated predictive accuracy across active consumables.
+                <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    How reliable the forecasts are across all supplies.
                 </p>
             </div>
         </div>
 
-        <!-- High-Alert Notification Banner (when urgent items exist) -->
         <div
             v-if="summary.urgent_count > 0"
             role="alert"
-            class="flex flex-col gap-2 border-b border-rose-500/25 bg-rose-500/10 px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6"
+            class="flex flex-col gap-2 border-b border-status-danger/25 bg-status-danger/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6"
         >
             <div
-                class="flex items-center gap-2.5 text-sm text-rose-800 dark:text-rose-200"
+                class="flex min-w-0 items-center gap-2.5 text-sm text-foreground"
             >
                 <AlertCircle
-                    class="size-4.5 shrink-0 text-rose-600 dark:text-rose-400"
+                    aria-hidden="true"
+                    class="size-4.5 shrink-0 text-status-danger"
                 />
                 <span>
-                    <strong class="font-semibold"
-                        >{{ summary.urgent_count }} item{{
-                            summary.urgent_count === 1 ? '' : 's'
+                    <strong class="font-semibold tabular-nums"
+                        >{{ summary.urgent_count }}
+                        {{
+                            summary.urgent_count === 1 ? 'supply' : 'supplies'
                         }}</strong
                     >
-                    require immediate attention. Critical stockout estimated
-                    within 7 days.
+                    may run out within 7 days.
                 </span>
             </div>
             <button
                 type="button"
-                class="inline-flex items-center gap-1 text-xs font-semibold text-rose-700 underline underline-offset-4 hover:text-rose-900 dark:text-rose-300 dark:hover:text-rose-100"
+                class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 self-start rounded-lg text-sm font-semibold text-foreground underline underline-offset-4 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8 sm:self-auto"
                 @click="activeFilter = 'urgent'"
             >
-                <span>Filter urgent queue</span>
-                <ArrowUpRight class="size-3.5" />
+                <span>Show urgent supplies</span>
+                <ArrowUpRight aria-hidden="true" class="size-3.5" />
             </button>
         </div>
 
-        <!-- Priority Reorder Queue Section -->
-        <div class="p-5 sm:p-6">
-            <!-- Queue Controls & Filtering Bar -->
+        <div class="p-4 sm:p-6">
             <div
-                class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                class="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
             >
-                <div class="flex items-center gap-2.5">
-                    <div
-                        class="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20"
-                    >
-                        <BrainCircuit class="size-4" />
+                <div class="flex min-w-0 items-center gap-3">
+                    <div class="prism-icon-box">
+                        <ListOrdered aria-hidden="true" class="size-5" />
                     </div>
-                    <div>
-                        <h3
-                            class="text-sm font-bold tracking-tight text-foreground"
-                        >
-                            Priority Reorder Queue
+                    <div class="min-w-0">
+                        <h3 class="prism-section-title">
+                            Supplies to restock next
                         </h3>
-                        <p class="text-xs text-muted-foreground">
-                            Sorted by impending stockout vulnerability
+                        <p class="text-sm text-muted-foreground">
+                            Supplies with the fewest days of stock left appear
+                            first.
                         </p>
                     </div>
                 </div>
 
-                <!-- Filter Segmented Tabs -->
                 <div
                     v-if="summary.items.length > 0"
-                    class="inline-flex items-center rounded-xl border border-border/70 bg-muted/30 p-1 text-xs"
+                    class="flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-border bg-muted/40 p-1 text-xs lg:shrink-0"
                     role="tablist"
-                    aria-label="Filter reorder queue"
+                    aria-label="Filter supplies to restock"
                 >
                     <button
                         type="button"
                         role="tab"
                         :aria-selected="activeFilter === 'all'"
-                        class="rounded-lg px-2.5 py-1 font-medium transition-all"
+                        class="min-h-11 flex-auto cursor-pointer rounded-md px-2.5 py-1 font-medium whitespace-nowrap tabular-nums transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                         :class="
                             activeFilter === 'all'
-                                ? 'bg-background font-semibold text-foreground shadow-2xs'
+                                ? 'bg-card font-semibold text-foreground shadow-2xs'
                                 : 'text-muted-foreground hover:text-foreground'
                         "
                         @click="activeFilter = 'all'"
@@ -472,11 +470,11 @@ function confidenceTier(score: number | null): {
                         type="button"
                         role="tab"
                         :aria-selected="activeFilter === 'urgent'"
-                        class="rounded-lg px-2.5 py-1 font-medium transition-all"
+                        class="min-h-11 flex-auto cursor-pointer rounded-md px-2.5 py-1 font-medium whitespace-nowrap tabular-nums transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                         :class="
                             activeFilter === 'urgent'
-                                ? 'bg-rose-500/15 font-semibold text-rose-700 shadow-2xs dark:text-rose-300'
-                                : 'text-muted-foreground hover:text-rose-600 dark:hover:text-rose-300'
+                                ? 'bg-card font-semibold text-status-danger shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground'
                         "
                         @click="activeFilter = 'urgent'"
                     >
@@ -486,154 +484,144 @@ function confidenceTier(score: number | null): {
                         type="button"
                         role="tab"
                         :aria-selected="activeFilter === 'at_risk'"
-                        class="rounded-lg px-2.5 py-1 font-medium transition-all"
+                        class="min-h-11 flex-auto cursor-pointer rounded-md px-2.5 py-1 font-medium whitespace-nowrap tabular-nums transition-[background-color,color,box-shadow] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                         :class="
                             activeFilter === 'at_risk'
-                                ? 'bg-amber-500/15 font-semibold text-amber-800 shadow-2xs dark:text-amber-200'
-                                : 'text-muted-foreground hover:text-amber-700 dark:hover:text-amber-300'
+                                ? 'bg-card font-semibold text-status-warning shadow-2xs'
+                                : 'text-muted-foreground hover:text-foreground'
                         "
                         @click="activeFilter = 'at_risk'"
                     >
-                        At Risk ({{ atRiskItems.length }})
+                        At risk ({{ atRiskItems.length }})
                     </button>
                 </div>
             </div>
 
-            <!-- Zero State: Optimal Inventory Health -->
             <div
                 v-if="summary.items.length === 0"
-                class="rounded-2xl border border-dashed border-emerald-500/30 bg-emerald-500/5 px-6 py-12 text-center"
+                class="rounded-xl border border-dashed border-border bg-background/50 px-4 py-10 text-center sm:px-6"
             >
-                <div
-                    class="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/25 dark:text-emerald-300"
-                >
-                    <ShieldCheck class="size-6" />
+                <div class="prism-icon-box mx-auto mb-3">
+                    <CalendarClock aria-hidden="true" class="size-5" />
                 </div>
-                <h4 class="font-display text-base font-bold text-foreground">
-                    All Consumable Stock Levels are Healthy
+                <h4 class="font-display text-lg font-normal text-foreground">
+                    No forecasts yet
                 </h4>
                 <p
                     class="mx-auto mt-1.5 max-w-md text-sm text-muted-foreground"
                 >
-                    The predictive engine calculates safe buffer margins across
-                    all tracked items. When velocity surges or replenishment is
-                    needed, items appear here automatically.
+                    PRISM updates forecasts every night. Check back after the
+                    next update to see which supplies need restocking.
                 </p>
             </div>
 
-            <!-- Filtered Empty State -->
             <div
                 v-else-if="filteredItems.length === 0"
-                class="rounded-2xl border border-dashed border-border px-6 py-8 text-center"
+                class="rounded-xl border border-dashed border-border px-4 py-8 text-center sm:px-6"
             >
                 <PackageSearch
+                    aria-hidden="true"
                     class="mx-auto mb-2 size-8 text-muted-foreground"
                 />
                 <p class="text-sm font-semibold text-foreground">
-                    No items match the selected filter
+                    No matching supplies
                 </p>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    There are currently no items under the
-                    <strong class="font-medium text-foreground">{{
-                        activeFilter
-                    }}</strong>
-                    classification.
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{
+                        activeFilter === 'urgent'
+                            ? 'No supplies in this list are urgent.'
+                            : 'No supplies in this list are at risk.'
+                    }}
+                    Clear your filters to see all of them.
                 </p>
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    class="mt-3 text-xs"
+                    class="mt-3"
                     @click="activeFilter = 'all'"
                 >
-                    View All Items
+                    Clear filters
                 </Button>
             </div>
 
-            <!-- Item Cards Grid -->
-            <div v-else class="grid gap-3.5">
+            <div
+                v-else
+                class="prism-scroll-area scrollbar-thin grid grid-cols-1 gap-4 pr-1.5"
+            >
                 <article
                     v-for="item in filteredItems"
                     :key="item.product_id"
-                    class="group relative rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+                    class="group prism-surface-interactive relative min-w-0 rounded-xl border p-3 sm:p-4"
                     :class="
                         item.predicted_days_until_stockout !== null &&
                         item.predicted_days_until_stockout <= 7
-                            ? 'border-rose-500/30 bg-card hover:border-rose-500/50'
+                            ? 'border-status-danger/30 hover:border-status-danger/50'
                             : item.predicted_days_until_stockout !== null &&
                                 item.predicted_days_until_stockout <= 14
-                              ? 'border-amber-500/30 bg-card hover:border-amber-500/50'
-                              : 'border-border/80 bg-card hover:border-border'
+                              ? 'border-status-warning/30 hover:border-status-warning/50'
+                              : 'border-border hover:border-primary/35'
                     "
                 >
                     <div
-                        class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between"
+                        class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between"
                     >
-                        <!-- Left Details Column -->
-                        <div class="space-y-3 lg:max-w-2xl">
-                            <!-- Title & Status Badges -->
+                        <div class="min-w-0 flex-1 space-y-3">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h4 class="font-bold text-foreground">
+                                <h4
+                                    class="max-w-full min-w-0 font-semibold wrap-break-word text-foreground"
+                                >
                                     {{ item.product_name }}
                                 </h4>
                                 <span
-                                    class="inline-flex rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 font-mono text-[11px] font-semibold text-foreground"
+                                    class="inline-block max-w-full min-w-0 truncate rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-xs font-medium text-foreground"
+                                    :title="`Product code: ${item.sku}`"
                                 >
                                     {{ item.sku }}
                                 </span>
-                                <!-- Stockout Horizon Badge -->
                                 <span
                                     v-if="
                                         item.predicted_days_until_stockout !==
                                         null
                                     "
-                                    class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase"
+                                    class="prism-pill"
                                     :class="
-                                        item.predicted_days_until_stockout <= 7
-                                            ? 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                                            : 'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                                        daysLeftTone(
+                                            item.predicted_days_until_stockout,
+                                        )
                                     "
                                 >
                                     <span
-                                        class="size-1.5 rounded-full"
-                                        :class="
-                                            item.predicted_days_until_stockout <=
-                                            7
-                                                ? 'animate-pulse bg-rose-500'
-                                                : 'bg-amber-500'
-                                        "
+                                        class="size-1.5 rounded-full bg-current"
                                         aria-hidden="true"
                                     />
                                     <span>
                                         {{
                                             item.predicted_days_until_stockout <=
                                             0
-                                                ? 'Stockout Imminent'
-                                                : `Depletes in ~${item.predicted_days_until_stockout} day${item.predicted_days_until_stockout === 1 ? '' : 's'}`
+                                                ? 'Less than 1 day left'
+                                                : `${item.predicted_days_until_stockout} day${item.predicted_days_until_stockout === 1 ? '' : 's'} left`
                                         }}
                                     </span>
                                 </span>
                             </div>
 
-                            <!-- Inventory Metrics Row -->
                             <div
-                                class="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4"
+                                class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 sm:gap-3"
                             >
                                 <div
-                                    class="rounded-xl border border-border/50 bg-muted/20 p-2.5"
+                                    class="min-w-0 rounded-lg border border-border bg-muted/30 p-2.5"
                                 >
-                                    <span
-                                        class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
-                                    >
-                                        On Hand
+                                    <span class="text-muted-foreground">
+                                        In stock
                                     </span>
                                     <div
-                                        class="mt-0.5 font-display text-base font-bold text-foreground"
+                                        class="mt-0.5 font-display text-lg font-semibold wrap-break-word text-foreground tabular-nums"
                                     >
                                         {{ item.current_on_hand_qty }}
                                     </div>
                                     <div
-                                        class="mt-1 h-1 w-full overflow-hidden rounded-full bg-border/60"
+                                        class="mt-1 h-1 w-full overflow-hidden rounded-full bg-border"
                                     >
                                         <div
                                             class="h-full rounded-full transition-all duration-300"
@@ -650,35 +638,26 @@ function confidenceTier(score: number | null): {
                                 </div>
 
                                 <div
-                                    class="rounded-xl border border-border/50 bg-muted/20 p-2.5"
+                                    class="min-w-0 rounded-lg border border-border bg-muted/30 p-2.5"
                                 >
-                                    <span
-                                        class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
-                                    >
-                                        Reorder Point
+                                    <span class="text-muted-foreground">
+                                        Reorder level
                                     </span>
                                     <div
-                                        class="mt-0.5 font-display text-base font-bold text-foreground"
+                                        class="mt-0.5 font-display text-lg font-semibold wrap-break-word text-foreground tabular-nums"
                                     >
                                         {{ item.reorder_point_qty }}
                                     </div>
-                                    <span
-                                        class="text-[10px] text-muted-foreground"
-                                    >
-                                        Safety threshold
-                                    </span>
                                 </div>
 
                                 <div
-                                    class="rounded-xl border border-border/50 bg-muted/20 p-2.5"
+                                    class="min-w-0 rounded-lg border border-border bg-muted/30 p-2.5"
                                 >
-                                    <span
-                                        class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
-                                    >
-                                        Daily Demand
+                                    <span class="text-muted-foreground">
+                                        Daily usage
                                     </span>
                                     <div
-                                        class="mt-0.5 font-display text-base font-bold text-foreground"
+                                        class="mt-0.5 font-display text-lg font-semibold wrap-break-word text-foreground tabular-nums"
                                     >
                                         {{
                                             item.predicted_daily_consumption.toFixed(
@@ -686,24 +665,20 @@ function confidenceTier(score: number | null): {
                                             )
                                         }}
                                     </div>
-                                    <span
-                                        class="text-[10px] text-muted-foreground"
-                                    >
-                                        units / day
+                                    <span class="text-muted-foreground">
+                                        units a day
                                     </span>
                                 </div>
 
                                 <div
-                                    class="rounded-xl border border-border/50 bg-muted/20 p-2.5"
+                                    class="min-w-0 rounded-lg border border-border bg-muted/30 p-2.5"
                                 >
-                                    <span
-                                        class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
-                                    >
-                                        Model Score
+                                    <span class="text-muted-foreground">
+                                        Confidence
                                     </span>
-                                    <div class="mt-0.5">
+                                    <div class="my-0.5">
                                         <span
-                                            class="inline-flex rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold"
+                                            class="prism-pill"
                                             :class="
                                                 confidenceTier(
                                                     item.confidence_score,
@@ -711,15 +686,13 @@ function confidenceTier(score: number | null): {
                                             "
                                         >
                                             {{
-                                                item.confidence_score?.toFixed(
-                                                    0,
-                                                ) ?? '0'
-                                            }}%
+                                                formatConfidence(
+                                                    item.confidence_score,
+                                                )
+                                            }}
                                         </span>
                                     </div>
-                                    <span
-                                        class="text-[10px] text-muted-foreground"
-                                    >
+                                    <span class="text-muted-foreground">
                                         {{
                                             confidenceTier(
                                                 item.confidence_score,
@@ -730,44 +703,46 @@ function confidenceTier(score: number | null): {
                             </div>
                         </div>
 
-                        <!-- Right Recommendation & Action Column -->
                         <div
-                            class="flex flex-col gap-3 rounded-2xl border border-border/60 bg-muted/20 p-4 lg:w-64 lg:shrink-0"
+                            class="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:p-4 xl:w-64 xl:shrink-0 xl:flex-col xl:flex-nowrap xl:items-stretch"
                         >
-                            <div>
-                                <div
-                                    class="text-[10px] font-bold tracking-wider text-muted-foreground uppercase"
-                                >
-                                    Recommended Reorder
+                            <div class="min-w-0">
+                                <div class="text-xs text-muted-foreground">
+                                    Quantity to order
                                 </div>
-                                <div class="mt-0.5 flex items-baseline gap-1">
+                                <div
+                                    class="mt-0.5 flex flex-wrap items-baseline gap-1"
+                                >
                                     <span
-                                        class="font-display text-2xl font-extrabold text-foreground"
+                                        class="font-display text-2xl font-semibold text-foreground tabular-nums"
                                     >
                                         {{ item.recommended_reorder_qty }}
                                     </span>
                                     <span
-                                        class="text-xs font-semibold text-muted-foreground"
-                                        >units</span
+                                        class="text-xs text-muted-foreground"
+                                        >{{
+                                            item.recommended_reorder_qty === 1
+                                                ? 'unit'
+                                                : 'units'
+                                        }}</span
                                     >
                                 </div>
-                                <p
-                                    class="mt-1 text-[11px] text-muted-foreground"
-                                >
+                                <p class="mt-1 text-xs text-muted-foreground">
                                     {{
                                         item.predicted_stockout_date
-                                            ? `Est. stockout ${formatDate(item.predicted_stockout_date)}`
-                                            : 'No definite stockout date'
+                                            ? `May run out on ${formatDate(item.predicted_stockout_date)}`
+                                            : 'No estimate for when stock runs out'
                                     }}
                                 </p>
                             </div>
 
-                            <div class="flex items-center gap-2 pt-1">
+                            <div
+                                class="prism-actions xl:flex-col xl:items-stretch"
+                            >
                                 <Button
                                     v-if="item.recommended_reorder_qty > 0"
                                     size="sm"
                                     as-child
-                                    class="h-9 flex-1 gap-1.5 rounded-xl font-semibold shadow-xs"
                                 >
                                     <Link
                                         :href="
@@ -779,20 +754,21 @@ function confidenceTier(score: number | null): {
                                             })
                                         "
                                     >
-                                        <span>Create PO</span>
-                                        <ArrowUpRight class="size-3.5" />
+                                        <span>New purchase order</span>
+                                        <ArrowUpRight
+                                            aria-hidden="true"
+                                            class="size-3.5"
+                                        />
                                     </Link>
                                 </Button>
 
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    as-child
-                                    class="h-9 rounded-xl text-xs"
-                                >
+                                <Button variant="outline" size="sm" as-child>
                                     <Link :href="productsShow(item.product_id)">
-                                        <Eye class="mr-1 size-3.5" />
-                                        <span>View</span>
+                                        <Eye
+                                            aria-hidden="true"
+                                            class="size-3.5"
+                                        />
+                                        <span>View details</span>
                                     </Link>
                                 </Button>
                             </div>

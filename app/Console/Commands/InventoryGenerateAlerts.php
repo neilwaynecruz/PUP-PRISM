@@ -6,6 +6,7 @@ use App\Enums\ProductType;
 use App\Models\InventoryAlert;
 use App\Models\Product;
 use App\Models\StockLot;
+use App\Services\DashboardStatsCache;
 use App\Services\NotificationService;
 use App\Support\SchedulerHeartbeat;
 use Carbon\CarbonImmutable;
@@ -20,7 +21,7 @@ class InventoryGenerateAlerts extends Command
     /**
      * Execute the console command.
      */
-    public function handle(NotificationService $notificationService): int
+    public function handle(NotificationService $notificationService, DashboardStatsCache $dashboardStatsCache): int
     {
         $now = CarbonImmutable::now();
         $todayDate = $now->toDateString();
@@ -35,6 +36,7 @@ class InventoryGenerateAlerts extends Command
             ->get();
 
         $activeLowStockProductIds = [];
+        $newLowStockNotifications = [];
 
         foreach ($lowStockProducts as $product) {
             $onHand = $product->stock->on_hand_qty ?? 0;
@@ -47,15 +49,17 @@ class InventoryGenerateAlerts extends Command
                     'stock_lot_id' => null,
                 ],
                 [
-                    'message' => "Low stock: {$product->name} ({$product->sku}) has {$onHand} on hand (threshold {$product->reorder_threshold}).",
+                    'message' => "Low stock: {$product->name} ({$product->sku}) has {$onHand} in stock (reorder level {$product->reorder_threshold}).",
                     'detected_at' => $now,
                 ],
             );
 
             if ($alert->wasRecentlyCreated) {
-                $notificationService->lowStockAlert($product, $onHand);
+                $newLowStockNotifications[] = ['product' => $product, 'current_stock' => $onHand];
             }
         }
+
+        $notificationService->lowStockAlertsBatch($newLowStockNotifications);
 
         $staleLowStockAlerts = InventoryAlert::query()
             ->where('type', 'low_stock')
@@ -76,6 +80,7 @@ class InventoryGenerateAlerts extends Command
             ->get();
 
         $activeExpiringLotIds = [];
+        $newExpiringNotifications = [];
 
         foreach ($expiringLots as $lot) {
             $activeExpiringLotIds[] = $lot->id;
@@ -89,15 +94,17 @@ class InventoryGenerateAlerts extends Command
                     'stock_lot_id' => $lot->id,
                 ],
                 [
-                    'message' => "Expiring soon: {$lot->product->name} ({$lot->product->sku}) lot #{$lot->id} expires {$lot->expires_at}.",
+                    'message' => "Expiring soon: {$lot->product->name} ({$lot->product->sku}), batch #{$lot->id}, expires on {$lot->expires_at?->toDateString()}.",
                     'detected_at' => $now,
                 ],
             );
 
             if ($alert->wasRecentlyCreated) {
-                $notificationService->expiringStockAlert($lot, $daysLeft);
+                $newExpiringNotifications[] = ['lot' => $lot, 'days_until_expiration' => $daysLeft];
             }
         }
+
+        $notificationService->expiringStockAlertsBatch($newExpiringNotifications);
 
         $staleExpiringAlerts = InventoryAlert::query()
             ->where('type', 'expiring')
@@ -128,7 +135,7 @@ class InventoryGenerateAlerts extends Command
                     'stock_lot_id' => $lot->id,
                 ],
                 [
-                    'message' => "Expired lot: {$lot->product->name} ({$lot->product->sku}) lot #{$lot->id} expired {$lot->expires_at}.",
+                    'message' => "Expired stock: {$lot->product->name} ({$lot->product->sku}), batch #{$lot->id}, expired on {$lot->expires_at?->toDateString()}.",
                     'detected_at' => $now,
                 ],
             );
@@ -143,6 +150,8 @@ class InventoryGenerateAlerts extends Command
         }
 
         $staleExpiredAlerts->update(['resolved_at' => $now]);
+
+        $dashboardStatsCache->invalidate();
 
         $this->info('Inventory alerts generated.');
 

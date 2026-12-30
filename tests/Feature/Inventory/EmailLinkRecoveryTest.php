@@ -60,7 +60,7 @@ test('wrong account gets actionable handover guidance without recipient details 
 
     $this->actingAs($other)->get(route('inventory.handover.verify', ['handoverLog' => $handover, 'token' => $token]))
         ->assertForbidden()
-        ->assertSee('Sign out and reopen the latest handover email')
+        ->assertSee('sign out and open the latest handover email')
         ->assertDontSee($recipient->email)
         ->assertDontSee($token)
         ->assertSessionMissing("handover_verify_token.{$handover->id}");

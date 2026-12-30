@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schema;
 
 class QueueOperationsService
 {
+    private ?bool $jobsTableExists = null;
+
+    private ?bool $failedJobsTableExists = null;
+
     /**
      * @return array<string, mixed>
      */
@@ -15,17 +19,62 @@ class QueueOperationsService
     {
         $connection = (string) config('queue.default');
         $retryAfter = $this->retryAfterSeconds($connection);
+        $jobStats = $this->jobAggregates($retryAfter);
 
         return [
             'connection' => $connection,
-            'pending_jobs_count' => $this->pendingJobsCount(),
+            'pending_jobs_count' => $jobStats['pending_jobs_count'],
             'pending_by_queue' => $this->pendingJobsByQueue(),
-            'reserved_jobs_count' => $this->reservedJobsCount(),
-            'possibly_stuck_jobs_count' => $this->possiblyStuckJobsCount($retryAfter),
+            'reserved_jobs_count' => $jobStats['reserved_jobs_count'],
+            'possibly_stuck_jobs_count' => $jobStats['possibly_stuck_jobs_count'],
             'failed_jobs_count' => $this->failedJobsCount(),
-            'oldest_pending_job_age_seconds' => $this->oldestPendingJobAgeSeconds(),
+            'oldest_pending_job_age_seconds' => $jobStats['oldest_pending_job_age_seconds'],
             'recent_failed_jobs' => $this->recentFailedJobs(),
-            'recommended_worker_command' => 'php artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600',
+            'recommended_worker_command' => 'php artisan queue:work --queue=security,mail,reports,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600',
+        ];
+    }
+
+    /**
+     * @return array{
+     *     pending_jobs_count: int,
+     *     reserved_jobs_count: int,
+     *     possibly_stuck_jobs_count: int,
+     *     oldest_pending_job_age_seconds: int|null
+     * }
+     */
+    private function jobAggregates(int $retryAfter): array
+    {
+        if (! $this->hasJobsTable()) {
+            return [
+                'pending_jobs_count' => 0,
+                'reserved_jobs_count' => 0,
+                'possibly_stuck_jobs_count' => 0,
+                'oldest_pending_job_age_seconds' => null,
+            ];
+        }
+
+        $stuckBefore = CarbonImmutable::now()->subSeconds($retryAfter)->getTimestamp();
+        $row = DB::table('jobs')
+            ->selectRaw('COUNT(*) as pending_count')
+            ->selectRaw('SUM(CASE WHEN reserved_at IS NOT NULL THEN 1 ELSE 0 END) as reserved_count')
+            ->selectRaw('SUM(CASE WHEN reserved_at IS NOT NULL AND reserved_at < ? THEN 1 ELSE 0 END) as stuck_count', [$stuckBefore])
+            ->selectRaw('MIN(created_at) as oldest_created_at')
+            ->first();
+
+        $oldest = $row->oldest_created_at ?? null;
+        $oldestAge = null;
+
+        if (is_numeric($oldest)) {
+            $oldestAge = max(0, CarbonImmutable::now()->getTimestamp() - (int) $oldest);
+        } elseif (is_string($oldest) && $oldest !== '') {
+            $oldestAge = max(0, (int) CarbonImmutable::parse($oldest)->diffInSeconds(CarbonImmutable::now(), false));
+        }
+
+        return [
+            'pending_jobs_count' => (int) ($row->pending_count ?? 0),
+            'reserved_jobs_count' => (int) ($row->reserved_count ?? 0),
+            'possibly_stuck_jobs_count' => (int) ($row->stuck_count ?? 0),
+            'oldest_pending_job_age_seconds' => $oldestAge,
         ];
     }
 
@@ -81,7 +130,7 @@ class QueueOperationsService
 
     public function failedJobsCount(): int
     {
-        if (! Schema::hasTable('failed_jobs')) {
+        if (! $this->hasFailedJobsTable()) {
             return 0;
         }
 
@@ -108,7 +157,7 @@ class QueueOperationsService
      */
     public function recentFailedJobs(int $limit = 5): array
     {
-        if (! Schema::hasTable('failed_jobs')) {
+        if (! $this->hasFailedJobsTable()) {
             return [];
         }
 
@@ -156,7 +205,12 @@ class QueueOperationsService
 
     private function hasJobsTable(): bool
     {
-        return Schema::hasTable('jobs');
+        return $this->jobsTableExists ??= Schema::hasTable('jobs');
+    }
+
+    private function hasFailedJobsTable(): bool
+    {
+        return $this->failedJobsTableExists ??= Schema::hasTable('failed_jobs');
     }
 
     private function retryAfterSeconds(string $connection): int

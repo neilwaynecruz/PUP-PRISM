@@ -57,7 +57,7 @@ class StorePositionRequest extends FormRequest
                 $department = Department::query()->find($departmentId);
 
                 if ($department instanceof Department && ! $department->is_active) {
-                    $validator->errors()->add('department_id', __('Positions cannot be assigned to an inactive department.'));
+                    $validator->errors()->add('department_id', __('You cannot assign positions to an inactive department.'));
                 }
             },
         ];

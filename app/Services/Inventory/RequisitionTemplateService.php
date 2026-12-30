@@ -66,11 +66,13 @@ class RequisitionTemplateService
             ->values();
 
         /** @var Collection<string, Product> $products */
-        $products = Product::query()
-            ->withTrashed()
-            ->whereIn('sku', $templateSkus->all())
-            ->get(['id', 'sku', 'name', 'is_active', 'deleted_at'])
-            ->keyBy('sku');
+        $products = $templateSkus->isNotEmpty()
+            ? Product::query()
+                ->withTrashed()
+                ->whereIn('sku', $templateSkus->all())
+                ->get(['id', 'sku', 'name', 'is_active', 'deleted_at'])
+                ->keyBy('sku')
+            : collect();
 
         return $templates
             ->map(function (RequisitionTemplate $template) use ($products): array {
@@ -89,7 +91,7 @@ class RequisitionTemplateService
                                 'message' => $available
                                     ? null
                                     : ($product === null || $product->trashed()
-                                        ? 'This SKU is no longer in the catalog.'
+                                        ? 'This product is no longer in the product list.'
                                         : 'This product is currently inactive.'),
                             ],
                         ];

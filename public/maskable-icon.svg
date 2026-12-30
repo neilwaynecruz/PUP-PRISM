@@ -1,18 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-<title id="title">PRISM maskable icon</title>
-<desc id="desc">Maskable install icon for the PRISM progressive web app</desc>
-<defs>
-<linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-<stop offset="0%" stop-color="#020617" />
-<stop offset="100%" stop-color="#1e293b" />
-</linearGradient>
-<linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-<stop offset="0%" stop-color="#38bdf8" />
-<stop offset="100%" stop-color="#2563eb" />
-</linearGradient>
-</defs>
-<rect width="512" height="512" rx="132" fill="url(#bg)" />
-<circle cx="256" cy="256" r="184" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="20" />
-<path d="M144 146h156c76 0 126 46 126 116c0 72-50 120-126 120h-77v54h-79V146Zm79 66v104h67c33 0 55-19 55-52c0-32-22-52-55-52h-67Z" fill="#f8fafc" />
-<path d="M359 140l51 51l-51 51" fill="none" stroke="url(#accent)" stroke-linecap="round" stroke-linejoin="round" stroke-width="24" />
+    <title id="title">PRISM maskable icon</title>
+    <desc id="desc">Maskable install icon for the PRISM progressive web app</desc>
+    <defs>
+        <linearGradient id="seal" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#7c1736" />
+            <stop offset="55%" stop-color="#5e1028" />
+            <stop offset="100%" stop-color="#42091b" />
+        </linearGradient>
+        <linearGradient id="gold" x1="260" y1="224" x2="332" y2="348" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#efd07d" />
+            <stop offset="100%" stop-color="#c58f30" />
+        </linearGradient>
+    </defs>
+    <rect width="512" height="512" fill="url(#seal)" />
+    <g transform="translate(256 256) scale(0.8) translate(-256 -256)">
+        <polygon points="256,70 262.5,85.2 279,86.6 266.4,97.4 270.2,113.5 256,104.8 241.8,113.5 245.6,97.4 233,86.6 249.5,85.2" fill="#efd07d" />
+        <path d="M212 128L118 182V344L224 405" fill="none" stroke="#f7f1e6" stroke-opacity="0.9" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M300 128L394 182V344L288 405" fill="none" stroke="#e2be6b" stroke-opacity="0.92" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" />
+        <polygon points="256,160 340,208 256,256 172,208" fill="#fbf6ec" />
+        <polygon points="165,220 249,268 249,365 165,317" fill="#eadecd" />
+        <path d="M187 260L227 283M187 288L227 311" fill="none" stroke="#5a0e25" stroke-opacity="0.42" stroke-width="10" stroke-linecap="round" />
+        <polygon points="263,268 347,220 347,317 263,365" fill="url(#gold)" />
+        <polygon points="263,268 347,220 305,292" fill="#fbf3dc" fill-opacity="0.34" />
+    </g>
 </svg>

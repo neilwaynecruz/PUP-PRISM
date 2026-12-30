@@ -1,21 +1,30 @@
 <script setup lang="ts">
+import { statusLabel } from '@/lib/statusLabels';
+
 defineProps<{
     warnings: string[];
     usage: Record<string, number>;
 }>();
+
+const usageLabels: Record<string, string> = {
+    requisitions: 'Requests',
+    stock_movements: 'Stock changes',
+};
+
+function usageLabel(key: string): string {
+    return usageLabels[key] ?? statusLabel(key);
+}
 </script>
 
 <template>
     <div
         v-if="warnings.length > 0 || Object.keys(usage).length > 0"
-        class="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"
+        class="min-w-0 rounded-xl border border-status-warning/30 bg-status-warning/5 p-4 text-sm sm:p-6"
     >
-        <p class="font-semibold text-amber-800 dark:text-amber-300">
-            Usage impact
-        </p>
+        <h2 class="prism-section-title">Where this is used</h2>
         <ul
             v-if="warnings.length"
-            class="mt-2 list-disc space-y-1 pl-5 text-muted-foreground"
+            class="mt-2 list-disc space-y-1 pl-5 wrap-break-word text-muted-foreground"
         >
             <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
         </ul>
@@ -23,9 +32,9 @@ defineProps<{
             <span
                 v-for="(count, key) in usage"
                 :key="key"
-                class="rounded-full bg-muted px-2.5 py-1 text-xs font-medium capitalize"
+                class="prism-pill border-border bg-card text-foreground"
             >
-                {{ String(key).replace(/_/g, ' ') }}: {{ count }}
+                {{ usageLabel(String(key)) }}: {{ count }}
             </span>
         </div>
     </div>

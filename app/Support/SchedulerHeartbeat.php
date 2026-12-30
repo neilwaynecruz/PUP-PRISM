@@ -33,11 +33,11 @@ class SchedulerHeartbeat
     public static function expectations(): array
     {
         $expectations = [
-            self::COMMAND_GENERATE_DEMAND_FORECASTS => ['label' => 'Demand forecasts', 'schedule' => 'Daily at 1:30 AM', 'max_gap_hours' => 26],
-            self::COMMAND_INVENTORY_GENERATE_ALERTS => ['label' => 'Inventory alerts', 'schedule' => 'Daily at 2:00 AM', 'max_gap_hours' => 26],
+            self::COMMAND_GENERATE_DEMAND_FORECASTS => ['label' => 'Usage forecasts', 'schedule' => 'Daily at 1:30 AM', 'max_gap_hours' => 26],
+            self::COMMAND_INVENTORY_GENERATE_ALERTS => ['label' => 'Alerts', 'schedule' => 'Daily at 2:00 AM', 'max_gap_hours' => 26],
             self::COMMAND_SEND_NOTIFICATION_DIGESTS => ['label' => 'Notification digests', 'schedule' => 'Daily at 8:00 AM', 'max_gap_hours' => 26],
             self::COMMAND_TRASH_CLEANUP => ['label' => 'Trash cleanup', 'schedule' => 'Daily at midnight', 'max_gap_hours' => 26],
-            self::COMMAND_PRUNE_OPERATIONAL_DATA => ['label' => 'Operational data pruning', 'schedule' => 'Weekly, Sunday 3:30 AM', 'max_gap_hours' => 180],
+            self::COMMAND_PRUNE_OPERATIONAL_DATA => ['label' => 'Old system data cleanup', 'schedule' => 'Weekly, Sunday 3:30 AM', 'max_gap_hours' => 180],
         ];
 
         if (! config('retention.scheduling_enabled')) {

@@ -40,6 +40,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     cancel as handoverCancel,
     index as handoverIndex,
@@ -137,10 +138,7 @@ const props = defineProps<{
 defineOptions({
     name: 'HandoverInitiatePage',
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: handoverIndex() },
-            { title: 'Handover', href: handoverIndex() },
-        ],
+        breadcrumbs: [{ title: 'Handover', href: handoverIndex() }],
     },
 });
 
@@ -407,7 +405,7 @@ function positionLabel(
 }
 
 function formatStatus(value: string | null): string {
-    return value ? value.replace(/_/g, ' ') : '—';
+    return statusLabel(value) || '—';
 }
 
 const statusMeta: Record<
@@ -415,72 +413,67 @@ const statusMeta: Record<
     { label: string; classes: string; stripe: string }
 > = {
     pending: {
-        label: 'Awaiting verification',
+        label: statusLabel('pending'),
         classes:
-            'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
-        stripe: 'bg-amber-500',
+            'border-status-warning/30 bg-status-warning/10 text-status-warning',
+        stripe: 'bg-status-warning',
     },
     verified: {
-        label: 'Verified',
+        label: statusLabel('verified'),
         classes:
-            'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        stripe: 'bg-emerald-500',
+            'border-status-success/30 bg-status-success/10 text-status-success',
+        stripe: 'bg-status-success',
     },
     cancelled: {
-        label: 'Cancelled',
+        label: statusLabel('cancelled'),
         classes: 'border-border bg-muted/70 text-muted-foreground',
         stripe: 'bg-muted-foreground/40',
     },
 };
 
 const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
-    { value: '', label: 'All' },
-    { value: 'pending', label: 'Awaiting' },
-    { value: 'verified', label: 'Verified' },
-    { value: 'cancelled', label: 'Cancelled' },
+    { value: '', label: 'All statuses' },
+    { value: 'pending', label: statusLabel('pending') },
+    { value: 'verified', label: statusLabel('verified') },
+    { value: 'cancelled', label: statusLabel('cancelled') },
 ];
 </script>
 
 <template>
-    <Head title="Asset handover" />
+    <Head title="Handover" />
 
-    <div
-        class="flex flex-col gap-6 p-4 sm:p-6"
-        data-testid="handover-initiate-page"
-    >
-        <div
-            class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between"
-        >
+    <div class="prism-page" data-testid="handover-initiate-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Digital asset handover"
-                description="Transfer accountability for an asset to another person. The recipient confirms with a signature before any records change."
+                title="Handover"
+                description="Transfer responsibility for an asset to another person. Records change only after the recipient signs to confirm."
             />
-            <div class="flex flex-wrap gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2 text-xs">
                 <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 font-medium text-amber-800 transition hover:bg-amber-500/15 dark:text-amber-300"
+                    class="prism-pill min-h-11 cursor-pointer border-status-warning/30 bg-status-warning/10 px-3 text-status-warning transition hover:bg-status-warning/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
                     @click="historyStatus = 'pending'"
                 >
-                    <Clock3 class="h-3.5 w-3.5" />
-                    {{ counts.pending }} awaiting verification
+                    <Clock3 aria-hidden="true" class="size-3.5" />
+                    {{ counts.pending }} pending
                 </button>
                 <span
-                    class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 font-medium text-emerald-700 dark:text-emerald-300"
+                    class="prism-pill min-h-11 border-status-success/30 bg-status-success/10 px-3 text-status-success sm:min-h-9"
                 >
-                    <CheckCircle2 class="h-3.5 w-3.5" />
+                    <CheckCircle2 aria-hidden="true" class="size-3.5" />
                     {{ counts.verified_this_month }} verified this month
                 </span>
             </div>
         </div>
 
         <div
-            class="grid items-start gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+            class="grid grid-cols-1 items-start gap-5 sm:gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
         >
             <Form
                 v-bind="HandoverController.store.form()"
                 v-slot="{ errors, processing }"
-                class="grid gap-4"
+                class="grid min-w-0 grid-cols-1 gap-4"
                 @success="onHandoverSent"
             >
                 <input
@@ -496,42 +489,44 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
 
                 <!-- Step 1: Asset -->
                 <section
-                    class="rounded-xl border border-border/60 bg-card shadow-sm"
+                    class="prism-panel"
                     aria-labelledby="handover-step-asset"
                 >
                     <header
-                        class="flex items-center gap-3 border-b border-border/50 px-5 py-3.5"
+                        class="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-6"
                     >
                         <span
-                            class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
                             >1</span
                         >
-                        <div>
+                        <div class="min-w-0">
                             <h2
                                 id="handover-step-asset"
-                                class="text-sm font-semibold"
+                                class="prism-section-title"
                             >
-                                Choose the asset
+                                Select an asset
                             </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Scan its label, type the tag code, or search by
-                                name, holder, or location.
+                            <p class="mt-0.5 text-sm text-muted-foreground">
+                                Scan its label, enter the asset tag, or search
+                                by name, position, or location.
                             </p>
                         </div>
                     </header>
 
-                    <div class="grid gap-3 px-5 py-4">
+                    <div class="prism-panel-body grid grid-cols-1 gap-4">
                         <div
                             v-if="selectedAsset"
-                            class="rounded-xl border p-4"
+                            class="min-w-0 rounded-lg border p-3 wrap-break-word sm:p-4"
                             :class="
                                 selectedAsset.eligible
-                                    ? 'border-emerald-500/30 bg-emerald-500/4'
-                                    : 'border-rose-500/30 bg-rose-500/4'
+                                    ? 'border-status-success/30 bg-status-success/5'
+                                    : 'border-status-danger/30 bg-status-danger/5'
                             "
                             data-testid="handover-selected-asset"
                         >
-                            <div class="flex items-start justify-between gap-3">
+                            <div
+                                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                            >
                                 <div class="min-w-0">
                                     <div class="text-base font-semibold">
                                         {{
@@ -540,17 +535,19 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                         }}
                                     </div>
                                     <div
-                                        class="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground"
+                                        class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground"
                                     >
                                         <span
-                                            class="font-mono font-medium text-foreground/80"
+                                            class="min-w-0 font-mono font-medium wrap-anywhere text-foreground"
                                             >{{ selectedAsset.tag_code }}</span
                                         >
-                                        <span v-if="selectedAsset.category"
+                                        <span
+                                            v-if="selectedAsset.category"
+                                            class="min-w-0"
                                             >·
                                             {{ selectedAsset.category }}</span
                                         >
-                                        <span class="capitalize"
+                                        <span
                                             >·
                                             {{
                                                 formatStatus(
@@ -558,35 +555,34 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                                 )
                                             }}</span
                                         >
-                                        <span
-                                            v-if="selectedAsset.condition"
-                                            class="capitalize"
-                                            >·
+                                        <span v-if="selectedAsset.condition"
+                                            >· Condition:
                                             {{
                                                 formatStatus(
                                                     selectedAsset.condition,
                                                 )
-                                            }}
-                                            condition</span
+                                            }}</span
                                         >
                                     </div>
                                 </div>
                                 <Button
                                     type="button"
-                                    variant="ghost"
+                                    variant="outline"
                                     size="sm"
-                                    class="h-8 shrink-0 rounded-lg"
+                                    class="shrink-0"
                                     @click="clearAsset"
                                 >
-                                    <X class="mr-1 h-3.5 w-3.5" />
+                                    <X aria-hidden="true" />
                                     Change
                                 </Button>
                             </div>
 
-                            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-                                <div>
+                            <dl
+                                class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2"
+                            >
+                                <div class="min-w-0">
                                     <dt class="text-xs text-muted-foreground">
-                                        Currently accountable
+                                        Assigned to
                                     </dt>
                                     <dd class="font-medium">
                                         {{
@@ -625,45 +621,50 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                             }}
                                         </template>
                                         <template v-else>
-                                            No verified holder on record
+                                            No person responsible on record
                                         </template>
                                     </dd>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <dt class="text-xs text-muted-foreground">
                                         Location
                                     </dt>
                                     <dd
-                                        class="flex items-center gap-1 font-medium"
+                                        class="flex items-start gap-1 font-medium"
                                     >
                                         <MapPin
-                                            class="h-3.5 w-3.5 text-muted-foreground"
+                                            aria-hidden="true"
+                                            class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                                         />
-                                        {{
+                                        <span class="min-w-0">{{
                                             selectedAsset.location?.name ??
                                             'Not recorded'
-                                        }}
+                                        }}</span>
                                     </dd>
                                 </div>
                             </dl>
 
                             <div
                                 v-if="selectedAsset.eligible"
-                                class="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+                                class="mt-4 flex items-center gap-2 text-sm font-medium text-status-success"
                             >
-                                <CheckCircle2 class="h-4 w-4" />
+                                <CheckCircle2
+                                    aria-hidden="true"
+                                    class="size-4 shrink-0"
+                                />
                                 Ready for handover
                             </div>
                             <div
                                 v-else
-                                class="mt-3 rounded-lg border border-rose-500/25 bg-rose-500/5 px-3 py-2 text-sm text-rose-700 dark:text-rose-300"
+                                class="mt-4 rounded-lg border border-status-danger/30 bg-status-danger/5 px-3 py-2 text-sm text-status-danger"
                                 role="alert"
                             >
-                                <div
-                                    class="flex items-center gap-2 font-medium"
-                                >
-                                    <XCircle class="h-4 w-4" />
-                                    This asset cannot be handed over yet
+                                <div class="flex items-start gap-2 font-medium">
+                                    <XCircle
+                                        aria-hidden="true"
+                                        class="mt-0.5 size-4 shrink-0"
+                                    />
+                                    You can't hand over this asset right now
                                 </div>
                                 <ul class="mt-1 list-disc pl-6 text-xs">
                                     <li
@@ -688,67 +689,79 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                             selectedAsset.pending_handover
                                                 .initiated_at,
                                         )
-                                    }}. Cancel it in the history panel to start
-                                    over.
+                                    }}. To start over, cancel it in the handover
+                                    history.
                                 </p>
                             </div>
                         </div>
 
                         <template v-else>
-                            <div class="flex flex-col gap-2 sm:flex-row">
-                                <div class="relative flex-1">
+                            <div class="flex min-w-0 flex-col gap-2">
+                                <div class="relative min-w-0">
                                     <Search
-                                        class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                        aria-hidden="true"
+                                        class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                     />
                                     <Input
                                         id="asset_search"
                                         v-model="assetSearch"
                                         type="search"
                                         autocomplete="off"
-                                        aria-label="Search assets or enter a tag code"
+                                        aria-label="Search assets"
                                         data-testid="handover-asset-tag-input"
-                                        placeholder="Tag code, asset name, holder, or location"
-                                        class="h-10 rounded-lg pl-9"
+                                        placeholder="Search by name or asset tag"
+                                        class="rounded-lg pl-9"
                                         @keydown.enter.prevent="
                                             submitAssetSearch
                                         "
                                     />
                                 </div>
-                                <QrScannerDialog
-                                    button-label="Scan label"
-                                    title="Scan asset label"
-                                    description="Point the camera at the asset's QR label, or type the tag code manually."
-                                    trigger-test-id="handover-scan-button"
-                                    @scanned="applyScannedTag"
-                                />
-                                <OcrAssistButton
-                                    label="Find asset from label"
-                                    title="Find handover asset from label"
-                                    description="Review the printed tag or serial number, then search eligible handover candidates. Select the correct asset yourself."
-                                    @reviewed="assetSearch = $event"
-                                />
+                                <div
+                                    class="prism-actions max-sm:[&_button]:w-full"
+                                >
+                                    <QrScannerDialog
+                                        button-label="Scan QR code"
+                                        title="Scan QR code"
+                                        description="Point your camera at the QR code on the asset, or enter the asset tag yourself."
+                                        trigger-test-id="handover-scan-button"
+                                        @scanned="applyScannedTag"
+                                    />
+                                    <OcrAssistButton
+                                        label="Scan text from label"
+                                        title="Scan text from label"
+                                        description="Check the asset tag or serial number we scanned, then search for matching assets. You'll still select the asset yourself."
+                                        @reviewed="assetSearch = $event"
+                                    />
+                                </div>
                             </div>
 
                             <p
                                 v-if="scanFeedback"
-                                class="text-xs text-muted-foreground"
+                                class="text-xs wrap-break-word text-muted-foreground"
                                 aria-live="polite"
                             >
                                 {{ scanFeedback }}
                             </p>
                             <p
                                 v-if="selectedAssetMissing"
-                                class="flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400"
+                                class="flex items-start gap-1.5 text-sm font-medium text-status-danger"
                                 role="alert"
                             >
-                                <CircleAlert class="h-3.5 w-3.5" />
-                                No asset has the tag “{{ filters.asset }}”.
-                                Check the label or search by name.
+                                <CircleAlert
+                                    aria-hidden="true"
+                                    class="mt-0.5 size-4 shrink-0"
+                                />
+                                <span class="min-w-0 wrap-break-word"
+                                    >We couldn't find an asset with the tag “{{
+                                        filters.asset
+                                    }}”. Check the label or search by
+                                    name.</span
+                                >
                             </p>
 
                             <ul
                                 v-if="assetOptions.length"
-                                class="max-h-80 divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/60"
+                                class="max-h-80 divide-y divide-border overflow-y-auto rounded-lg border border-border"
                                 aria-label="Matching assets"
                                 data-testid="handover-asset-options"
                             >
@@ -758,14 +771,17 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                 >
                                     <button
                                         type="button"
-                                        class="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-wait"
+                                        class="flex min-h-11 w-full cursor-pointer flex-col gap-1.5 px-3 py-2.5 text-left transition hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-wait sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-3"
                                         :disabled="isLoadingAsset"
                                         :data-tag="asset.tag_code"
                                         @click="selectAsset(asset.tag_code)"
                                     >
-                                        <div class="min-w-0">
+                                        <div
+                                            class="w-full min-w-0 sm:w-auto sm:min-w-48 sm:flex-1"
+                                        >
                                             <div
                                                 class="truncate text-sm font-medium"
+                                                :title="asset.name ?? undefined"
                                             >
                                                 {{
                                                     asset.name ??
@@ -774,6 +790,17 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                             </div>
                                             <div
                                                 class="truncate text-xs text-muted-foreground"
+                                                :title="
+                                                    [
+                                                        asset.tag_code,
+                                                        positionLabel(
+                                                            asset.position,
+                                                        ),
+                                                        asset.location,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(' · ')
+                                                "
                                             >
                                                 <span class="font-mono">{{
                                                     asset.tag_code
@@ -793,11 +820,11 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                             </div>
                                         </div>
                                         <span
-                                            class="shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                                            class="prism-pill max-w-full text-left whitespace-normal"
                                             :class="
                                                 asset.unavailable_reason
                                                     ? 'border-border bg-muted/60 text-muted-foreground'
-                                                    : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                                    : 'border-status-success/30 bg-status-success/10 text-status-success'
                                             "
                                         >
                                             {{
@@ -808,18 +835,31 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                     </button>
                                 </li>
                             </ul>
-                            <p
+                            <div
                                 v-else
-                                class="rounded-lg border border-dashed border-border/60 px-3 py-6 text-center text-sm text-muted-foreground"
+                                class="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground"
                             >
-                                No assets match “{{ assetSearch }}”.
-                            </p>
+                                <p class="font-medium text-foreground">
+                                    {{
+                                        assetSearch
+                                            ? 'No matching assets'
+                                            : 'No assets available'
+                                    }}
+                                </p>
+                                <p class="mt-1">
+                                    {{
+                                        assetSearch
+                                            ? 'Try a different search or clear it.'
+                                            : 'Active assets you can hand over will appear here.'
+                                    }}
+                                </p>
+                            </div>
                             <p
                                 v-if="assetOptions.length === 25"
-                                class="text-[11px] text-muted-foreground"
+                                class="text-xs text-muted-foreground"
                             >
-                                Showing the first 25 matches. Type more to
-                                narrow the list.
+                                Showing the first 25 assets. Enter more details
+                                to narrow your search.
                             </p>
                         </template>
                         <InputError :message="errors.asset_tag_code" />
@@ -828,43 +868,44 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
 
                 <!-- Step 2: Recipient -->
                 <section
-                    class="rounded-xl border border-border/60 bg-card shadow-sm"
+                    class="prism-panel"
                     aria-labelledby="handover-step-recipient"
                 >
                     <header
-                        class="flex items-center gap-3 border-b border-border/50 px-5 py-3.5"
+                        class="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-6"
                     >
                         <span
-                            class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
                             >2</span
                         >
-                        <div>
+                        <div class="min-w-0">
                             <h2
                                 id="handover-step-recipient"
-                                class="text-sm font-semibold"
+                                class="prism-section-title"
                             >
-                                Choose the recipient
+                                Select a recipient
                             </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Only active personnel with an assigned position
-                                can accept accountability.
+                            <p class="mt-0.5 text-sm text-muted-foreground">
+                                Only active staff with an assigned position can
+                                take responsibility for an asset.
                             </p>
                         </div>
                     </header>
 
-                    <div class="grid gap-3 px-5 py-4">
+                    <div class="prism-panel-body grid grid-cols-1 gap-4">
                         <div
                             v-if="selectedRecipient"
-                            class="flex items-start justify-between gap-3 rounded-xl border border-primary/30 bg-primary/4 p-3"
+                            class="flex min-w-0 flex-col gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3 sm:flex-row sm:items-start sm:justify-between sm:p-4"
                             data-testid="handover-selected-recipient"
                         >
-                            <div class="flex items-start gap-3">
-                                <div
-                                    class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary"
-                                >
-                                    <UserRound class="h-4 w-4" />
+                            <div class="flex min-w-0 items-start gap-3">
+                                <div class="prism-icon-box">
+                                    <UserRound
+                                        aria-hidden="true"
+                                        class="size-4"
+                                    />
                                 </div>
-                                <div class="min-w-0">
+                                <div class="min-w-0 wrap-anywhere">
                                     <div class="font-medium">
                                         {{ selectedRecipient.name }}
                                     </div>
@@ -882,20 +923,21 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                             </div>
                             <Button
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                class="h-8 shrink-0 rounded-lg"
+                                class="shrink-0"
                                 @click="clearRecipient"
                             >
-                                <X class="mr-1 h-3.5 w-3.5" />
+                                <X aria-hidden="true" />
                                 Change
                             </Button>
                         </div>
 
                         <template v-else>
-                            <div class="relative">
+                            <div class="relative min-w-0">
                                 <Search
-                                    class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                                    aria-hidden="true"
+                                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                 />
                                 <Input
                                     id="recipient_search"
@@ -904,34 +946,38 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                     autocomplete="off"
                                     aria-label="Search recipients"
                                     data-testid="handover-recipient-search-input"
-                                    placeholder="Name, email, position, or department"
-                                    class="h-10 rounded-lg pl-9"
+                                    placeholder="Search by name, email, or position"
+                                    class="rounded-lg pl-9"
                                 />
                             </div>
                             <ul
                                 v-if="users.length"
-                                class="max-h-72 divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/60"
+                                class="max-h-72 divide-y divide-border overflow-y-auto rounded-lg border border-border"
                                 aria-label="Matching recipients"
                                 data-testid="handover-recipient-options"
                             >
                                 <li v-for="user in users" :key="user.id">
                                     <button
                                         type="button"
-                                        class="flex w-full items-start justify-between gap-3 px-3 py-2.5 text-left transition hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
+                                        class="flex min-h-11 w-full cursor-pointer flex-col gap-1.5 px-3 py-2.5 text-left transition hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-x-3"
                                         :disabled="
                                             Boolean(user.unavailable_reason)
                                         "
                                         :data-user-id="user.id"
                                         @click="chooseRecipient(user)"
                                     >
-                                        <div class="min-w-0">
+                                        <div
+                                            class="w-full min-w-0 sm:w-auto sm:min-w-48 sm:flex-1"
+                                        >
                                             <div
                                                 class="truncate text-sm font-medium"
+                                                :title="user.name"
                                             >
                                                 {{ user.name }}
                                             </div>
                                             <div
                                                 class="truncate text-xs text-muted-foreground"
+                                                :title="`${positionLabel(user.position)} · ${user.email}`"
                                             >
                                                 {{
                                                     positionLabel(user.position)
@@ -941,21 +987,32 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                         </div>
                                         <span
                                             v-if="user.unavailable_reason"
-                                            class="shrink-0 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[11px] text-muted-foreground"
+                                            class="prism-pill max-w-full border-border bg-muted/60 text-left whitespace-normal text-muted-foreground"
                                         >
                                             {{ user.unavailable_reason }}
                                         </span>
                                     </button>
                                 </li>
                             </ul>
-                            <p
+                            <div
                                 v-else
-                                class="rounded-lg border border-dashed border-border/60 px-3 py-6 text-center text-sm text-muted-foreground"
+                                class="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground"
                             >
-                                No active personnel match “{{
-                                    recipientSearch
-                                }}”.
-                            </p>
+                                <p class="font-medium text-foreground">
+                                    {{
+                                        recipientSearch
+                                            ? 'No matching recipients'
+                                            : 'No recipients available'
+                                    }}
+                                </p>
+                                <p class="mt-1">
+                                    {{
+                                        recipientSearch
+                                            ? 'Try a different search or clear it.'
+                                            : 'Active staff will appear here once they are added.'
+                                    }}
+                                </p>
+                            </div>
                         </template>
                         <InputError :message="errors.to_user_id" />
                     </div>
@@ -963,82 +1020,81 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
 
                 <!-- Step 3: Confirm -->
                 <section
-                    class="rounded-xl border border-border/60 bg-card shadow-sm"
+                    class="prism-panel"
                     aria-labelledby="handover-step-confirm"
                 >
                     <header
-                        class="flex items-center gap-3 border-b border-border/50 px-5 py-3.5"
+                        class="flex items-center gap-3 border-b border-border px-4 py-4 sm:px-6"
                     >
                         <span
-                            class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
+                            class="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground tabular-nums"
                             >3</span
                         >
                         <h2
                             id="handover-step-confirm"
-                            class="text-sm font-semibold"
+                            class="prism-section-title min-w-0"
                         >
                             Add notes and send
                         </h2>
                     </header>
-                    <div class="grid gap-4 px-5 py-4">
-                        <div class="grid gap-1.5">
-                            <Label for="notes"
-                                >Notes for the record (optional)</Label
-                            >
+                    <div class="prism-panel-body grid grid-cols-1 gap-4">
+                        <div class="grid grid-cols-1 gap-1.5">
+                            <Label for="notes">Notes (optional)</Label>
                             <textarea
                                 id="notes"
                                 name="notes"
                                 rows="2"
                                 maxlength="2000"
-                                placeholder="e.g. Includes charger and carrying case."
-                                class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-none"
+                                placeholder="Example: Includes charger and carrying case."
+                                class="prism-field"
                             />
                             <InputError :message="errors.notes" />
                         </div>
 
                         <div
-                            class="flex items-start gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-xs text-muted-foreground"
+                            class="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-sm text-muted-foreground"
                         >
                             <ShieldCheck
-                                class="mt-0.5 h-4 w-4 shrink-0 text-primary"
+                                aria-hidden="true"
+                                class="mt-0.5 size-4 shrink-0 text-primary"
                             />
-                            <p>
-                                The recipient gets a secure verification link.
-                                Accountability moves to their position only
-                                after they sign. You can resend or cancel the
-                                request while it is waiting.
+                            <p class="min-w-0">
+                                The recipient gets a secure link by email.
+                                Responsibility moves to their position only
+                                after they sign. While the handover is pending,
+                                you can resend the link or cancel it.
                             </p>
                         </div>
 
                         <div
-                            class="sticky bottom-4 z-10 rounded-xl border border-border/60 bg-background/95 p-3 shadow-lg backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+                            class="sticky bottom-4 z-10 rounded-xl border border-border bg-background/95 p-3 shadow-elevated backdrop-blur md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none"
                         >
                             <Button
                                 type="submit"
                                 :disabled="processing || !canSubmit"
                                 data-test="send-verification-button"
                                 data-testid="send-verification-button"
-                                class="w-full rounded-lg font-semibold"
+                                class="h-auto w-full font-semibold whitespace-normal"
                             >
-                                <Send class="mr-1.5 h-4 w-4" />
-                                {{
+                                <Send aria-hidden="true" />
+                                <span class="min-w-0 wrap-anywhere">{{
                                     processing
                                         ? 'Sending…'
                                         : selectedRecipient
-                                          ? `Send verification to ${selectedRecipient.name}`
-                                          : 'Send verification link'
-                                }}
+                                          ? `Send handover to ${selectedRecipient.name}`
+                                          : 'Send handover'
+                                }}</span>
                             </Button>
                             <p
                                 v-if="!canSubmit && !processing"
-                                class="mt-2 text-center text-[11px] text-muted-foreground"
+                                class="mt-2 text-center text-xs text-muted-foreground"
                             >
                                 {{
                                     !selectedAsset
-                                        ? 'Choose an asset to continue.'
+                                        ? 'Select an asset to continue.'
                                         : !selectedAsset.eligible
-                                          ? 'Choose an asset that is ready for handover.'
-                                          : 'Choose a recipient to continue.'
+                                          ? 'Select an asset that is ready for handover.'
+                                          : 'Select a recipient to continue.'
                                 }}
                             </p>
                         </div>
@@ -1048,39 +1104,45 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
 
             <!-- History -->
             <section
-                class="rounded-xl border border-border/60 bg-card shadow-sm xl:sticky xl:top-4"
+                class="prism-panel xl:sticky xl:top-4 xl:flex xl:max-h-[calc(100dvh-2rem)] xl:flex-col"
                 aria-labelledby="handover-history"
                 data-testid="handover-history"
             >
-                <header class="border-b border-border/50 px-5 pt-4">
-                    <div class="flex items-center justify-between gap-3">
-                        <h2 id="handover-history" class="text-sm font-semibold">
+                <header
+                    class="shrink-0 border-b border-border px-4 pt-4 sm:px-6 sm:pt-6"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                    >
+                        <h2 id="handover-history" class="prism-section-title">
                             Handover history
                         </h2>
-                        <span class="text-xs text-muted-foreground tabular-nums"
+                        <span
+                            class="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
                             >{{ recent.total }} total</span
                         >
                     </div>
                     <div class="relative mt-3">
                         <Search
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             v-model="historySearch"
                             type="search"
-                            aria-label="Search handover history"
-                            placeholder="Asset, tag, or recipient"
-                            class="h-9 rounded-lg pl-9"
+                            aria-label="Search handovers"
+                            placeholder="Search by asset, asset tag, or recipient"
+                            class="rounded-lg pl-9"
                         />
                     </div>
-                    <div class="mt-2 flex gap-1 overflow-x-auto" role="tablist">
+                    <div class="mt-2 flex flex-wrap gap-x-1" role="tablist">
                         <button
                             v-for="tab in historyTabs"
                             :key="tab.value || 'all'"
                             type="button"
                             role="tab"
                             :aria-selected="historyStatus === tab.value"
-                            class="-mb-px shrink-0 border-b-2 px-3 py-2 text-xs font-medium transition-colors"
+                            class="-mb-px min-h-11 shrink-0 cursor-pointer border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors sm:min-h-9"
                             :class="
                                 historyStatus === tab.value
                                     ? 'border-primary text-primary'
@@ -1093,11 +1155,14 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                     </div>
                 </header>
 
-                <ul v-if="recent.data.length" class="divide-y divide-border/50">
+                <ul
+                    v-if="recent.data.length"
+                    class="divide-y divide-border xl:min-h-0 xl:overflow-y-auto"
+                >
                     <li
                         v-for="row in recent.data"
                         :key="row.id"
-                        class="relative px-5 py-3.5"
+                        class="relative px-4 py-4 sm:px-6"
                         data-testid="handover-history-row"
                     >
                         <span
@@ -1105,8 +1170,15 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                             :class="statusMeta[row.status].stripe"
                         />
                         <div class="flex items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="truncate text-sm font-medium">
+                            <div class="min-w-0 flex-1">
+                                <div
+                                    class="truncate text-sm font-medium"
+                                    :title="
+                                        [row.asset_name, row.tag_code]
+                                            .filter(Boolean)
+                                            .join(' ')
+                                    "
+                                >
                                     {{ row.asset_name ?? 'Unknown asset' }}
                                     <span
                                         class="font-mono text-xs text-muted-foreground"
@@ -1114,17 +1186,20 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                     >
                                 </div>
                                 <div
-                                    class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"
+                                    class="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground"
                                 >
-                                    <ArrowRightLeft class="h-3 w-3 shrink-0" />
-                                    <span class="truncate">
+                                    <ArrowRightLeft
+                                        aria-hidden="true"
+                                        class="mt-0.5 size-3 shrink-0"
+                                    />
+                                    <span class="min-w-0 wrap-break-word">
                                         {{
                                             row.from_position?.title ??
                                             'Unassigned'
                                         }}
                                         →
                                         <span
-                                            class="font-medium text-foreground/85"
+                                            class="font-medium text-foreground"
                                             >{{ row.to?.name ?? '—' }}</span
                                         >
                                         <template v-if="row.to_position">
@@ -1136,7 +1211,7 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                 </div>
                             </div>
                             <span
-                                class="shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+                                class="prism-pill"
                                 :class="statusMeta[row.status].classes"
                             >
                                 {{ statusMeta[row.status].label }}
@@ -1144,7 +1219,7 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                         </div>
 
                         <div
-                            class="mt-1.5 text-[11px] text-muted-foreground tabular-nums"
+                            class="mt-2 text-xs wrap-break-word text-muted-foreground tabular-nums"
                         >
                             Sent {{ formatDateTime(row.initiated_at) }}
                             <template v-if="row.initiated_by">
@@ -1157,12 +1232,12 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                                     row.last_sent_at !== row.initiated_at
                                 "
                             >
-                                · resent
+                                · Resent
                                 {{ formatDateTime(row.last_sent_at) }}</template
                             >
                             <div
                                 v-if="row.status === 'verified'"
-                                class="text-emerald-700 dark:text-emerald-400"
+                                class="text-status-success"
                             >
                                 Verified {{ formatDateTime(row.verified_at) }}
                             </div>
@@ -1179,51 +1254,59 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
 
                         <div
                             v-if="row.status === 'pending'"
-                            class="mt-2 flex flex-wrap gap-2"
+                            class="prism-actions mt-3"
                         >
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                class="h-7 rounded-lg text-xs"
                                 :disabled="resendingId === row.id"
                                 data-testid="handover-resend-button"
                                 @click="resendLink(row)"
                             >
-                                <Send class="mr-1 h-3 w-3" />
+                                <Send aria-hidden="true" />
                                 Resend link
                             </Button>
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                class="h-7 rounded-lg text-xs text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400"
+                                class="text-status-danger hover:bg-status-danger/10 hover:text-status-danger dark:hover:bg-status-danger/10"
                                 data-testid="handover-cancel-button"
                                 @click="openCancel(row)"
                             >
-                                Cancel request
+                                Cancel handover
                             </Button>
                         </div>
                     </li>
                 </ul>
                 <div
                     v-else
-                    class="flex flex-col items-center gap-2 px-5 py-12 text-center"
+                    class="flex flex-col items-center gap-2 px-4 py-12 text-center sm:px-6"
                 >
-                    <ArrowRightLeft class="h-7 w-7 text-muted-foreground/50" />
-                    <p class="text-sm font-medium">No handovers found</p>
-                    <p class="max-w-xs text-xs text-muted-foreground">
+                    <ArrowRightLeft
+                        aria-hidden="true"
+                        class="size-7 text-muted-foreground"
+                    />
+                    <p class="text-sm font-medium">
                         {{
                             historyStatus || historySearch
-                                ? 'Try another status or search term.'
-                                : 'Handovers you send will appear here with their verification progress.'
+                                ? 'No matching handovers'
+                                : 'No handovers yet'
+                        }}
+                    </p>
+                    <p class="max-w-xs text-sm text-muted-foreground">
+                        {{
+                            historyStatus || historySearch
+                                ? 'Try a different search or clear your filters.'
+                                : 'Send your first handover to follow its progress here.'
                         }}
                     </p>
                 </div>
 
                 <nav
                     v-if="recent.links.length > 3"
-                    class="flex flex-wrap justify-center gap-1 border-t border-border/50 px-3 py-3"
+                    class="flex shrink-0 flex-wrap justify-center gap-1 border-t border-border p-3"
                     aria-label="Handover history pages"
                 >
                     <template v-for="(link, i) in recent.links" :key="i">
@@ -1233,7 +1316,7 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                             :only="['recent', 'filters']"
                             preserve-scroll
                             preserve-state
-                            class="inline-flex h-7 min-w-7 items-center justify-center rounded-md px-2 text-xs"
+                            class="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs tabular-nums sm:min-h-8 sm:min-w-8"
                             :class="
                                 link.active
                                     ? 'bg-primary/10 font-semibold text-primary'
@@ -1244,7 +1327,7 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                         </Link>
                         <span
                             v-else
-                            class="inline-flex h-7 min-w-7 items-center justify-center px-2 text-xs text-muted-foreground/50"
+                            class="inline-flex min-h-11 min-w-11 items-center justify-center px-2 text-xs text-muted-foreground opacity-60 sm:min-h-8 sm:min-w-8"
                             v-html="link.label"
                         />
                     </template>
@@ -1256,24 +1339,24 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
             <DialogContent class="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Cancel this handover?</DialogTitle>
-                    <DialogDescription>
+                    <DialogDescription class="wrap-break-word">
                         {{ cancelTarget?.asset_name }} ({{
                             cancelTarget?.tag_code
                         }}) will stay with its current position, and the link
                         sent to
                         {{ cancelTarget?.to?.name ?? 'the recipient' }} will
-                        stop working. This is recorded in the audit log.
+                        stop working. This is recorded in the activity log.
                     </DialogDescription>
                 </DialogHeader>
-                <div class="grid gap-1.5">
+                <div class="grid grid-cols-1 gap-1.5">
                     <Label for="cancellation-reason">Reason</Label>
                     <textarea
                         id="cancellation-reason"
                         v-model="cancelForm.cancellation_reason"
                         rows="3"
                         maxlength="500"
-                        placeholder="e.g. Sent to the wrong person."
-                        class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 focus-visible:outline-none"
+                        placeholder="Example: Sent to the wrong person."
+                        class="prism-field"
                     />
                     <InputError
                         :message="cancelForm.errors.cancellation_reason"
@@ -1282,7 +1365,7 @@ const historyTabs: { value: '' | HandoverStatus; label: string }[] = [
                 <DialogFooter class="gap-2">
                     <DialogClose as-child>
                         <Button type="button" variant="ghost"
-                            >Keep request</Button
+                            >Keep handover</Button
                         >
                     </DialogClose>
                     <Button

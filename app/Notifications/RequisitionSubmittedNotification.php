@@ -31,17 +31,75 @@ class RequisitionSubmittedNotification extends Notification implements ShouldQue
         return NotificationEventType::RequisitionSubmitted->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        $requesterName = $this->requisition->requester->name ?? 'A user';
+        $this->requisition->loadMissing([
+            'requester:id,name,email',
+            'requesterPosition:id,title,department_id',
+            'requesterPosition.department:id,name',
+            'lines.product:id,sku,name',
+        ]);
+
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Reviewer');
+        $requesterName = $this->requisition->requester->name ?? __('A staff member');
+        $positionText = $this->requisition->requesterPosition
+            ? trim($this->requisition->requesterPosition->title.($this->requisition->requesterPosition->department ? ' — '.$this->requisition->requesterPosition->department->name : ''))
+            : null;
         $url = route('inventory.requisitions.show', $this->requisition);
 
+        $lineRows = $this->requisition->lines
+            ->take(6)
+            ->map(fn ($line): array => [
+                $line->product->sku ?? '—',
+                $line->product->name ?? __('Item'),
+                (string) $line->qty_requested,
+            ])
+            ->values()
+            ->all();
+
+        $totalLines = $this->requisition->lines->count();
+        $extraCount = max(0, $totalLines - count($lineRows));
+
         return (new MailMessage)
-            ->subject(__('New requisition submitted'))
-            ->line(__(':name submitted a new requisition that requires your review.', ['name' => $requesterName]))
-            ->line(__('Requisition ID: :id', ['id' => $this->requisition->id]))
-            ->action(__('Review requisition'), $url)
-            ->line(__('This is an automated message from the inventory system.'));
+            ->subject(__('New supply request #:id awaiting review', ['id' => $this->requisition->id]))
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('Review Supply Request'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Supply Request'),
+                'tone' => 'info',
+                'preheader' => __(':name submitted supply request #:id for review.', ['name' => $requesterName, 'id' => $this->requisition->id]),
+                'headline' => __('New supply request submitted'),
+                'introLines' => [
+                    __(':name has submitted a supply request in PRISM that requires your review and approval.', ['name' => $requesterName]),
+                ],
+                'detailsHeading' => __('Request Summary'),
+                'details' => [
+                    __('Request Number') => '#'.$this->requisition->id,
+                    __('Requested By') => $requesterName,
+                    __('Position / Office') => $positionText,
+                    __('Total Line Items') => $totalLines > 0
+                        ? trans_choice('{1} :count item|[2,*] :count items', $totalLines, ['count' => $totalLines])
+                        : null,
+                    __('Submitted On') => $this->requisition->created_at?->format('M d, Y · g:i A T'),
+                ],
+                'table' => $lineRows !== [] ? [
+                    'headers' => [__('SKU'), __('Item'), __('Qty')],
+                    'alignRight' => [2 => true],
+                    'rows' => $lineRows,
+                    'footnote' => $extraCount > 0
+                        ? trans_choice(
+                            '{1} Showing the first :shown items. Open PRISM to view 1 additional item.|[2,*] Showing the first :shown items. Open PRISM to view :count additional items.',
+                            $extraCount,
+                            ['shown' => count($lineRows), 'count' => $extraCount],
+                        )
+                        : null,
+                ] : null,
+                'notice' => filled($this->requisition->notes) ? $this->requisition->notes : null,
+                'noticeTitle' => filled($this->requisition->notes) ? __('Requester Notes') : null,
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -57,8 +115,8 @@ class RequisitionSubmittedNotification extends Notification implements ShouldQue
             'type' => 'requisition.submitted',
             'category' => 'requisition',
             'severity' => 'info',
-            'title' => __('New requisition submitted'),
-            'message' => __(':name submitted requisition #:id.', [
+            'title' => __('New request submitted'),
+            'message' => __(':name submitted request #:id.', [
                 'name' => $requesterName,
                 'id' => $this->requisition->id,
             ]),

@@ -328,13 +328,13 @@ class BookingWorkflowService
 
             if ($lockedBooking->status !== BookingStatus::Requested) {
                 throw ValidationException::withMessages([
-                    'action' => __('Only pending booking requests can be approved.'),
+                    'action' => __('Only pending bookings can be approved.'),
                 ]);
             }
 
             if ($lockedBooking->end_at !== null && $lockedBooking->end_at->isPast()) {
                 throw ValidationException::withMessages([
-                    'start_at' => __('This request can no longer be approved because its schedule has already ended.'),
+                    'start_at' => __('You cannot approve this booking because its schedule has already ended.'),
                 ]);
             }
 

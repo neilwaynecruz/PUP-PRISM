@@ -11,7 +11,7 @@ defineOptions({
     layout: {
         title: 'Confirm your password',
         description:
-            'This is a secure area of the application. Please confirm your password before continuing.',
+            'For your security, please enter your password again before continuing.',
     },
 });
 </script>
@@ -26,11 +26,12 @@ defineOptions({
     >
         <div class="space-y-6">
             <div class="grid gap-2">
-                <Label htmlFor="password">Password</Label>
+                <Label for="password">Password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
-                    class="mt-1 block w-full"
+                    class="h-12 w-full"
+                    placeholder="Enter your password"
                     required
                     autocomplete="current-password"
                     autofocus
@@ -48,7 +49,7 @@ defineOptions({
 
             <div class="flex items-center">
                 <Button
-                    class="w-full"
+                    class="h-12 w-full rounded-lg text-sm font-semibold"
                     :disabled="processing"
                     data-test="confirm-password-button"
                 >

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AssetConditionStatus;
 use App\Enums\AssetLifecycleStatus;
 use App\Enums\AssetStatus;
+use App\Services\DashboardStatsCache;
 use Carbon\CarbonInterface;
 use Database\Factories\AssetFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -38,6 +39,12 @@ class Asset extends Model
 {
     /** @use HasFactory<AssetFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app(DashboardStatsCache::class)->invalidate());
+        static::deleted(fn () => app(DashboardStatsCache::class)->invalidate());
+    }
 
     /**
      * Get the attributes that should be cast.

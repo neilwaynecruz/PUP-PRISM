@@ -100,6 +100,7 @@ export default defineConfigWithVueTs(
             '.agents/**',
             '.codex',
             '.cursor',
+            '.github/modernize/.runtime/**',
             'vendor',
             'node_modules',
             'public',

@@ -78,7 +78,7 @@ async function getOrCreateWorker(
 
     if (!model.ok) {
         throw new Error(
-            'The OCR language model is unavailable. Use manual asset search.',
+            'Text scanning is unavailable right now. Please search or type the details instead.',
         );
     }
 
@@ -111,7 +111,7 @@ async function getOrCreateWorker(
             const stage =
                 status === 'recognizing text'
                     ? 'Reading printed text'
-                    : 'Preparing text recognition';
+                    : 'Preparing the text scanner';
             activeProgressHandler(`${stage}: ${Math.round(progress * 100)}%`);
         },
     });
@@ -155,7 +155,7 @@ export function readAssetLabel(
     if (typeof Worker === 'undefined' || typeof WebAssembly === 'undefined') {
         return Promise.reject(
             new Error(
-                'Text recognition is unavailable in this browser. Use manual asset search.',
+                'Text scanning is unavailable in this browser. Please search or type the details instead.',
             ),
         );
     }
@@ -266,7 +266,7 @@ export async function prepareLabelImage(
 
         if (!context) {
             throw new Error(
-                'Image processing is unavailable. Use manual asset search.',
+                'Image scanning is unavailable. Please search or type the details instead.',
             );
         }
 

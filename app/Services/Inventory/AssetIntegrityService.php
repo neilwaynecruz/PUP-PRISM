@@ -40,13 +40,13 @@ class AssetIntegrityService
 
         if ($this->hasPendingHandover($asset, lock: true)) {
             throw ValidationException::withMessages([
-                'asset_id' => __('This asset has a handover pending verification.'),
+                'asset_id' => __('This asset has a handover waiting for verification.'),
             ]);
         }
 
         if ($this->hasPendingTransfer($asset, lock: true)) {
             throw ValidationException::withMessages([
-                'asset_id' => __('This asset has a pending location transfer awaiting approval.'),
+                'asset_id' => __('This asset has a transfer waiting for approval.'),
             ]);
         }
 
@@ -68,7 +68,7 @@ class AssetIntegrityService
 
         if ($maintenanceConflict) {
             throw ValidationException::withMessages([
-                'asset_id' => __('This asset is unavailable while it has open maintenance during the selected schedule.'),
+                'asset_id' => __('This asset is unavailable because of open maintenance. Choose another time or asset.'),
             ]);
         }
 
@@ -121,11 +121,11 @@ class AssetIntegrityService
     public function ensureCanStartMaintenance(Asset $asset): void
     {
         if ($asset->lifecycle_status !== AssetLifecycleStatus::Active) {
-            throw new \RuntimeException('Only active assets can enter maintenance.');
+            throw new \RuntimeException('Only active assets can go into maintenance.');
         }
 
         if (! in_array($asset->status, [AssetStatus::Available, AssetStatus::Unserviceable], true)) {
-            throw new \RuntimeException('The asset must be available or unserviceable before maintenance can begin.');
+            throw new \RuntimeException('The asset must be available or unusable before maintenance can start.');
         }
 
         if ($this->hasFutureBlockingBooking($asset, lock: true)) {
@@ -137,7 +137,7 @@ class AssetIntegrityService
         }
 
         if ($this->hasPendingTransfer($asset, lock: true)) {
-            throw new \RuntimeException('This asset has a pending location transfer awaiting approval.');
+            throw new \RuntimeException('This asset has a transfer waiting for approval.');
         }
     }
 
@@ -148,7 +148,7 @@ class AssetIntegrityService
         }
 
         if ($asset->position_id === null && $asset->status !== AssetStatus::CheckedOut) {
-            throw new \RuntimeException('Only checked-out or custodian-assigned assets can be returned to stock.');
+            throw new \RuntimeException('Only assets that are in use or assigned to someone can be returned to stock.');
         }
 
         if ($this->hasPendingHandover($asset, lock: true)) {
@@ -160,7 +160,7 @@ class AssetIntegrityService
         }
 
         if ($this->hasFutureBlockingBooking($asset, lock: true)) {
-            throw new \RuntimeException('This asset has an approved booking that must be resolved before returning to stock.');
+            throw new \RuntimeException('Resolve the approved booking before returning this asset to stock.');
         }
 
         if ($this->hasInProgressMaintenance($asset, lock: true)) {
@@ -292,7 +292,7 @@ class AssetIntegrityService
         }
 
         if ($this->hasPendingHandover($asset, $ignoreHandoverLogId, $lock)) {
-            $blockers[] = __('This asset already has a handover pending verification.');
+            $blockers[] = __('This asset already has a handover waiting for verification.');
 
             if ($stopAtFirst) {
                 return $blockers;
@@ -300,7 +300,7 @@ class AssetIntegrityService
         }
 
         if ($this->hasPendingTransfer($asset, lock: $lock)) {
-            $blockers[] = __('This asset has a pending location transfer awaiting approval.');
+            $blockers[] = __('This asset has a transfer waiting for approval.');
 
             if ($stopAtFirst) {
                 return $blockers;
@@ -316,7 +316,7 @@ class AssetIntegrityService
         }
 
         if ($this->hasFutureBlockingBooking($asset, $effectiveAt, $lock)) {
-            $blockers[] = __('This asset is already committed to an approved booking and cannot be handed over right now.');
+            $blockers[] = __('This asset has an approved booking and cannot be handed over right now.');
         }
 
         return $blockers;

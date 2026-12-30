@@ -1,6 +1,4 @@
 <script setup lang="ts">
-defineOptions({ name: 'BookingTrashPage' });
-
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AdminPagination from '@/components/admin/AdminPagination.vue';
@@ -27,6 +25,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useBulkSelection } from '@/composables/useBulkSelection';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     bulkForceDelete,
     bulkRestore,
@@ -73,9 +72,60 @@ const dateFrom = ref(props.filters.date_from);
 const dateTo = ref(props.filters.date_to);
 const deletedBy = ref(props.filters.deleted_by ?? '');
 
+const deletedBySelection = computed({
+    get: () => String(deletedBy.value || 'all'),
+    set: (value: string) => {
+        deletedBy.value = value === 'all' ? '' : value;
+    },
+});
+
+defineOptions({
+    name: 'BookingTrashPage',
+    layout: {
+        breadcrumbs: [
+            { title: 'Bookings', href: bookingsIndex() },
+            { title: 'Deleted bookings', href: bookingsTrash() },
+        ],
+    },
+});
+
 const hasActiveFilters = computed(() => {
     return search.value || dateFrom.value || dateTo.value || deletedBy.value;
 });
+
+const hasAppliedFilters = computed(() =>
+    Boolean(
+        props.filters.search ||
+        props.filters.date_from ||
+        props.filters.date_to ||
+        props.filters.deleted_by,
+    ),
+);
+
+const emptyStateTitle = computed(() =>
+    hasAppliedFilters.value
+        ? 'No matching deleted bookings'
+        : 'No deleted bookings',
+);
+
+const emptyStateDescription = computed(() =>
+    hasAppliedFilters.value
+        ? 'Try a different search or clear your filters.'
+        : 'Bookings moved to trash appear here. You have 30 days to restore them before they are deleted permanently.',
+);
+
+function statusPillClass(status: string): string {
+    switch (status.toLowerCase()) {
+        case 'approved':
+            return 'border-status-success/30 bg-status-success/10 text-status-success';
+        case 'rejected':
+            return 'border-status-danger/30 bg-status-danger/10 text-status-danger';
+        case 'cancelled':
+            return 'border-border bg-muted text-muted-foreground';
+        default:
+            return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
+    }
+}
 
 function applyFilters(): void {
     router.get(
@@ -210,43 +260,74 @@ function confirmBulkForceDelete(): void {
 </script>
 
 <template>
-    <Head title="Trash — Bookings" />
+    <Head title="Deleted bookings" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
+    <div class="prism-page">
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Deleted bookings"
+                description="Restore bookings that were moved to trash, or delete them permanently."
+            />
+            <div class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
+                    <Link :href="bookingsIndex.url()">Back to bookings</Link>
+                </Button>
+            </div>
+        </div>
+
         <!-- Filters -->
-        <div class="rounded-xl border border-border/50 bg-card shadow-sm">
-            <div class="border-b border-border/40 px-5 py-4">
-                <div class="text-sm font-semibold tracking-tight">Filters</div>
-                <div class="text-xs text-muted-foreground/80">
-                    Narrow deleted bookings by date range, deleter, or keyword.
+        <div class="prism-panel">
+            <div class="space-y-1 border-b border-border px-4 py-4 sm:px-6">
+                <div class="prism-section-title">Filters</div>
+                <div class="text-sm text-muted-foreground">
+                    Find deleted bookings by asset tag, date deleted, or who
+                    deleted them.
                 </div>
             </div>
-            <div class="grid gap-4 px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
-                <div class="grid gap-2">
+            <div
+                class="prism-panel-body grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0"
+            >
+                <div class="grid grid-cols-1 gap-2">
                     <Label for="search">Search</Label>
                     <Input
                         id="search"
                         v-model="search"
-                        placeholder="Asset tag or name..."
+                        aria-label="Search deleted bookings"
+                        placeholder="Search by asset tag"
+                        class="rounded-lg"
                         @keyup.enter="applyFilters"
                     />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="date_from">Deleted From</Label>
-                    <Input id="date_from" v-model="dateFrom" type="date" />
+                <div class="grid grid-cols-1 gap-2">
+                    <Label for="date_from">Deleted on or after</Label>
+                    <Input
+                        id="date_from"
+                        v-model="dateFrom"
+                        type="date"
+                        class="rounded-lg"
+                    />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="date_to">Deleted To</Label>
-                    <Input id="date_to" v-model="dateTo" type="date" />
+                <div class="grid grid-cols-1 gap-2">
+                    <Label for="date_to">Deleted on or before</Label>
+                    <Input
+                        id="date_to"
+                        v-model="dateTo"
+                        type="date"
+                        class="rounded-lg"
+                    />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="deleted_by">Deleted By</Label>
-                    <Select v-model="deletedBy">
-                        <SelectTrigger id="deleted_by">
+                <div class="grid grid-cols-1 gap-2">
+                    <Label for="deleted_by">Deleted by</Label>
+                    <Select v-model="deletedBySelection">
+                        <SelectTrigger
+                            id="deleted_by"
+                            class="w-full min-w-0 rounded-lg"
+                        >
                             <SelectValue placeholder="All users" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All users</SelectItem>
+                            <SelectItem value="all">All users</SelectItem>
                             <SelectItem
                                 v-for="user in deleters"
                                 :key="user.id"
@@ -257,149 +338,121 @@ function confirmBulkForceDelete(): void {
                         </SelectContent>
                     </Select>
                 </div>
-                <div class="grid gap-2">
-                    <Label class="invisible hidden lg:block">Actions</Label>
-                    <div class="flex gap-2">
-                        <Button
-                            class="min-h-11 sm:min-h-9"
-                            @click="applyFilters"
-                            >Filter</Button
-                        >
-                        <Button
-                            v-if="hasActiveFilters"
-                            variant="ghost"
-                            class="min-h-11 sm:min-h-9"
-                            @click="resetFilters"
-                            >Reset</Button
-                        >
-                    </div>
+                <div class="prism-actions sm:col-span-full sm:justify-end">
+                    <Button @click="applyFilters">Apply filters</Button>
+                    <Button
+                        v-if="hasActiveFilters"
+                        variant="ghost"
+                        @click="resetFilters"
+                        >Clear filters</Button
+                    >
                 </div>
             </div>
-        </div>
-
-        <div class="flex items-center justify-between">
-            <Heading
-                variant="small"
-                title="Trash"
-                description="Deleted bookings can be restored here."
-            />
-            <Button
-                variant="ghost"
-                size="sm"
-                as-child
-                class="min-h-11 rounded-lg sm:min-h-8"
-            >
-                <Link :href="bookingsIndex.url()">Back to bookings</Link>
-            </Button>
         </div>
 
         <!-- Bulk action bar -->
         <div
             v-if="hasSelection"
-            class="flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2 text-sm"
+            class="flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
         >
-            <span class="font-medium text-primary"
+            <span class="font-medium text-primary tabular-nums"
                 >{{ selectedIds.size }} selected</span
             >
-            <div class="ml-auto flex flex-wrap gap-2">
+            <div class="prism-actions">
                 <Button
                     variant="outline"
                     size="sm"
-                    class="min-h-11 sm:min-h-8"
                     @click="openBulkRestoreDialog"
                     >Restore</Button
                 >
                 <Button
                     variant="destructive"
                     size="sm"
-                    class="min-h-11 sm:min-h-8"
                     @click="openBulkForceDeleteDialog"
-                    >Delete forever</Button
+                    >Delete permanently</Button
                 >
             </div>
         </div>
 
-        <div class="rounded-xl border border-border/50 bg-card shadow-sm">
+        <div class="prism-panel overflow-hidden">
             <div
-                class="flex items-center justify-between border-b border-border/40 px-5 py-4"
+                class="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-4 sm:px-6"
             >
-                <div class="text-sm font-semibold tracking-tight">
-                    Deleted bookings
-                </div>
+                <div class="prism-section-title min-w-0">Bookings in trash</div>
                 <span
-                    class="inline-flex items-center rounded-full border border-border/40 bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
-                    >{{ bookings.data.length }} total</span
+                    class="prism-pill border-border bg-muted/60 text-muted-foreground"
+                    >{{ bookings.data.length }} on this page</span
                 >
             </div>
 
             <!-- Mobile Record Cards -->
             <div
                 v-if="bookings.data.length"
-                class="grid gap-3 p-4 md:hidden"
+                class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 md:hidden"
                 data-testid="bookings-trash-mobile-list"
             >
                 <article
                     v-for="b in bookings.data"
                     :key="`mobile-${b.id}`"
-                    class="rounded-xl border border-border/60 bg-background/60 p-4"
+                    class="flex min-w-0 flex-col rounded-xl border border-border bg-background/60 p-4"
                     :class="{ 'bg-primary/5': selectedIds.has(b.id) }"
                 >
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex min-w-0 items-start gap-3">
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-2"
+                    >
+                        <div
+                            class="flex min-w-0 flex-1 basis-36 items-start gap-3"
+                        >
                             <Checkbox
                                 :model-value="selectedIds.has(b.id)"
-                                class="mt-0.5"
+                                class="mt-1 shrink-0"
                                 aria-label="Select booking"
                                 @update:model-value="() => toggleSelect(b.id)"
                             />
-                            <div class="min-w-0">
-                                <h2
-                                    class="font-semibold break-words text-foreground"
-                                >
+                            <div class="min-w-0 wrap-break-word">
+                                <h2 class="font-semibold text-foreground">
                                     {{ b.asset_label ?? '—' }}
                                 </h2>
                                 <p class="mt-0.5 text-xs text-muted-foreground">
-                                    {{ b.requester?.name ?? '—' }}
+                                    Requested by
+                                    {{ b.requester?.name ?? 'an unknown user' }}
                                 </p>
                             </div>
                         </div>
                         <span
-                            class="inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase"
-                            :class="
-                                b.status === 'approved'
-                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                    : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                            "
+                            class="prism-pill"
+                            :class="statusPillClass(b.status)"
                         >
-                            {{ b.status }}
+                            {{ statusLabel(b.status) }}
                         </span>
                     </div>
-                    <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <dl
+                        class="mt-4 mb-4 grid grid-cols-1 gap-3 text-xs [&_dd]:wrap-break-word [&>div]:min-w-0"
+                    >
                         <div>
                             <dt class="text-muted-foreground">Schedule</dt>
-                            <dd class="mt-0.5 text-foreground">
+                            <dd class="mt-0.5 text-foreground tabular-nums">
                                 {{ formatDateTime(b.start) }} –
                                 {{ formatDateTime(b.end) }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">Deleted at</dt>
-                            <dd class="mt-0.5 text-foreground">
+                            <dt class="text-muted-foreground">Date deleted</dt>
+                            <dd class="mt-0.5 text-foreground tabular-nums">
                                 {{ formatDateTime(b.deleted_at) }}
                             </dd>
                         </div>
-                        <div class="col-span-2">
+                        <div>
                             <dt class="text-muted-foreground">Reason</dt>
                             <dd class="mt-0.5 text-foreground">
                                 {{ b.deletion_reason ?? '—' }}
                             </dd>
                         </div>
                     </dl>
-                    <div class="mt-3 grid grid-cols-2 gap-2">
+                    <div class="mt-auto grid grid-cols-1 gap-2">
                         <Button
                             variant="outline"
                             size="sm"
-                            class="min-h-11"
                             @click="openRestoreDialog(b)"
                         >
                             Restore
@@ -407,10 +460,10 @@ function confirmBulkForceDelete(): void {
                         <Button
                             variant="outline"
                             size="sm"
-                            class="min-h-11 text-rose-600 hover:text-rose-700"
+                            class="text-status-danger hover:text-status-danger"
                             @click="openForceDeleteDialog(b)"
                         >
-                            Delete Forever
+                            Delete permanently
                         </Button>
                     </div>
                 </article>
@@ -418,19 +471,20 @@ function confirmBulkForceDelete(): void {
             <div v-else class="md:hidden">
                 <EmptyState
                     icon="booking"
-                    title="Trash is empty"
-                    description="Deleted bookings will appear here. You have 30 days to restore them before they are permanently removed."
-                    action-label="Back to Bookings"
+                    :title="emptyStateTitle"
+                    :description="emptyStateDescription"
+                    action-label="Back to bookings"
                     :action-href="bookingsIndex.url()"
                 />
             </div>
 
-            <div class="hidden overflow-x-auto md:block">
-                <table class="min-w-full text-sm">
-                    <thead class="bg-muted/40 text-left">
-                        <tr
-                            class="text-xs font-semibold tracking-wider text-muted-foreground/80 uppercase [&>th]:px-4 [&>th]:py-3"
-                        >
+            <div class="prism-table-scroll hidden md:block">
+                <table
+                    class="w-full text-sm"
+                    :class="{ 'min-w-[1200px]': bookings.data.length > 0 }"
+                >
+                    <thead class="border-b border-border text-left">
+                        <tr class="[&>th]:px-4 [&>th]:py-3">
                             <th class="w-10">
                                 <Checkbox
                                     :model-value="
@@ -441,28 +495,28 @@ function confirmBulkForceDelete(): void {
                                               : false
                                     "
                                     @update:model-value="toggleSelectAll"
-                                    aria-label="Select all"
+                                    aria-label="Select all bookings"
                                 />
                             </th>
                             <th>Asset</th>
                             <th>Status</th>
-                            <th>Requester</th>
+                            <th>Requested by</th>
                             <th>Start</th>
                             <th>End</th>
-                            <th>Deleted at</th>
+                            <th>Date deleted</th>
                             <th>Deleted by</th>
                             <th>Reason</th>
                             <th class="text-right">Actions</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-border/60">
+                    <tbody class="divide-y divide-border">
                         <tr v-if="bookings.data.length === 0">
                             <td colspan="10" class="p-0">
                                 <EmptyState
                                     icon="booking"
-                                    title="Trash is empty"
-                                    description="Deleted bookings will appear here. You have 30 days to restore them before they are permanently removed."
-                                    action-label="Back to Bookings"
+                                    :title="emptyStateTitle"
+                                    :description="emptyStateDescription"
+                                    action-label="Back to bookings"
                                     :action-href="bookingsIndex.url()"
                                 />
                             </td>
@@ -470,7 +524,7 @@ function confirmBulkForceDelete(): void {
                         <tr
                             v-for="b in bookings.data"
                             :key="b.id"
-                            class="transition-colors [&>td]:px-4 [&>td]:py-3"
+                            class="transition-colors hover:bg-muted/30 [&>td]:px-4 [&>td]:py-3"
                             :class="{ 'bg-primary/5': selectedIds.has(b.id) }"
                         >
                             <td>
@@ -482,31 +536,33 @@ function confirmBulkForceDelete(): void {
                                     aria-label="Select booking"
                                 />
                             </td>
-                            <td class="font-medium">
+                            <td class="min-w-40 font-medium wrap-break-word">
                                 {{ b.asset_label ?? '—' }}
                             </td>
                             <td>
                                 <span
-                                    class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium tracking-wide uppercase"
-                                    :class="
-                                        b.status === 'approved'
-                                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                            : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
-                                    "
+                                    class="prism-pill"
+                                    :class="statusPillClass(b.status)"
                                 >
-                                    {{ b.status }}
+                                    {{ statusLabel(b.status) }}
                                 </span>
                             </td>
                             <td class="text-muted-foreground">
                                 {{ b.requester?.name ?? '—' }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(b.start) }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(b.end) }}
                             </td>
-                            <td class="text-muted-foreground">
+                            <td
+                                class="whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
                                 {{ formatDateTime(b.deleted_at) }}
                             </td>
                             <td class="text-muted-foreground">
@@ -525,7 +581,6 @@ function confirmBulkForceDelete(): void {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        class="h-8 rounded-lg text-xs"
                                         @click="openRestoreDialog(b)"
                                     >
                                         Restore
@@ -533,10 +588,10 @@ function confirmBulkForceDelete(): void {
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        class="h-8 rounded-lg text-xs text-rose-600 hover:text-rose-700"
+                                        class="text-status-danger hover:text-status-danger"
                                         @click="openForceDeleteDialog(b)"
                                     >
-                                        Delete Forever
+                                        Delete permanently
                                     </Button>
                                 </div>
                             </td>
@@ -548,17 +603,17 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="restoreDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Restore booking?</DialogTitle>
-                    <DialogDescription>
-                        This will restore the booking for
+                <DialogHeader class="min-w-0">
+                    <DialogTitle>Restore this booking?</DialogTitle>
+                    <DialogDescription class="wrap-break-word">
+                        The booking for
                         <strong>{{
-                            selectedBooking?.asset_label ?? '—'
+                            selectedBooking?.asset_label ?? 'this asset'
                         }}</strong>
-                        back to active bookings.
+                        will return to the bookings list.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
@@ -569,31 +624,27 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="forceDeleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle class="text-rose-600"
-                        >Permanently delete booking?</DialogTitle
+                <DialogHeader class="min-w-0">
+                    <DialogTitle class="text-status-danger"
+                        >Delete this booking permanently?</DialogTitle
                     >
-                    <DialogDescription>
-                        This will
-                        <strong class="text-rose-600"
-                            >permanently delete</strong
-                        >
-                        the booking for
+                    <DialogDescription class="wrap-break-word">
+                        The booking for
                         <strong>{{
-                            selectedBooking?.asset_label ?? '—'
-                        }}</strong
-                        >. <br /><br />
-                        <span class="font-medium text-rose-600"
-                            >This action cannot be undone.</span
+                            selectedBooking?.asset_label ?? 'this asset'
+                        }}</strong>
+                        will be removed for good.
+                        <span class="font-medium text-status-danger"
+                            >You can't undo this.</span
                         >
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
                     <Button variant="destructive" @click="confirmForceDelete"
-                        >Permanently Delete</Button
+                        >Delete permanently</Button
                     >
                 </DialogFooter>
             </DialogContent>
@@ -601,61 +652,54 @@ function confirmBulkForceDelete(): void {
 
         <Dialog v-model:open="bulkRestoreDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Bulk restore bookings?</DialogTitle>
+                <DialogHeader>
+                    <DialogTitle>Restore the selected bookings?</DialogTitle>
                     <DialogDescription>
-                        This will restore
                         <strong
                             >{{ selectedIds.size }}
                             {{
                                 selectedIds.size === 1 ? 'booking' : 'bookings'
                             }}</strong
                         >
-                        to the active bookings list.
+                        will return to the bookings list.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
-                    <Button @click="confirmBulkRestore"
-                        >Restore Selected</Button
-                    >
+                    <Button @click="confirmBulkRestore">Restore</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
 
         <Dialog v-model:open="bulkForceDeleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle class="text-rose-600"
-                        >Permanently delete
-                        {{ selectedIds.size }} bookings?</DialogTitle
+                <DialogHeader>
+                    <DialogTitle class="text-status-danger"
+                        >Delete the selected bookings permanently?</DialogTitle
                     >
                     <DialogDescription>
-                        This will
-                        <strong class="text-rose-600"
-                            >permanently delete</strong
-                        >
                         <strong
                             >{{ selectedIds.size }}
                             {{
                                 selectedIds.size === 1 ? 'booking' : 'bookings'
                             }}</strong
-                        >. <br /><br />
-                        <span class="font-medium text-rose-600"
-                            >This action cannot be undone.</span
+                        >
+                        will be removed for good.
+                        <span class="font-medium text-status-danger"
+                            >You can't undo this.</span
                         >
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
                     <Button
                         variant="destructive"
                         @click="confirmBulkForceDelete"
-                        >Permanently Delete All</Button
+                        >Delete permanently</Button
                     >
                 </DialogFooter>
             </DialogContent>

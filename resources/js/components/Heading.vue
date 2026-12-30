@@ -15,20 +15,23 @@ withDefaults(defineProps<Props>(), {
 </script>
 
 <template>
-    <header :class="variant === 'small' ? 'space-y-1' : 'mb-8 space-y-1.5'">
+    <header
+        class="min-w-0"
+        :class="variant === 'small' ? 'space-y-1.5' : 'mb-6 space-y-2'"
+    >
         <component
             :is="`h${level}`"
             :class="
                 variant === 'small'
-                    ? 'text-xl font-semibold tracking-tight text-foreground'
-                    : 'font-display text-2xl font-bold tracking-tight text-balance text-foreground md:text-3xl'
+                    ? 'font-display text-2xl leading-tight font-normal tracking-[-0.02em] text-balance wrap-break-word text-foreground sm:text-[1.85rem]'
+                    : 'font-display text-[1.75rem] leading-tight font-normal tracking-[-0.025em] text-balance wrap-break-word text-foreground md:text-[2.25rem]'
             "
         >
             {{ title }}
         </component>
         <p
             v-if="description"
-            class="max-w-3xl text-sm leading-relaxed text-pretty text-muted-foreground"
+            class="max-w-2xl text-sm leading-relaxed text-pretty text-muted-foreground"
         >
             {{ description }}
         </p>

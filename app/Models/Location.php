@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 #[Fillable([
     'department_id',
@@ -28,6 +29,14 @@ class Location extends Model
 {
     /** @use HasFactory<LocationFactory> */
     use HasFactory;
+
+    public const OPTIONS_CACHE_KEY = 'inventory.locations.options';
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => Cache::forget(self::OPTIONS_CACHE_KEY));
+        static::deleted(fn () => Cache::forget(self::OPTIONS_CACHE_KEY));
+    }
 
     protected function casts(): array
     {

@@ -48,7 +48,7 @@ class RequisitionStoreRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'lines.*.sku.exists' => 'Choose an active consumable product that is available in the catalog.',
+            'lines.*.sku.exists' => 'Select an active supply from the product list.',
             'lines.*.qty_requested.max' => 'Enter a quantity of 1,000,000 or less.',
         ];
     }

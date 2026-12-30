@@ -278,7 +278,11 @@ export function useOptimisticState(options: OptimisticOptions = {}) {
         } catch (error) {
             rollback(
                 id,
-                error instanceof Error ? error : new Error('Retry failed'),
+                error instanceof Error
+                    ? error
+                    : new Error(
+                          "We couldn't save your change. Please try again.",
+                      ),
             );
 
             return false;

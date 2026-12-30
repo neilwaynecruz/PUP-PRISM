@@ -148,7 +148,7 @@ class ProductLabelController extends Controller
         );
 
         $pdf = Pdf::loadView('labels.sheet', [
-            'title' => 'PRISM - Product Labels',
+            'title' => 'PRISM - Product labels',
             'pages' => $pages,
             'paper_size' => $paperSize,
             'orientation' => 'portrait',
@@ -195,13 +195,13 @@ class ProductLabelController extends Controller
 
         if ($productCount === 0) {
             throw ValidationException::withMessages([
-                'product_ids' => 'No products match this label request. Review the selection or filters and try again.',
+                'product_ids' => 'No products match. Check your selection or filters and try again.',
             ]);
         }
 
         if ($productCount > ProductLabelRequest::MAX_PRODUCTS || $productCount * $copies > ProductLabelRequest::MAX_LABELS) {
             throw ValidationException::withMessages([
-                'copies' => 'This request would create more than 500 labels. Narrow the filters or reduce the copies.',
+                'copies' => 'You can print up to 500 labels at a time. Narrow your filters or reduce the number of copies.',
             ]);
         }
 

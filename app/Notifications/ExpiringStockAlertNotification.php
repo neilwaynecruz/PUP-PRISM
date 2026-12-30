@@ -33,32 +33,57 @@ class ExpiringStockAlertNotification extends Notification implements ShouldQueue
         return NotificationEventType::ExpiringStock->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Supply Officer');
         $product = $this->lot->product;
-        $productName = $product->name ?? 'Unknown product';
+        $productName = $product->name ?? __('Unknown product');
         $sku = $product->sku ?? 'N/A';
-        $ref = $this->lot->reference_no ?? "Lot #{$this->lot->id}";
+        $ref = $this->lot->reference_no ?? "#{$this->lot->id}";
         $url = route('inventory.forecasting.show', $this->lot->product_id);
+        $expiresAt = $this->lot->expires_at !== null
+            ? CarbonImmutable::parse((string) $this->lot->expires_at)
+            : null;
+        $qty = (int) $this->lot->qty_remaining;
+        $isExpired = $this->daysUntilExpiration <= 0;
 
-        $urgencyText = $this->daysUntilExpiration <= 0
-            ? __('has already expired')
-            : __('expires in :days day(s)', ['days' => $this->daysUntilExpiration]);
+        $statusText = $isExpired
+            ? __('Expired')
+            : trans_choice(
+                '{1} Expires in 1 day|[2,*] Expires in :count days',
+                $this->daysUntilExpiration,
+                ['count' => $this->daysUntilExpiration],
+            );
 
         return (new MailMessage)
-            ->subject(__('Inventory alert: :sku lot is expiring soon', ['sku' => $sku]))
-            ->line(__('Lot :ref of product :name (:sku) :urgency.', [
-                'ref' => $ref,
-                'name' => $productName,
-                'sku' => $sku,
-                'urgency' => $urgencyText,
-            ]))
-            ->line(__('Remaining quantity: :qty unit(s) · Expiration date: :date', [
-                'qty' => $this->lot->qty_remaining,
-                'date' => CarbonImmutable::parse((string) $this->lot->expires_at)->toDateString(),
-            ]))
-            ->action(__('Review inventory lot'), $url)
-            ->line(__('Apply FEFO issuance or initiate stock adjustment to minimize waste.'));
+            ->subject(__('Stock expiry alert: :name (:sku)', ['name' => $productName, 'sku' => $sku]))
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('Review Expiry & Forecast'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => $isExpired ? __('Expired Stock') : __('Expiry Warning'),
+                'tone' => $this->daysUntilExpiration <= 7 ? 'danger' : 'warning',
+                'preheader' => __('Batch :ref of :name (:sku) — :status.', ['ref' => $ref, 'name' => $productName, 'sku' => $sku, 'status' => $statusText]),
+                'headline' => $isExpired
+                    ? __('Stock batch has expired')
+                    : __('Stock batch is nearing expiration'),
+                'introLines' => [
+                    $isExpired
+                        ? __('Batch :ref of :name (:sku) has passed its expiration date and still shows remaining stock on hand.', ['ref' => $ref, 'name' => $productName, 'sku' => $sku])
+                        : __('Batch :ref of :name (:sku) is approaching its expiration date. Please prioritize issuing it first (FEFO) or record an adjustment to avoid waste.', ['ref' => $ref, 'name' => $productName, 'sku' => $sku]),
+                ],
+                'detailsHeading' => __('Batch Details'),
+                'details' => [
+                    __('Item Name') => $productName,
+                    __('Product Code (SKU)') => $sku,
+                    __('Batch / Lot Reference') => $ref,
+                    __('Remaining Quantity') => trans_choice('{0} 0 units|{1} 1 unit|[2,*] :count units', $qty, ['count' => $qty]),
+                    __('Expiration Date') => $expiresAt?->format('M d, Y') ?? '—',
+                    __('Expiry Status') => $statusText,
+                ],
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -68,7 +93,7 @@ class ExpiringStockAlertNotification extends Notification implements ShouldQueue
     {
         $product = $this->lot->product;
         $sku = $product->sku ?? 'N/A';
-        $ref = $this->lot->reference_no ?? "Lot #{$this->lot->id}";
+        $ref = $this->lot->reference_no ?? "#{$this->lot->id}";
         $url = route('inventory.forecasting.show', $this->lot->product_id, absolute: false);
 
         $urgencyText = $this->daysUntilExpiration <= 0
@@ -81,7 +106,7 @@ class ExpiringStockAlertNotification extends Notification implements ShouldQueue
             'category' => 'inventory',
             'severity' => $this->daysUntilExpiration <= 7 ? 'danger' : 'warning',
             'title' => __('Expiring stock alert'),
-            'message' => __(':ref (:sku) has :qty unit(s) expiring (:urgency).', [
+            'message' => __('Batch :ref (:sku), :qty unit(s): :urgency.', [
                 'ref' => $ref,
                 'sku' => $sku,
                 'qty' => $this->lot->qty_remaining,

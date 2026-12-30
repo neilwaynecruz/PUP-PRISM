@@ -6,6 +6,7 @@ import {
     MapPin,
     PackageSearch,
     RotateCcw,
+    ScanText,
     Search,
     SlidersHorizontal,
     Tag,
@@ -25,6 +26,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import { index, show } from '@/routes/inventory/assets';
 
 const QrScannerDialog = defineAsyncComponent(
@@ -88,7 +90,7 @@ async function openOcr(event?: MouseEvent): Promise<void> {
         ocrOpen.value = true;
     } catch {
         ocrLoadError.value =
-            'The printed-tag reader could not load. Check your connection and reload the page to retry, or use manual asset search below.';
+            "We couldn't open the text scanner. Check your connection and reload the page, or search for the asset below.";
     } finally {
         ocrLoading.value = false;
     }
@@ -148,22 +150,16 @@ watch([search, locationId, lifecycleStatus], () => {
 
 onBeforeUnmount(() => window.clearTimeout(timer));
 
-function label(value: string): string {
-    return value
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 function lifecycleTone(value: string): string {
     if (['active', 'serviceable', 'Available'].includes(value)) {
-        return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/20 dark:bg-emerald-400/10 dark:text-emerald-300';
+        return 'border-status-success/25 bg-status-success/10 text-status-success';
     }
 
     if (['retired', 'Unserviceable'].includes(value)) {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-300';
+        return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
     }
 
-    return 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:border-rose-400/20 dark:bg-rose-400/10 dark:text-rose-300';
+    return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
 }
 
 function statusTone(value: string): string {
@@ -172,94 +168,92 @@ function statusTone(value: string): string {
             value.toLowerCase(),
         )
     ) {
-        return 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        return 'border-status-success/25 bg-status-success/10 text-status-success';
     }
 
-    if (['in_use', 'assigned'].includes(value.toLowerCase())) {
-        return 'border-blue-500/20 bg-blue-500/10 text-blue-700 dark:text-blue-300';
+    if (['in_use', 'assigned', 'checked_out'].includes(value.toLowerCase())) {
+        return 'border-status-info/25 bg-status-info/10 text-status-info';
     }
 
-    if (['maintenance', 'under_repair'].includes(value.toLowerCase())) {
-        return 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+    if (
+        ['maintenance', 'under_repair', 'unserviceable'].includes(
+            value.toLowerCase(),
+        )
+    ) {
+        return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
     }
 
-    return 'border-muted bg-muted/60 text-muted-foreground';
+    return 'border-border bg-muted/60 text-muted-foreground';
 }
 </script>
 
 <template>
-    <Head title="Asset registry" />
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="assets-index-page"
-    >
+    <Head title="Assets" />
+    <div class="prism-page" data-testid="assets-index-page">
         <!-- Header -->
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
-            <div class="space-y-1">
-                <div class="flex items-center gap-2">
-                    <Heading
-                        variant="small"
-                        title="Asset registry"
-                        description="Find tagged university property, review physical locations, and track maintenance and lifecycle history."
-                    />
+        <div class="prism-page-header">
+            <div class="min-w-0 space-y-3">
+                <Heading
+                    variant="small"
+                    title="Assets"
+                    description="Find campus property and see where it is, who is responsible for it, and its maintenance history."
+                />
+                <div
+                    class="prism-pill border-border bg-muted/40 text-muted-foreground"
+                >
+                    <Boxes aria-hidden="true" class="size-3.5 text-primary" />
+                    <span>Total assets:</span>
+                    <strong
+                        class="font-semibold text-foreground tabular-nums"
+                        >{{ assets.total }}</strong
+                    >
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="prism-actions">
                 <Button
                     ref="ocrTrigger"
                     variant="outline"
-                    class="min-h-11 w-full sm:w-auto"
+                    class="h-auto whitespace-normal"
                     :disabled="ocrLoading"
                     :aria-busy="ocrLoading"
                     @click="
                         lookupWorkflow = '';
                         openOcr($event);
                     "
-                    >{{
-                        ocrLoading ? 'Loading tag reader…' : 'Read printed tag'
+                    ><ScanText aria-hidden="true" class="size-4" />{{
+                        ocrLoading ? 'Opening scanner…' : 'Scan text from label'
                     }}</Button
                 >
                 <QrScannerDialog
-                    button-label="Scan asset QR code"
-                    title="Scan asset QR code"
+                    button-label="Scan QR code"
+                    title="Scan QR code"
                     @scanned="searchIdentifier"
                 />
                 <Button
                     type="button"
                     variant="outline"
-                    class="min-h-11 whitespace-normal"
+                    class="h-auto whitespace-normal"
                     :disabled="ocrLoading"
                     :aria-busy="ocrLoading"
                     @click="
                         lookupWorkflow = 'maintenance';
                         openOcr($event);
                     "
-                    >Find maintenance asset from label</Button
+                    >Scan tag for maintenance</Button
                 >
                 <Button
                     type="button"
                     variant="outline"
-                    class="min-h-11 whitespace-normal"
+                    class="h-auto whitespace-normal"
                     :disabled="ocrLoading"
                     :aria-busy="ocrLoading"
                     @click="
                         lookupWorkflow = 'transfer';
                         openOcr($event);
                     "
-                    >Find transfer asset from label</Button
+                    >Scan tag for transfer</Button
                 >
-                <div
-                    class="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/20 px-3 py-1.5 text-xs text-muted-foreground"
-                >
-                    <Boxes class="h-3.5 w-3.5 text-primary" />
-                    <span>Total assets:</span>
-                    <strong class="font-semibold text-foreground">{{
-                        assets.total
-                    }}</strong>
-                </div>
             </div>
         </div>
 
@@ -277,24 +271,28 @@ function statusTone(value: string): string {
             role="status"
             class="rounded-lg border border-border bg-card p-3 text-sm text-muted-foreground"
         >
-            Review the matching asset below to open
+            Select the correct asset below to go to its
             {{
                 lookupWorkflow === 'maintenance'
-                    ? 'maintenance'
+                    ? 'maintenance and repairs'
                     : 'location transfers'
-            }}. Its current location, status, and assignment come from the
-            database; requests and approvals remain explicit.
+            }}. Nothing changes until you submit a request.
         </p>
-        <div class="rounded-xl border border-border/70 bg-card p-4 shadow-xs">
-            <div class="mb-3 flex items-center justify-between">
+        <div class="prism-panel prism-panel-body">
+            <div
+                class="mb-4 flex min-h-11 flex-wrap items-center justify-between gap-2 sm:min-h-8"
+            >
                 <div
-                    class="flex items-center gap-2 text-xs font-semibold tracking-wide text-foreground uppercase"
+                    class="flex min-w-0 items-center gap-2 text-sm font-semibold text-foreground"
                 >
-                    <SlidersHorizontal class="h-3.5 w-3.5 text-primary" />
-                    <span>Search & Filters</span>
+                    <SlidersHorizontal
+                        aria-hidden="true"
+                        class="size-4 shrink-0 text-primary"
+                    />
+                    <span>Search and filters</span>
                     <span
                         v-if="hasActiveFilters"
-                        class="rounded-full bg-primary/10 px-2 py-0.5 text-[0.65rem] font-bold text-primary"
+                        class="prism-pill border-primary/20 bg-primary/10 text-primary"
                     >
                         Active
                     </span>
@@ -304,52 +302,56 @@ function statusTone(value: string): string {
                     v-if="hasActiveFilters"
                     variant="ghost"
                     size="sm"
-                    class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    class="text-muted-foreground hover:text-foreground"
                     @click="resetFilters"
                 >
-                    <RotateCcw class="h-3 w-3" />
+                    <RotateCcw aria-hidden="true" class="size-3.5" />
                     Clear filters
                 </Button>
             </div>
 
-            <fieldset class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <fieldset
+                class="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]"
+            >
                 <legend class="sr-only">Filter assets</legend>
-                <div class="grid gap-1">
+                <div class="grid min-w-0 gap-1.5 sm:col-span-2 lg:col-span-1">
                     <label
                         for="asset-search"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
-                        Search
+                        Search assets
                     </label>
                     <div class="relative">
                         <Search
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            aria-hidden="true"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <Input
                             id="asset-search"
                             v-model="search"
-                            placeholder="Asset tag, serial number, product, variant, or SKU"
+                            placeholder="Search by asset tag, serial number, or product"
                             autocomplete="off"
-                            class="h-10 rounded-lg pl-9 text-sm"
+                            class="rounded-lg pl-9"
                         />
                     </div>
                 </div>
 
-                <div class="grid gap-1">
+                <div class="grid min-w-0 gap-1.5">
                     <label
                         for="asset-location"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
                         Location
                     </label>
                     <div class="relative">
                         <MapPin
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            aria-hidden="true"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <select
                             id="asset-location"
                             v-model="locationId"
-                            class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field truncate pl-9"
                         >
                             <option value="">All locations</option>
                             <option
@@ -363,23 +365,24 @@ function statusTone(value: string): string {
                     </div>
                 </div>
 
-                <div class="grid gap-1 sm:col-span-2 lg:col-span-1">
+                <div class="grid min-w-0 gap-1.5">
                     <label
                         for="asset-lifecycle"
-                        class="text-xs font-medium text-muted-foreground"
+                        class="text-sm font-medium text-foreground"
                     >
-                        Lifecycle state
+                        Service status
                     </label>
                     <div class="relative">
                         <Activity
-                            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                            aria-hidden="true"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                         />
                         <select
                             id="asset-lifecycle"
                             v-model="lifecycleStatus"
-                            class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                            class="prism-field truncate pl-9"
                         >
-                            <option value="">All lifecycle states</option>
+                            <option value="">All statuses</option>
                             <option value="active">Active</option>
                             <option value="retired">Retired</option>
                             <option value="disposed">Disposed</option>
@@ -392,7 +395,7 @@ function statusTone(value: string): string {
         <!-- Asset Cards Grid -->
         <div
             v-if="assets.data.length"
-            class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
         >
             <Link
                 v-for="asset in assets.data"
@@ -403,67 +406,78 @@ function statusTone(value: string): string {
                         : show(asset.id)
                 "
                 @click="cancelPendingSearch"
-                class="group flex flex-col justify-between rounded-xl border border-border/70 bg-card p-5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="group prism-panel flex flex-col justify-between p-4 transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:hover:translate-y-0 sm:p-5"
             >
-                <div>
-                    <!-- Top row: Tag Code & Lifecycle Badge -->
-                    <div class="flex items-center justify-between gap-2">
-                        <AdminCodeBadge :value="asset.tag_code" />
+                <div class="min-w-0">
+                    <!-- Top row: Asset tag and service status -->
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <AdminCodeBadge
+                            :value="asset.tag_code"
+                            class="max-w-full text-left break-all"
+                        />
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                            class="prism-pill"
                             :class="lifecycleTone(asset.lifecycle_status)"
                         >
-                            <span class="h-1.5 w-1.5 rounded-full bg-current" />
-                            {{ label(asset.lifecycle_status) }}
+                            <span class="size-1.5 rounded-full bg-current" />
+                            {{ statusLabel(asset.lifecycle_status) }}
                         </span>
                     </div>
 
                     <!-- Product identity -->
                     <div class="mt-3">
                         <h2
-                            class="line-clamp-2 text-sm font-semibold text-foreground transition-colors group-hover:text-primary"
+                            class="line-clamp-2 text-sm font-semibold wrap-break-word text-foreground transition-colors group-hover:text-primary"
+                            :title="asset.product.name"
                         >
                             {{ asset.product.name }}
                         </h2>
                         <p
-                            class="mt-0.5 flex items-center gap-1 font-mono text-xs text-muted-foreground"
+                            class="mt-1 flex items-center gap-1 font-mono text-xs text-muted-foreground"
                         >
-                            <Tag class="h-3 w-3 text-muted-foreground/70" />
-                            {{ asset.product.sku }}
+                            <Tag aria-hidden="true" class="size-3 shrink-0" />
+                            <span class="sr-only">Product code:</span>
+                            <span class="min-w-0 break-all">{{
+                                asset.product.sku
+                            }}</span>
                         </p>
                         <p
                             v-if="asset.serial_number"
-                            class="mt-1 text-xs text-muted-foreground"
+                            class="mt-1 text-xs wrap-break-word text-muted-foreground"
                         >
-                            Serial:
+                            Serial number:
                             <span class="font-mono">{{
                                 asset.serial_number
                             }}</span>
                         </p>
                     </div>
 
-                    <!-- Location & Accountability panel -->
+                    <!-- Location and assignment -->
                     <div
-                        class="mt-4 flex items-start gap-2.5 rounded-lg border border-border/50 bg-muted/30 p-3 text-xs text-foreground"
+                        class="mt-4 flex items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3 text-xs text-foreground"
                     >
                         <MapPin
                             aria-hidden="true"
-                            class="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary"
+                            class="mt-0.5 size-3.5 shrink-0 text-primary"
                         />
                         <div class="min-w-0 flex-1">
                             <strong
                                 class="block truncate font-medium text-foreground"
+                                :title="asset.current_location?.name"
                             >
                                 {{
                                     asset.current_location?.name ??
-                                    'No recorded location'
+                                    'No location recorded'
                                 }}
                             </strong>
                             <span
                                 v-if="asset.position"
-                                class="mt-0.5 block truncate text-[0.7rem] text-muted-foreground"
+                                class="mt-0.5 block truncate text-muted-foreground"
+                                :title="asset.position.title"
                             >
-                                Accountable: {{ asset.position.title }}
+                                Assigned to: {{ asset.position.title }}
                             </span>
                         </div>
                     </div>
@@ -471,18 +485,19 @@ function statusTone(value: string): string {
 
                 <!-- Footer status tags -->
                 <div
-                    class="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-3"
+                    class="mt-4 flex flex-wrap items-center gap-1.5 border-t border-border pt-3"
                 >
-                    <span
-                        class="rounded-md border px-2 py-0.5 text-[0.7rem] font-medium"
-                        :class="statusTone(asset.status)"
-                    >
-                        {{ label(asset.status) }}
+                    <span class="prism-pill" :class="statusTone(asset.status)">
+                        {{ statusLabel(asset.status) }}
                     </span>
                     <span
-                        class="rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-[0.7rem] font-medium text-muted-foreground"
+                        v-if="
+                            statusLabel(asset.condition_status) !==
+                            statusLabel(asset.status)
+                        "
+                        class="prism-pill border-border bg-muted/40 text-muted-foreground"
                     >
-                        {{ label(asset.condition_status) }}
+                        {{ statusLabel(asset.condition_status) }}
                     </span>
                 </div>
             </Link>
@@ -491,32 +506,29 @@ function statusTone(value: string): string {
         <!-- Empty state -->
         <div
             v-else
-            class="flex flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-card p-12 text-center"
+            class="prism-panel flex flex-col items-center justify-center border-dashed px-4 py-10 text-center sm:px-6 sm:py-12"
         >
-            <div
-                class="flex h-14 w-14 items-center justify-center rounded-full bg-muted/50"
-            >
-                <PackageSearch
-                    aria-hidden="true"
-                    class="h-7 w-7 text-muted-foreground/60"
-                />
+            <div class="prism-icon-box">
+                <PackageSearch aria-hidden="true" class="size-5" />
             </div>
-            <h2 class="mt-4 text-base font-semibold text-foreground">
-                No assets found
+            <h2 class="prism-section-title mt-4">
+                {{ hasActiveFilters ? 'No matching assets' : 'No assets yet' }}
             </h2>
-            <p class="mt-1 max-w-sm text-xs text-muted-foreground">
-                We couldn't find any assets matching your current search or
-                filter criteria.
+            <p class="mt-1 max-w-sm text-sm text-muted-foreground">
+                {{
+                    hasActiveFilters
+                        ? 'Try a different search or clear your filters.'
+                        : 'Assets appear here after they are recorded in Receiving.'
+                }}
             </p>
             <Button
                 v-if="hasActiveFilters"
                 variant="outline"
-                size="sm"
-                class="mt-4 gap-1.5 rounded-lg text-xs"
+                class="mt-4 w-full sm:w-auto"
                 @click="resetFilters"
             >
-                <RotateCcw class="h-3.5 w-3.5" />
-                Clear all filters
+                <RotateCcw aria-hidden="true" class="size-4" />
+                Clear filters
             </Button>
         </div>
 

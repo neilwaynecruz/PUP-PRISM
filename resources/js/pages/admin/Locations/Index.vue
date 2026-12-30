@@ -143,7 +143,7 @@ function typesForGroup(group: string): LocationTypeOption[] {
 function optionLabel(options: SelectOption[], value: string | null): string {
     return (
         options.find((option) => option.value === value)?.label ??
-        'Not classified'
+        'Not specified'
     );
 }
 
@@ -311,9 +311,9 @@ function toggle(location: Location): void {
             open: true,
             mode: 'reactivate',
             location,
-            title: 'Reactivate Location',
-            description: `Reactivate ${location.name}? It will be selectable for new transfers, counts, and bookings again.`,
-            confirmLabel: 'Confirm Reactivation',
+            title: 'Activate this location?',
+            description: `People will be able to select ${location.name} again for new transfers, counts, and bookings.`,
+            confirmLabel: 'Activate',
         };
 
         return;
@@ -327,9 +327,9 @@ function deactivate(location: Location): void {
         open: true,
         mode: 'deactivate',
         location,
-        title: 'Deactivate Location',
-        description: `Deactivate ${location.name}? Existing asset and transfer history will be preserved.`,
-        confirmLabel: 'Confirm Deactivation',
+        title: 'Deactivate this location?',
+        description: `People will no longer be able to select ${location.name} for new transfers, counts, and bookings. Its history is kept, and you can activate it again later.`,
+        confirmLabel: 'Deactivate',
     };
 }
 
@@ -360,21 +360,19 @@ function executeConfirmedLocationAction(): void {
 <template>
     <Head title="Locations" />
     <div
-        class="@container/locations mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
+        class="prism-page @container/locations"
         data-testid="admin-locations-index-page"
     >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Physical locations"
-                description="Manage buildings, rooms, offices, and storage areas without changing department or accountability records."
+                title="Locations"
+                description="Manage the buildings, rooms, offices, and storage areas on campus where assets are kept or used."
             />
             <div
-                class="flex items-center gap-2 self-start rounded-lg border border-border/70 bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-2xs"
+                class="flex w-fit shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums shadow-2xs"
             >
-                <MapPin class="h-3.5 w-3.5 text-primary" />
+                <MapPin aria-hidden="true" class="size-3.5 text-primary" />
                 <span>Showing</span>
                 <strong class="font-semibold text-foreground">{{
                     filteredLocations.length
@@ -384,54 +382,60 @@ function executeConfirmedLocationAction(): void {
         </div>
 
         <form
-            class="grid gap-3 rounded-xl border border-border/70 bg-card p-4 shadow-xs @min-[28rem]/locations:grid-cols-2 @min-[42rem]/locations:grid-cols-3 @min-[56rem]/locations:grid-cols-4 @min-[56rem]/locations:items-end"
+            class="prism-panel prism-panel-body grid grid-cols-1 gap-4 @min-[28rem]/locations:grid-cols-2 @min-[56rem]/locations:grid-cols-4"
             @submit.prevent="submit"
         >
-            <label class="grid gap-1 text-sm font-medium"
+            <h2 class="prism-section-title col-span-full">Add a location</h2>
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
                 >Location code<input
                     v-model="form.code"
                     name="location_code"
                     autocomplete="off"
                     required
-                    placeholder="Example: MAIN-STOCK"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9" /><InputError
+                    placeholder="For example, MAIN-STOCK"
+                    class="prism-field font-normal" /><InputError
                     :message="form.errors.code"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
                 >Name<input
                     v-model="form.name"
                     name="location_name"
                     autocomplete="off"
                     required
-                    placeholder="Main Supply Room"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9" /><InputError
+                    placeholder="For example, Main supply room"
+                    class="prism-field font-normal" /><InputError
                     :message="form.errors.name"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Building<input
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Building (optional)<input
                     v-model="form.building"
                     name="location_building"
                     autocomplete="off"
-                    placeholder="Building name"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9" /><InputError
+                    placeholder="For example, Main building"
+                    class="prism-field font-normal" /><InputError
                     :message="form.errors.building"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Room<input
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Room (optional)<input
                     v-model="form.room"
                     name="location_room"
                     autocomplete="off"
-                    placeholder="Room or area"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9" /><InputError
+                    placeholder="For example, Room 101"
+                    class="prism-field font-normal" /><InputError
                     :message="form.errors.room"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Facility group<select
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Facility group (optional)<select
                     v-model="form.facility_group"
                     name="location_facility_group"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                    class="prism-field font-normal"
                 >
-                    <option value="">Not classified</option>
+                    <option value="">Select a facility group</option>
                     <option
                         v-for="option in facilityGroups"
                         :key="option.value"
@@ -441,13 +445,14 @@ function executeConfirmedLocationAction(): void {
                     </option></select
                 ><InputError :message="form.errors.facility_group"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Room or facility type<select
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Location type (optional)<select
                     v-model="form.location_type"
                     name="location_type"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                    class="prism-field font-normal"
                 >
-                    <option value="">Not classified</option>
+                    <option value="">Select a location type</option>
                     <option
                         v-for="option in createTypeOptions"
                         :key="option.value"
@@ -457,13 +462,14 @@ function executeConfirmedLocationAction(): void {
                     </option></select
                 ><InputError :message="form.errors.location_type"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Parent location<select
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Located inside (optional)<select
                     v-model="form.parent_location_id"
                     name="location_parent"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                    class="prism-field font-normal"
                 >
-                    <option value="">No parent location</option>
+                    <option value="">None</option>
                     <option
                         v-for="location in parentLocations"
                         :key="location.id"
@@ -474,14 +480,14 @@ function executeConfirmedLocationAction(): void {
                 ><InputError :message="form.errors.parent_location_id"
             /></label>
             <label
-                class="grid gap-1 text-sm font-medium @min-[56rem]/locations:col-span-2"
-                >Department<select
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Department (optional)<select
                     v-model="form.department_id"
                     name="location_department"
                     autocomplete="off"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                    class="prism-field font-normal"
                 >
-                    <option value="">Shared or not assigned</option>
+                    <option value="">Shared or none</option>
                     <option
                         v-for="department in departments"
                         :key="department.id"
@@ -491,60 +497,58 @@ function executeConfirmedLocationAction(): void {
                     </option></select
                 ><InputError :message="form.errors.department_id"
             /></label>
-            <label class="grid gap-1 text-sm font-medium"
-                >Capacity<input
+            <label
+                class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                >Capacity (optional)<input
                     v-model="form.capacity"
                     name="location_capacity"
                     type="number"
                     min="1"
                     inputmode="numeric"
-                    placeholder="Optional"
-                    class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9" /><InputError
+                    placeholder="Number of people"
+                    class="prism-field font-normal" /><InputError
                     :message="form.errors.capacity"
             /></label>
             <label
-                class="flex min-h-11 items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 text-sm font-medium sm:min-h-9"
-            >
-                <input
+                class="flex min-h-11 cursor-pointer items-center gap-2.5 self-end rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm font-medium sm:min-h-9"
+                ><input
                     v-model="form.is_bookable"
                     type="checkbox"
-                    class="size-4 accent-primary"
-                />
-                Bookable room or facility
-            </label>
-            <Button
-                type="submit"
-                class="min-h-11 sm:min-h-9"
-                :disabled="form.processing"
-                >{{ form.processing ? 'Creating…' : 'Create Location' }}</Button
+                    class="size-4 shrink-0 accent-primary"
+                />Available for booking</label
             >
+            <div class="col-span-full flex flex-col sm:flex-row sm:justify-end">
+                <Button type="submit" :disabled="form.processing">{{
+                    form.processing ? 'Saving…' : 'Add location'
+                }}</Button>
+            </div>
         </form>
 
-        <!-- Search & Filter Bar -->
+        <!-- Search and filter bar -->
         <div
-            class="grid grid-cols-1 gap-3 rounded-xl border border-border/70 bg-card p-3 shadow-xs @min-[28rem]/locations:grid-cols-2 @min-[64rem]/locations:grid-cols-[minmax(16rem,1fr)_repeat(3,minmax(0,1fr))]"
+            class="prism-panel grid grid-cols-1 gap-3 p-4 @min-[28rem]/locations:grid-cols-2 @min-[64rem]/locations:grid-cols-[minmax(18rem,1.5fr)_repeat(3,minmax(0,1fr))]"
         >
             <div
                 class="relative min-w-0 @min-[28rem]/locations:col-span-2 @min-[64rem]/locations:col-span-1"
             >
                 <Search
-                    class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                    class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                 />
                 <Input
                     v-model="searchQuery"
                     name="locations_search"
                     aria-label="Search locations"
                     autocomplete="off"
-                    placeholder="Search by code, name, building, room, or department…"
-                    class="min-h-11 pl-9 sm:min-h-9"
+                    placeholder="Search by code, name, or building"
+                    class="pl-9"
                 />
             </div>
-
             <select
                 v-model="departmentFilter"
                 name="locations_department_filter"
                 aria-label="Filter by department"
-                class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                class="prism-field"
             >
                 <option value="">All departments</option>
                 <option value="shared">Shared locations only</option>
@@ -556,12 +560,11 @@ function executeConfirmedLocationAction(): void {
                     {{ department.name }}
                 </option>
             </select>
-
             <select
                 v-model="facilityGroupFilter"
                 name="locations_facility_group_filter"
                 aria-label="Filter by facility group"
-                class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                class="prism-field"
             >
                 <option value="">All facility groups</option>
                 <option
@@ -572,52 +575,48 @@ function executeConfirmedLocationAction(): void {
                     {{ group.label }}
                 </option>
             </select>
-
             <select
                 v-model="statusFilter"
                 name="locations_status_filter"
                 aria-label="Filter locations by status"
-                class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                class="prism-field"
             >
                 <option value="all">All statuses</option>
-                <option value="active">Active only</option>
-                <option value="inactive">Inactive only</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
             </select>
-
             <Button
                 v-if="hasActiveFilters"
                 type="button"
                 variant="ghost"
-                size="sm"
-                class="min-h-11 gap-1.5 sm:min-h-9"
+                class="sm:justify-self-start @min-[64rem]/locations:col-span-full @min-[64rem]/locations:justify-self-end"
                 @click="clearFilters"
             >
-                <RotateCcw class="h-3.5 w-3.5" />
-                Clear
+                <RotateCcw aria-hidden="true" class="size-4" />
+                Clear filters
             </Button>
         </div>
 
         <div
             v-if="filteredLocations.length"
-            class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            class="grid grid-cols-1 gap-4 @min-[40rem]/locations:grid-cols-2 @min-[62rem]/locations:grid-cols-3"
         >
             <article
                 v-for="location in filteredLocations"
                 :key="location.id"
-                class="flex flex-col justify-between rounded-xl border border-border/70 bg-card p-4 shadow-xs transition-colors hover:border-primary/35"
+                class="prism-panel flex flex-col justify-between p-4 transition-colors hover:border-primary/35 sm:p-5"
             >
-                <div>
+                <div class="min-w-0">
                     <div class="flex items-start justify-between gap-3">
                         <div class="flex min-w-0 items-start gap-3">
                             <span
-                                class="shrink-0 rounded-lg bg-primary/10 p-2 text-primary"
-                            >
-                                <Building2 aria-hidden="true" class="h-5 w-5" />
-                            </span>
+                                class="prism-icon-box hidden border-primary/15 bg-primary/10 sm:flex"
+                                ><Building2 aria-hidden="true" class="size-5"
+                            /></span>
                             <div class="min-w-0 space-y-1">
                                 <AdminCodeBadge :value="location.code" />
                                 <h2
-                                    class="truncate font-semibold text-foreground"
+                                    class="font-semibold wrap-break-word text-foreground"
                                 >
                                     {{ location.name }}
                                 </h2>
@@ -625,10 +624,12 @@ function executeConfirmedLocationAction(): void {
                         </div>
                         <AdminStatusBadge :active="location.is_active" />
                     </div>
-                    <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                    <dl
+                        class="mt-4 grid grid-cols-2 gap-3 text-sm wrap-break-word [&>div]:min-w-0"
+                    >
                         <div>
                             <dt class="text-xs text-muted-foreground">
-                                Building / room
+                                Building and room
                             </dt>
                             <dd class="mt-0.5 font-medium text-foreground">
                                 {{
@@ -661,61 +662,64 @@ function executeConfirmedLocationAction(): void {
                         </div>
                         <div>
                             <dt class="text-xs text-muted-foreground">
-                                Classification
+                                Group and type
                             </dt>
                             <dd class="mt-0.5 text-foreground">
                                 {{
-                                    optionLabel(
-                                        facilityGroups,
-                                        location.facility_group,
-                                    )
-                                }}
-                                ·
-                                {{
-                                    optionLabel(
-                                        locationTypes,
-                                        location.location_type,
-                                    )
+                                    [
+                                        location.facility_group
+                                            ? optionLabel(
+                                                  facilityGroups,
+                                                  location.facility_group,
+                                              )
+                                            : '',
+                                        location.location_type
+                                            ? optionLabel(
+                                                  locationTypes,
+                                                  location.location_type,
+                                              )
+                                            : '',
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ') || 'Not specified'
                                 }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-xs text-muted-foreground">Use</dt>
-                            <dd class="mt-0.5 text-foreground">
+                            <dt class="text-xs text-muted-foreground">
+                                Booking
+                            </dt>
+                            <dd class="mt-0.5 text-foreground tabular-nums">
                                 {{
                                     location.is_bookable
-                                        ? `Bookable${location.capacity ? ` · ${location.capacity} capacity` : ''}`
-                                        : 'Operational location'
+                                        ? `Available${location.capacity ? ` · Capacity: ${location.capacity}` : ''}`
+                                        : 'Not available'
                                 }}
                             </dd>
                         </div>
                     </dl>
                 </div>
                 <div
-                    class="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border/50 pt-3"
+                    class="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-4 sm:flex sm:flex-wrap sm:items-center sm:justify-end"
                 >
                     <Button
                         type="button"
-                        size="sm"
                         variant="outline"
-                        class="min-h-11 gap-1.5 sm:min-h-9"
                         @click="openEdit(location)"
+                        ><Pencil
+                            aria-hidden="true"
+                            class="size-4"
+                        />Edit</Button
                     >
-                        <Pencil class="h-3.5 w-3.5" />
-                        Edit
-                    </Button>
                     <Button
                         v-if="!location.is_active"
-                        size="sm"
                         variant="outline"
-                        class="min-h-11 sm:min-h-9"
                         @click="toggle(location)"
-                        >Reactivate</Button
-                    ><Button
+                        >Activate</Button
+                    >
+                    <Button
                         v-else
-                        size="sm"
                         variant="destructive"
-                        class="min-h-11 sm:min-h-9"
                         @click="deactivate(location)"
                         >Deactivate</Button
                     >
@@ -724,145 +728,131 @@ function executeConfirmedLocationAction(): void {
         </div>
         <div
             v-else
-            class="rounded-xl border border-dashed border-border p-10 text-center"
+            class="rounded-xl border border-dashed border-border px-4 py-10 text-center"
         >
             <MapPin
                 aria-hidden="true"
-                class="mx-auto h-9 w-9 text-muted-foreground/60"
+                class="mx-auto size-9 text-muted-foreground"
             />
-            <h2 class="mt-3 font-semibold">
+            <h2 class="prism-section-title mt-3">
                 {{
                     hasActiveFilters
-                        ? 'No locations match your filters'
-                        : 'No locations have been added'
+                        ? 'No matching locations'
+                        : 'No locations yet'
                 }}
             </h2>
             <p class="mt-1 text-sm text-muted-foreground">
                 {{
                     hasActiveFilters
-                        ? 'Try adjusting your search query, department, or status filter.'
-                        : 'Create the first physical place used to store or operate university assets.'
+                        ? 'Try a different search or clear your filters.'
+                        : 'Use the form above to add your first location.'
                 }}
             </p>
-            <Button
-                v-if="hasActiveFilters"
-                type="button"
-                variant="outline"
-                size="sm"
-                class="mt-4 min-h-11 sm:min-h-9"
-                @click="clearFilters"
-            >
-                Clear filters
-            </Button>
         </div>
 
         <Dialog v-model:open="isEditOpen">
-            <DialogContent class="sm:max-w-lg">
+            <DialogContent class="sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle>Edit location</DialogTitle>
-                    <DialogDescription>
-                        Update physical location details while keeping existing
-                        asset and transfer records linked.
-                    </DialogDescription>
+                    <DialogDescription
+                        >Update the details of this location. Existing asset and
+                        transfer records stay linked to it.</DialogDescription
+                    >
                 </DialogHeader>
-                <form class="grid gap-4" @submit.prevent="submitEdit">
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-sm font-medium">
-                            Edit location code
-                            <input
+                <form
+                    class="grid min-w-0 grid-cols-1 gap-4"
+                    @submit.prevent="submitEdit"
+                >
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Location code<input
                                 v-model="editForm.code"
                                 name="edit_location_code"
                                 autocomplete="off"
                                 required
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
-                            />
-                            <InputError :message="editForm.errors.code" />
-                        </label>
-                        <label class="grid gap-1 text-sm font-medium">
-                            Edit location name
-                            <input
+                                class="prism-field font-normal" /><InputError
+                                :message="editForm.errors.code" /></label
+                        ><label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Name<input
                                 v-model="editForm.name"
                                 name="edit_location_name"
                                 autocomplete="off"
                                 required
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
-                            />
-                            <InputError :message="editForm.errors.name" />
-                        </label>
+                                class="prism-field font-normal" /><InputError
+                                :message="editForm.errors.name"
+                        /></label>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-sm font-medium">
-                            Edit building
-                            <input
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Building (optional)<input
                                 v-model="editForm.building"
                                 name="edit_location_building"
                                 autocomplete="off"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
-                            />
-                            <InputError :message="editForm.errors.building" />
-                        </label>
-                        <label class="grid gap-1 text-sm font-medium">
-                            Edit room
-                            <input
+                                class="prism-field font-normal" /><InputError
+                                :message="editForm.errors.building" /></label
+                        ><label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Room (optional)<input
                                 v-model="editForm.room"
                                 name="edit_location_room"
                                 autocomplete="off"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
-                            />
-                            <InputError :message="editForm.errors.room" />
-                        </label>
+                                class="prism-field font-normal" /><InputError
+                                :message="editForm.errors.room"
+                        /></label>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-sm font-medium">
-                            Facility group
-                            <select
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Facility group (optional)<select
                                 v-model="editForm.facility_group"
                                 name="edit_location_facility_group"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                                class="prism-field font-normal"
                             >
-                                <option value="">Not classified</option>
+                                <option value="">
+                                    Select a facility group
+                                </option>
                                 <option
                                     v-for="option in facilityGroups"
                                     :key="option.value"
                                     :value="option.value"
                                 >
                                     {{ option.label }}
-                                </option>
-                            </select>
-                            <InputError
-                                :message="editForm.errors.facility_group"
-                            />
-                        </label>
-                        <label class="grid gap-1 text-sm font-medium">
-                            Room or facility type
-                            <select
+                                </option></select
+                            ><InputError
+                                :message="
+                                    editForm.errors.facility_group
+                                " /></label
+                        ><label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Location type (optional)<select
                                 v-model="editForm.location_type"
                                 name="edit_location_type"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                                class="prism-field font-normal"
                             >
-                                <option value="">Not classified</option>
+                                <option value="">Select a location type</option>
                                 <option
                                     v-for="option in editTypeOptions"
                                     :key="option.value"
                                     :value="option.value"
                                 >
                                     {{ option.label }}
-                                </option>
-                            </select>
-                            <InputError
+                                </option></select
+                            ><InputError
                                 :message="editForm.errors.location_type"
-                            />
-                        </label>
+                        /></label>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <label class="grid gap-1 text-sm font-medium">
-                            Parent location
-                            <select
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Located inside (optional)<select
                                 v-model="editForm.parent_location_id"
                                 name="edit_location_parent"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                                class="prism-field font-normal"
                             >
-                                <option value="">No parent location</option>
+                                <option value="">None</option>
                                 <option
                                     v-for="parent in parentLocations.filter(
                                         (candidate) =>
@@ -873,81 +863,68 @@ function executeConfirmedLocationAction(): void {
                                     :value="String(parent.id)"
                                 >
                                     {{ parent.code }} — {{ parent.name }}
-                                </option>
-                            </select>
-                            <InputError
-                                :message="editForm.errors.parent_location_id"
-                            />
-                        </label>
-                        <label class="grid gap-1 text-sm font-medium">
-                            Capacity
-                            <input
+                                </option></select
+                            ><InputError
+                                :message="
+                                    editForm.errors.parent_location_id
+                                " /></label
+                        ><label
+                            class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                            >Capacity (optional)<input
                                 v-model="editForm.capacity"
                                 name="edit_location_capacity"
                                 type="number"
                                 min="1"
                                 inputmode="numeric"
-                                class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
-                            />
-                            <InputError :message="editForm.errors.capacity" />
-                        </label>
+                                placeholder="Number of people"
+                                class="prism-field font-normal" /><InputError
+                                :message="editForm.errors.capacity"
+                        /></label>
                     </div>
-                    <label class="grid gap-1 text-sm font-medium">
-                        Edit department
-                        <select
+                    <label
+                        class="grid min-w-0 content-start gap-1.5 text-sm font-medium"
+                        >Department (optional)<select
                             v-model="editForm.department_id"
                             name="edit_location_department"
-                            class="min-h-11 rounded-md border border-input bg-background px-3 text-sm sm:min-h-9"
+                            class="prism-field font-normal"
                         >
-                            <option value="">Shared or not assigned</option>
+                            <option value="">Shared or none</option>
                             <option
                                 v-for="department in departments"
                                 :key="department.id"
                                 :value="String(department.id)"
                             >
                                 {{ department.name }}
-                            </option>
-                        </select>
-                        <InputError :message="editForm.errors.department_id" />
-                    </label>
-                    <label
-                        class="flex min-h-11 items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 text-sm font-medium sm:min-h-9"
-                    >
-                        <input
-                            v-model="editForm.is_active"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                        />
-                        Active location
-                    </label>
-                    <label
-                        class="flex min-h-11 items-center gap-2.5 rounded-lg border border-border/60 bg-muted/20 px-3 text-sm font-medium sm:min-h-9"
-                    >
-                        <input
-                            v-model="editForm.is_bookable"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                        />
-                        Bookable room or facility
-                    </label>
+                            </option></select
+                        ><InputError :message="editForm.errors.department_id"
+                    /></label>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <label
+                            class="flex min-h-11 cursor-pointer items-center gap-2.5 self-end rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm font-medium sm:min-h-9"
+                            ><input
+                                v-model="editForm.is_active"
+                                type="checkbox"
+                                class="size-4 shrink-0 accent-primary"
+                            />Active</label
+                        ><label
+                            class="flex min-h-11 cursor-pointer items-center gap-2.5 self-end rounded-lg border border-border bg-muted/30 px-3 py-2 text-sm font-medium sm:min-h-9"
+                            ><input
+                                v-model="editForm.is_bookable"
+                                type="checkbox"
+                                class="size-4 shrink-0 accent-primary"
+                            />Available for booking</label
+                        >
+                    </div>
                     <DialogFooter class="gap-2">
                         <Button
                             type="button"
                             variant="outline"
-                            class="min-h-11 sm:min-h-9"
                             @click="isEditOpen = false"
+                            >Cancel</Button
                         >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="submit"
-                            class="min-h-11 sm:min-h-9"
-                            :disabled="editForm.processing"
-                        >
-                            {{
-                                editForm.processing ? 'Saving…' : 'Save Changes'
-                            }}
-                        </Button>
+                        <Button type="submit" :disabled="editForm.processing">{{
+                            editForm.processing ? 'Saving…' : 'Save changes'
+                        }}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -957,7 +934,7 @@ function executeConfirmedLocationAction(): void {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>{{ confirmLocationDialog.title }}</DialogTitle>
-                    <DialogDescription>{{
+                    <DialogDescription class="wrap-break-word">{{
                         confirmLocationDialog.description
                     }}</DialogDescription>
                 </DialogHeader>
@@ -966,9 +943,8 @@ function executeConfirmedLocationAction(): void {
                         type="button"
                         variant="outline"
                         @click="confirmLocationDialog.open = false"
+                        >Cancel</Button
                     >
-                        Cancel
-                    </Button>
                     <Button
                         type="button"
                         data-testid="confirm-location-action-button"
@@ -978,9 +954,8 @@ function executeConfirmedLocationAction(): void {
                                 : 'default'
                         "
                         @click="executeConfirmedLocationAction"
+                        >{{ confirmLocationDialog.confirmLabel }}</Button
                     >
-                        {{ confirmLocationDialog.confirmLabel }}
-                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

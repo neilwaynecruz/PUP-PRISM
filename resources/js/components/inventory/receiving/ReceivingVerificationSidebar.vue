@@ -21,47 +21,52 @@ defineProps<{
 </script>
 
 <template>
-    <aside class="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
-        <div class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
-            <div class="flex items-center justify-between gap-2">
-                <span
-                    class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                >
-                    Receipt summary
-                </span>
-                <Badge variant="outline">Single Item</Badge>
+    <aside
+        class="flex min-w-0 flex-col gap-4 xl:sticky xl:top-20 xl:self-start"
+    >
+        <div class="prism-panel prism-panel-body">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="prism-section-title">Summary</span>
+                <Badge variant="outline">Single item</Badge>
             </div>
 
-            <dl class="mt-4 space-y-2.5 border-b border-border/60 pb-4 text-xs">
-                <div class="flex items-center justify-between gap-2">
-                    <dt class="text-muted-foreground">SKU</dt>
-                    <dd class="font-mono font-semibold">
+            <dl class="mt-4 space-y-3 border-b border-border pb-4 text-sm">
+                <div class="flex items-baseline justify-between gap-4">
+                    <dt class="shrink-0 text-muted-foreground">Product code</dt>
+                    <dd
+                        class="min-w-0 text-right font-mono font-semibold wrap-break-word"
+                    >
                         {{ sku.trim() || '—' }}
                     </dd>
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                    <dt class="text-muted-foreground">Product</dt>
-                    <dd class="truncate font-medium text-foreground">
+                <div class="flex items-baseline justify-between gap-4">
+                    <dt class="shrink-0 text-muted-foreground">Product</dt>
+                    <dd
+                        class="min-w-0 truncate font-medium text-foreground"
+                        :title="matchedProduct?.name || undefined"
+                    >
                         {{
                             matchedProduct?.name ||
-                            (sku.trim()
-                                ? 'Custom / Unmatched SKU'
-                                : 'Not selected')
+                            (sku.trim() ? 'No match found' : 'Not selected')
                         }}
                     </dd>
                 </div>
-                <div class="flex items-center justify-between gap-2">
-                    <dt class="text-muted-foreground">Reference no.</dt>
-                    <dd class="font-medium text-foreground">
+                <div class="flex items-baseline justify-between gap-4">
+                    <dt class="shrink-0 text-muted-foreground">
+                        Reference number
+                    </dt>
+                    <dd
+                        class="min-w-0 text-right font-medium wrap-break-word text-foreground"
+                    >
                         {{ referenceNo.trim() || '—' }}
                     </dd>
                 </div>
                 <div
                     v-if="matchedProduct"
-                    class="flex items-center justify-between gap-2"
+                    class="flex items-baseline justify-between gap-4"
                 >
-                    <dt class="text-muted-foreground">Current stock</dt>
-                    <dd class="font-mono font-semibold">
+                    <dt class="text-muted-foreground">In stock</dt>
+                    <dd class="font-mono font-semibold tabular-nums">
                         {{ matchedProduct.on_hand_qty ?? 0 }}
                     </dd>
                 </div>
@@ -71,11 +76,11 @@ defineProps<{
                         matchedProduct.type === 'consumable' &&
                         Number(qty || 0) > 0
                     "
-                    class="flex items-center justify-between gap-2"
+                    class="flex items-baseline justify-between gap-4"
                 >
-                    <dt class="text-muted-foreground">Stock after receipt</dt>
+                    <dt class="text-muted-foreground">Stock after receiving</dt>
                     <dd
-                        class="font-mono font-bold text-emerald-600 dark:text-emerald-400"
+                        class="text-right font-mono font-bold text-status-success tabular-nums"
                     >
                         {{
                             (matchedProduct.on_hand_qty ?? 0) + Number(qty || 0)
@@ -91,8 +96,8 @@ defineProps<{
                 data-testid="receive-stock-button"
                 class="mt-4 w-full"
             >
-                <PackageCheck class="mr-1.5 size-4" />
-                {{ processing ? 'Recording receipt…' : 'Receive Stock' }}
+                <PackageCheck aria-hidden="true" class="size-4" />
+                {{ processing ? 'Receiving stock…' : 'Receive stock' }}
             </Button>
         </div>
     </aside>

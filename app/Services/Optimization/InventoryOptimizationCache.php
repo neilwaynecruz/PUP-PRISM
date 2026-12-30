@@ -68,6 +68,27 @@ class InventoryOptimizationCache
         );
     }
 
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public function rememberBacktest(int $productId, Closure $callback): mixed
+    {
+        if (! $this->isEnabled()) {
+            return $callback();
+        }
+
+        $version = $this->version();
+
+        return Cache::remember(
+            "opt:backtest:{$productId}:{$version}",
+            $this->ttl(),
+            $callback,
+        );
+    }
+
     public function invalidate(): void
     {
         if (! Cache::has(self::VERSION_KEY)) {

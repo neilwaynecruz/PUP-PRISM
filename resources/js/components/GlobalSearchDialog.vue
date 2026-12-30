@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
     FileText,
@@ -13,6 +14,7 @@ import {
     onBeforeUnmount,
     onMounted,
     ref,
+    shallowRef,
     watch,
 } from 'vue';
 import {
@@ -26,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { useAppNavigation } from '@/composables/useAppNavigation';
 import { useInventoryNavigation } from '@/lib/inventoryNavigation';
 import type { InventorySearchItem } from '@/lib/inventoryNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import { toUrl } from '@/lib/utils';
 import { search as globalSearchRoute } from '@/routes';
 import { index as bookingsIndex } from '@/routes/inventory/bookings';
@@ -39,40 +42,44 @@ type EntityResult = {
     url: string;
 };
 
-const open = ref(false);
-const query = ref('');
+const open = shallowRef(false);
+const query = shallowRef('');
 // The shared Input component renders a bare <input>, so its root element is the focus target.
 const searchInput = ref<ComponentPublicInstance | null>(null);
-const entityResults = ref<EntityResult[]>([]);
-const entityLoading = ref(false);
-const entityError = ref<string | null>(null);
+const entityResults = shallowRef<EntityResult[]>([]);
+const entityLoading = shallowRef(false);
+const entityError = shallowRef<string | null>(null);
 // The term whose request last finished; results only describe the query when they match.
-const completedTerm = ref<string | null>(null);
-const activeIndex = ref(-1);
+const completedTerm = shallowRef<string | null>(null);
+const activeIndex = shallowRef(-1);
+const page = usePage();
 const { navigateTo } = useAppNavigation();
 const { searchItems } = useInventoryNavigation();
 
-const items = computed<InventorySearchItem[]>(() => {
-    const currentPath =
-        typeof window === 'undefined' ? '' : window.location.pathname;
-    const baseItems = [...searchItems.value];
+type SearchItem = InventorySearchItem & { focusesPageForm?: boolean };
+
+const items = computed<SearchItem[]>(() => {
+    const currentPath = page.url.split('?')[0];
+    const baseItems: SearchItem[] = [...searchItems.value];
 
     if (currentPath.includes('/inventory/bookings')) {
         baseItems.unshift({
-            title: 'New Booking Request',
+            title: 'New booking',
             href: bookingsIndex(),
             icon: BookOpen,
-            description: 'Jump to the booking request form on this page',
+            description: 'Go to the booking form on this page',
             keywords: ['new', 'create', 'booking', 'request'],
+            focusesPageForm: true,
         });
     }
 
     if (currentPath.includes('/inventory/requisitions')) {
         baseItems.unshift({
-            title: 'New Requisition',
+            title: 'New request',
             href: requisitionsIndex(),
             icon: FileText,
-            description: 'Jump to the quick requisition form on this page',
+            description: 'Go to the request form on this page',
+            focusesPageForm: true,
             keywords: ['new', 'create', 'requisition', 'request'],
         });
     }
@@ -147,11 +154,43 @@ function isActive(key: string): boolean {
 const entityTypeLabel: Record<string, string> = {
     product: 'Product',
     asset: 'Asset',
-    requisition: 'Requisition',
+    requisition: 'Request',
     booking: 'Booking',
     purchase_order: 'Purchase order',
     user: 'User',
 };
+
+const typesWithStatus = [
+    'product',
+    'asset',
+    'requisition',
+    'booking',
+    'purchase_order',
+];
+
+function entityTitle(item: EntityResult): string {
+    if (item.type === 'requisition') {
+        return item.title.replace(/^Requisition #/, 'Request #');
+    }
+
+    if (item.type === 'purchase_order') {
+        return item.title.replace(/^PO #/, 'Purchase order #');
+    }
+
+    return item.title;
+}
+
+/** Subtitles end with a raw status or type, e.g. "Laptop · Checked_Out". */
+function entitySubtitle(item: EntityResult): string {
+    const subtitle = item.subtitle ?? '';
+    const separatorIndex = subtitle.lastIndexOf(' · ');
+
+    if (!typesWithStatus.includes(item.type) || separatorIndex === -1) {
+        return subtitle;
+    }
+
+    return `${subtitle.slice(0, separatorIndex)} · ${statusLabel(subtitle.slice(separatorIndex + 3))}`;
+}
 
 let entitySearchTimer: number | undefined;
 let entitySearchAbort: AbortController | null = null;
@@ -227,8 +266,8 @@ async function fetchEntityResults(term: string): Promise<void> {
         entityResults.value = [];
         entityError.value =
             error instanceof TypeError
-                ? 'Records could not be searched. Check your connection and try again.'
-                : 'Records could not be searched right now. Try again in a moment.';
+                ? "We couldn't search records. Check your connection and try again."
+                : "We couldn't search records. Please try again.";
     } finally {
         if (requestId === latestRequestId) {
             entityLoading.value = false;
@@ -341,13 +380,10 @@ function closeDialog(): void {
     activeIndex.value = -1;
 }
 
-function activateItem(item: InventorySearchItem): void {
+function activateItem(item: SearchItem): void {
     closeDialog();
 
-    if (
-        item.title === 'New Booking Request' ||
-        item.title === 'New Requisition'
-    ) {
+    if (item.focusesPageForm) {
         const form = document.querySelector<HTMLElement>(
             '[data-shortcut="new"]',
         );
@@ -365,7 +401,7 @@ function activateItem(item: InventorySearchItem): void {
 
 function activateEntity(item: EntityResult): void {
     closeDialog();
-    navigateTo(item.url, item.title);
+    navigateTo(item.url, entityTitle(item));
 }
 
 function itemKey(item: InventorySearchItem): string {
@@ -394,16 +430,26 @@ onBeforeUnmount(() => {
             }
         "
     >
-        <DialogContent class="max-w-2xl gap-0 overflow-hidden p-0">
-            <DialogHeader class="border-b border-border/60 px-5 py-4">
-                <DialogTitle>Global search</DialogTitle>
+        <DialogContent
+            class="flex flex-col gap-0 overflow-hidden p-0 pr-0 sm:max-w-2xl sm:pr-0"
+        >
+            <DialogHeader
+                class="shrink-0 border-b border-border bg-muted/25 py-4 pr-12 pl-4 sm:pr-14 sm:pl-5"
+            >
+                <DialogTitle class="font-display tracking-tight"
+                    >Search PRISM</DialogTitle
+                >
                 <DialogDescription>
-                    Search records and jump to modules. Press
-                    <span class="font-medium">Esc</span> to close.
+                    Find records or go to a page. Press
+                    <kbd
+                        class="rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground"
+                        >Esc</kbd
+                    >
+                    to close.
                 </DialogDescription>
             </DialogHeader>
 
-            <div class="border-b border-border/60 px-5 py-4">
+            <div class="shrink-0 border-b border-border p-4 sm:px-5">
                 <Input
                     ref="searchInput"
                     v-model="query"
@@ -417,10 +463,10 @@ onBeforeUnmount(() => {
                     autocomplete="off"
                     data-shortcut="search"
                     data-testid="global-search-input"
-                    placeholder="Search products, assets, requisitions, bookings..."
+                    placeholder="Name or product code"
                     @keydown="handleInputKeydown"
                 />
-                <p class="mt-2 text-xs text-muted-foreground">
+                <p class="mt-2 hidden text-xs text-muted-foreground sm:block">
                     Use the arrow keys to move through results and Enter to open
                     one.
                 </p>
@@ -430,12 +476,13 @@ onBeforeUnmount(() => {
                 id="global-search-results"
                 role="listbox"
                 aria-label="Search results"
-                class="max-h-105 overflow-y-auto px-2 py-2"
+                class="max-h-105 min-h-0 flex-auto overflow-y-auto overscroll-contain p-2"
             >
                 <div class="sr-only" aria-live="polite">
                     <template v-if="searchPending">Searching records…</template>
                     <template v-else-if="showEntityResults && !entityError">
-                        {{ entityResults.length }} matching records.
+                        {{ entityResults.length }} matching
+                        {{ entityResults.length === 1 ? 'record' : 'records' }}.
                     </template>
                 </div>
 
@@ -444,20 +491,22 @@ onBeforeUnmount(() => {
                     class="flex items-center gap-2 px-3 py-4 text-sm text-muted-foreground"
                     data-testid="global-search-loading"
                 >
-                    <LoaderCircle class="h-4 w-4 animate-spin" />
-                    Searching records...
+                    <LoaderCircle
+                        class="h-4 w-4 animate-spin text-primary motion-reduce:animate-none"
+                    />
+                    Searching records…
                 </div>
 
                 <div
                     v-if="entityError && !searchPending"
                     role="alert"
-                    class="mx-1 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    class="mx-1 mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-status-danger/30 bg-status-danger/5 px-3 py-2 text-sm text-status-danger"
                     data-testid="global-search-error"
                 >
-                    <span>{{ entityError }}</span>
+                    <span class="min-w-0">{{ entityError }}</span>
                     <button
                         type="button"
-                        class="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-xs font-semibold hover:bg-status-danger/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
                         @click="retrySearch"
                     >
                         <RotateCcw class="h-3.5 w-3.5" />
@@ -470,7 +519,7 @@ onBeforeUnmount(() => {
                     class="mb-3"
                 >
                     <div
-                        class="px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                        class="px-3 py-2 text-xs font-semibold text-muted-foreground"
                     >
                         Records
                     </div>
@@ -491,7 +540,7 @@ onBeforeUnmount(() => {
                             ),
                         }"
                         @click="activateEntity(item)"
-                        @mousemove="
+                        @pointerenter="
                             activeIndex = options.findIndex(
                                 (option) =>
                                     option.key ===
@@ -500,28 +549,32 @@ onBeforeUnmount(() => {
                         "
                     >
                         <div
-                            class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            class="prism-icon-box size-8 border-status-info/20 bg-status-info/10 text-status-info"
                         >
                             <Search class="h-4 w-4" />
                         </div>
                         <div class="min-w-0 flex-1">
-                            <div class="flex items-center gap-2">
-                                <span class="font-medium">{{
-                                    item.title
-                                }}</span>
+                            <div
+                                class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                            >
                                 <span
-                                    class="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase"
+                                    class="min-w-0 font-medium wrap-break-word"
+                                    >{{ entityTitle(item) }}</span
+                                >
+                                <span
+                                    class="prism-pill border-border bg-muted text-muted-foreground"
                                 >
                                     {{
-                                        entityTypeLabel[item.type] ?? item.type
+                                        entityTypeLabel[item.type] ??
+                                        statusLabel(item.type)
                                     }}
                                 </span>
                             </div>
                             <div
                                 v-if="item.subtitle"
-                                class="text-sm text-muted-foreground"
+                                class="mt-0.5 text-sm wrap-break-word text-muted-foreground"
                             >
-                                {{ item.subtitle }}
+                                {{ entitySubtitle(item) }}
                             </div>
                         </div>
                     </button>
@@ -533,17 +586,22 @@ onBeforeUnmount(() => {
                         entityResults.length === 0 &&
                         !entityError
                     "
-                    class="px-3 py-2 text-sm text-muted-foreground"
+                    class="px-3 py-2 text-sm wrap-break-word text-muted-foreground"
                     data-testid="global-search-empty"
                 >
-                    No records match “{{ currentTerm }}”. Try a SKU, tag code,
-                    PO number, or name.
+                    <p class="font-medium text-foreground">
+                        No matching records
+                    </p>
+                    <p>
+                        Nothing matches “{{ currentTerm }}”. Try a name, product
+                        code, asset tag, or purchase order number.
+                    </p>
                 </div>
 
                 <div
-                    class="px-3 py-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
+                    class="px-3 py-2 text-xs font-semibold text-muted-foreground"
                 >
-                    Pages & actions
+                    Pages and actions
                 </div>
 
                 <button
@@ -561,14 +619,14 @@ onBeforeUnmount(() => {
                         ),
                     }"
                     @click="activateItem(item)"
-                    @mousemove="
+                    @pointerenter="
                         activeIndex = options.findIndex(
                             (option) => option.key === `page-${itemKey(item)}`,
                         )
                     "
                 >
                     <div
-                        class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
+                        class="prism-icon-box size-8 border-primary/20 bg-primary/10 text-primary"
                     >
                         <component :is="item.icon" class="h-4 w-4" />
                     </div>
@@ -582,7 +640,7 @@ onBeforeUnmount(() => {
 
                 <div
                     v-if="filteredItems.length === 0 && query.trim() !== ''"
-                    class="px-3 py-8 text-center text-sm text-muted-foreground"
+                    class="px-3 py-6 text-center text-sm text-muted-foreground"
                 >
                     No matching pages or actions.
                 </div>

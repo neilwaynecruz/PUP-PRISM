@@ -227,7 +227,7 @@ test('issue requisition rejects non consumable lines and rolls back without move
         requisition: $requisition,
         notes: 'Attempted to issue an asset',
         ipAddress: '10.0.0.33',
-    ))->toThrow(RuntimeException::class, 'Only consumable requisition lines can be issued here.');
+    ))->toThrow(RuntimeException::class, 'Only supplies can be released here.');
 
     $requisition->refresh();
     $line->refresh();
@@ -275,7 +275,7 @@ test('issue requisition fails on insufficient stock and rolls back changes', fun
         requisition: $requisition,
         notes: 'Too much requested',
         ipAddress: '10.0.0.31',
-    ))->toThrow(RuntimeException::class, 'Insufficient stock');
+    ))->toThrow(RuntimeException::class, 'Not enough stock');
 
     $requisition->refresh();
     $line->refresh();
@@ -321,7 +321,7 @@ test('issue requisition rolls back partial lot allocations when aggregate lot in
         user: $issuer,
         requisition: $requisition,
         linePayloads: [['id' => $line->id, 'qty_to_issue' => 4]],
-    ))->toThrow(RuntimeException::class, 'Unable to allocate lots');
+    ))->toThrow(RuntimeException::class, 'find enough stock in batches');
 
     expect($firstLot->fresh()?->qty_remaining)->toBe(1);
     expect($secondLot->fresh()?->qty_remaining)->toBe(2);
@@ -356,7 +356,7 @@ test('issue requisition rejects quantities above the locked remaining quantity',
         user: $issuer,
         requisition: $requisition,
         linePayloads: [['id' => $line->id, 'qty_to_issue' => 2]],
-    ))->toThrow(RuntimeException::class, 'exceeds the remaining quantity');
+    ))->toThrow(RuntimeException::class, 'cannot release more than the remaining quantity');
 
     expect($line->fresh()?->qty_issued)->toBe(4);
     expect($lot->fresh()?->qty_remaining)->toBe(10);
@@ -393,13 +393,13 @@ test('issue requisition rejects duplicate foreign and negative line submissions'
             ['id' => $line->id, 'qty_to_issue' => 1],
             ['id' => $line->id, 'qty_to_issue' => 1],
         ],
-    ))->toThrow(RuntimeException::class, 'Duplicate requisition line submissions');
+    ))->toThrow(RuntimeException::class, 'same item was submitted more than once');
 
     expect(fn () => $service->issueRequisition(
         user: $issuer,
         requisition: $requisition,
         linePayloads: [['id' => PHP_INT_MAX, 'qty_to_issue' => 1]],
-    ))->toThrow(RuntimeException::class, 'does not belong to this requisition');
+    ))->toThrow(RuntimeException::class, 'is not part of this request');
 
     expect(fn () => $service->issueRequisition(
         user: $issuer,
@@ -453,7 +453,7 @@ test('issue requisition rolls back earlier line allocations when a later line ex
             ['id' => $firstLine->id, 'qty_to_issue' => 2],
             ['id' => $secondLine->id, 'qty_to_issue' => 2],
         ],
-    ))->toThrow(RuntimeException::class, 'exceeds the remaining quantity');
+    ))->toThrow(RuntimeException::class, 'cannot release more than the remaining quantity');
 
     expect($firstStock->fresh()?->on_hand_qty)->toBe(5);
     expect($firstLot->fresh()?->qty_remaining)->toBe(5);
@@ -479,7 +479,7 @@ test('issue requisition rejects non approved records before allocating stock', f
         requisition: $requisition,
         notes: null,
         ipAddress: '10.0.0.32',
-    ))->toThrow(RuntimeException::class, 'Only approved or partially fulfilled requisitions can be issued.');
+    ))->toThrow(RuntimeException::class, 'Only approved requests or requests with items still to release can be released.');
 });
 
 test('inventory domain models expose backed enum casts without changing stored values', function () {

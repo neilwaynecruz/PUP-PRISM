@@ -12,32 +12,30 @@ defineProps<{
 
 <template>
     <div
-        class="mt-5 flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/20 p-4 sm:flex-row sm:items-center sm:justify-between"
+        class="mt-6 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between"
     >
         <div
-            class="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+            class="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground tabular-nums"
         >
             <span>
-                Active lines:
+                Items:
                 <strong class="text-foreground">{{ populatedLines }}</strong>
             </span>
-            <span>•</span>
             <span>
-                Consumable units:
+                Supply quantity:
                 <strong class="text-foreground">{{
                     totalConsumableQty
                 }}</strong>
             </span>
-            <span>•</span>
             <span>
-                Serialized asset tags:
+                Asset tags:
                 <strong class="text-foreground">{{ totalAssetTags }}</strong>
             </span>
         </div>
 
         <Button type="submit" :disabled="processing" class="w-full sm:w-auto">
-            <PackageCheck class="mr-1.5 size-4" />
-            {{ processing ? 'Processing batch…' : 'Receive Batch' }}
+            <PackageCheck aria-hidden="true" class="size-4" />
+            {{ processing ? 'Receiving items…' : 'Receive all items' }}
         </Button>
     </div>
 </template>

@@ -81,7 +81,7 @@ class PositionController extends Controller
 
         AuditLogService::logCreated($position, "Position {$position->title} created.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Position created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Position added.')]);
 
         return to_route('admin.positions.edit', $position);
     }
@@ -104,9 +104,9 @@ class PositionController extends Controller
             ],
             'departments' => Department::query()->orderBy('name')->get(['id', 'name', 'is_active']),
             'usage' => $this->usage->presentCounts($counts),
-            'impactWarnings' => $this->usage->positionWarnings($position),
+            'impactWarnings' => $this->usage->positionWarnings($position, $counts),
             'can' => [
-                'delete' => $this->usage->canDeletePosition($position),
+                'delete' => $this->usage->canDeletePosition($position, $counts),
                 'deactivate' => $position->is_active && $this->usage->canDeactivatePosition($position),
             ],
         ]);
@@ -117,7 +117,7 @@ class PositionController extends Controller
         if (! $request->boolean('is_active') && $position->is_active && ! $this->usage->canDeactivatePosition($position)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Active users are still assigned to this position. Reassign them before deactivating.'),
+                'message' => __('Active users are still assigned to this position. Move them to another position before deactivating it.'),
             ]);
 
             return back()->withInput();
@@ -140,7 +140,7 @@ class PositionController extends Controller
         if (! $this->usage->canDeletePosition($position)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('This position is assigned to users or assets. Deactivate it instead.'),
+                'message' => __('This position is assigned to users or assets, so you cannot delete it. Deactivate it instead.'),
             ]);
 
             return back();
@@ -161,7 +161,7 @@ class PositionController extends Controller
         if (! $this->usage->canDeactivatePosition($position)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('Active users are still assigned to this position.'),
+                'message' => __('Active users are still assigned to this position. Move them to another position first.'),
             ]);
 
             return back();

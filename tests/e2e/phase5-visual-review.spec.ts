@@ -13,17 +13,17 @@ const viewports = [
 const views = [
     {
         name: 'forecast',
-        label: 'Demand Forecasting',
+        label: 'Usage forecast',
         panel: '#forecast-panel',
     },
     {
         name: 'optimization',
-        label: 'Optimization & ABC Analysis',
+        label: 'Restocking priorities',
         panel: '#optimization-panel',
     },
     {
         name: 'expirations',
-        label: 'Expiration & FEFO Tracker',
+        label: 'Expiring stock',
         panel: '#expirations-panel',
     },
 ] as const;
@@ -86,7 +86,7 @@ test('Phase 5 forecasting views remain accessible and balanced across supported 
         await expect(
             page.getByRole('heading', {
                 level: 1,
-                name: 'Forecasting & Inventory Optimization',
+                name: 'Forecasting',
             }),
         ).toBeVisible();
         await expect(page.getByRole('tab')).toHaveCount(3);

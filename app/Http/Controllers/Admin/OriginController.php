@@ -64,7 +64,7 @@ class OriginController extends Controller
 
         AuditLogService::logCreated($origin, "Origin {$origin->name} created.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Origin created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Source added.')]);
 
         return to_route('admin.origins.edit', $origin);
     }
@@ -82,9 +82,9 @@ class OriginController extends Controller
                 'is_active' => (bool) $origin->is_active,
             ],
             'usage' => $this->usage->presentCounts($counts),
-            'impactWarnings' => $this->usage->referenceWarnings($origin),
+            'impactWarnings' => $this->usage->referenceWarnings($origin, $counts),
             'can' => [
-                'delete' => $this->usage->canDeleteReference($origin),
+                'delete' => $this->usage->canDeleteReference($origin, $counts),
                 'deactivate' => $origin->is_active,
             ],
         ]);
@@ -97,7 +97,7 @@ class OriginController extends Controller
 
         AuditLogService::logUpdated($origin, $oldValues, "Origin {$origin->name} updated.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Origin updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Source updated.')]);
 
         return to_route('admin.origins.edit', $origin);
     }
@@ -109,7 +109,7 @@ class OriginController extends Controller
         if (! $this->usage->canDeleteReference($origin)) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('This origin is used by products. Deactivate it instead.'),
+                'message' => __('Products use this source, so you cannot delete it. Deactivate it instead.'),
             ]);
 
             return back();
@@ -118,7 +118,7 @@ class OriginController extends Controller
         AuditLogService::logDeleted($origin, "Origin {$origin->name} deleted.");
         $origin->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Origin deleted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Source deleted.')]);
 
         return to_route('admin.origins.index');
     }
@@ -128,7 +128,7 @@ class OriginController extends Controller
         $this->authorize('deactivate', $origin);
 
         if (! $origin->is_active) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('This origin is already inactive.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This source is already inactive.')]);
 
             return back();
         }
@@ -138,7 +138,7 @@ class OriginController extends Controller
 
         AuditLogService::logUpdated($origin, $oldValues, "Origin {$origin->name} deactivated.");
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Origin deactivated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Source deactivated.')]);
 
         return to_route('admin.origins.edit', $origin);
     }

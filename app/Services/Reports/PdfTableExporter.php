@@ -31,6 +31,11 @@ class PdfTableExporter
 
     private function buildPdf(TableReport $report, bool $enforceRowLimit): DomPdfInstance
     {
+        $emblemPath = public_path('Icons/prism-icon-192x192.png');
+        $emblemDataUri = is_file($emblemPath)
+            ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($emblemPath))
+            : null;
+
         return Pdf::loadView('reports.table', [
             'title' => $report->title,
             'generatedAt' => $report->generatedAt,
@@ -38,6 +43,7 @@ class PdfTableExporter
             'filters' => $report->filters,
             'columns' => $report->columns,
             'rows' => $report->rowsForPdf(enforceLimit: $enforceRowLimit),
+            'emblemDataUri' => $emblemDataUri,
         ])->setPaper('a4', $report->landscape ? 'landscape' : 'portrait');
     }
 }

@@ -16,13 +16,13 @@ enum NotificationEventType: string
     public function label(): string
     {
         return match ($this) {
-            self::RequisitionSubmitted => 'Requisition submitted',
-            self::RequisitionStatusChanged => 'Requisition status changed',
+            self::RequisitionSubmitted => 'Request submitted',
+            self::RequisitionStatusChanged => 'Request status changed',
             self::BookingSubmitted => 'Booking submitted',
             self::BookingStatusChanged => 'Booking status changed',
-            self::LowStock => 'Low stock alert',
-            self::ExpiringStock => 'Expiring stock alert',
-            self::ProcurementRecommendation => 'Procurement recommendation',
+            self::LowStock => 'Low stock',
+            self::ExpiringStock => 'Expiring stock',
+            self::ProcurementRecommendation => 'Restocking suggestion',
             self::HandoverVerification => 'Handover verification',
         };
     }
@@ -30,14 +30,14 @@ enum NotificationEventType: string
     public function description(): string
     {
         return match ($this) {
-            self::RequisitionSubmitted => 'When a new requisition is submitted for review.',
-            self::RequisitionStatusChanged => 'When your requisition is approved, rejected, or updated.',
-            self::BookingSubmitted => 'When a new asset booking request is submitted.',
+            self::RequisitionSubmitted => 'When someone submits a new request for review.',
+            self::RequisitionStatusChanged => 'When your request is approved, rejected, or updated.',
+            self::BookingSubmitted => 'When someone submits a new booking.',
             self::BookingStatusChanged => 'When your booking is approved, rejected, or updated.',
-            self::LowStock => 'When consumable stock drops below the reorder threshold.',
-            self::ExpiringStock => 'When stock lots approach their expiration date.',
-            self::ProcurementRecommendation => 'When a forecast predicts an upcoming stockout.',
-            self::HandoverVerification => 'When an internal asset handover needs your verification.',
+            self::LowStock => 'When supplies reach or fall below their reorder level.',
+            self::ExpiringStock => 'When stock batches are close to their expiry date.',
+            self::ProcurementRecommendation => 'When a forecast shows that stock may run out soon.',
+            self::HandoverVerification => 'When an asset handover needs your verification.',
         };
     }
 

@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Printer } from 'lucide-vue-next';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     index as productsIndex,
     show as productShow,
@@ -21,9 +22,8 @@ defineProps<{
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: productsIndex() },
             { title: 'Products', href: productsIndex() },
-            { title: 'Product Label', href: '#' },
+            { title: 'Product label', href: '#' },
         ],
     },
 });
@@ -34,39 +34,26 @@ function printLabel(): void {
 </script>
 
 <template>
-    <Head :title="`Label — ${product.name}`" />
+    <Head :title="`Product label — ${product.name}`" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6 lg:p-8 print:p-0">
+    <div class="prism-page print:p-0">
         <!-- Control Bar (hidden in print) -->
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between print:hidden"
-        >
-            <div>
-                <Heading
-                    variant="small"
-                    title="Product Label"
-                    :description="`${product.name} • ${product.sku}`"
-                />
-            </div>
-
-            <div class="flex items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    as-child
-                    class="h-9 gap-1.5 rounded-lg text-xs"
-                >
+        <div class="prism-page-header print:hidden">
+            <Heading
+                variant="small"
+                title="Product label"
+                description="Preview and print the QR label for this product."
+                class="min-w-0"
+            />
+            <div class="prism-actions">
+                <Button variant="outline" as-child>
                     <Link :href="productShow(product.id)">
-                        <ArrowLeft class="h-3.5 w-3.5" />
-                        <span>Back to details</span>
+                        <ArrowLeft />
+                        <span>Back to product details</span>
                     </Link>
                 </Button>
-                <Button
-                    size="sm"
-                    class="h-9 gap-1.5 rounded-lg px-4 text-xs font-semibold shadow-xs"
-                    @click="printLabel"
-                >
-                    <Printer class="h-3.5 w-3.5" />
+                <Button @click="printLabel">
+                    <Printer />
                     <span>Print label</span>
                 </Button>
             </div>
@@ -89,7 +76,7 @@ function printLabel(): void {
                     <span
                         class="text-xs font-semibold tracking-wider text-slate-700 uppercase print:text-black"
                     >
-                        PRISM Inventory Catalog
+                        PRISM product label
                     </span>
                 </div>
 
@@ -110,7 +97,7 @@ function printLabel(): void {
                     <span
                         class="inline-flex items-center rounded px-2 py-0.5 text-[10px] font-semibold tracking-wider text-slate-600 uppercase print:text-black"
                     >
-                        {{ product.type }}
+                        {{ statusLabel(product.type) }}
                     </span>
                 </div>
 
@@ -122,7 +109,7 @@ function printLabel(): void {
 
                 <!-- Scan Prompt -->
                 <div class="text-[11px] text-slate-500 print:text-black">
-                    Scan with PRISM mobile scanner for real-time stock lookup
+                    Scan with PRISM to view current product details
                 </div>
             </div>
         </div>

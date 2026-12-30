@@ -70,7 +70,7 @@ test('product show page exposes enriched stock movement history', function () {
             ->component('inventory/products/Show')
             ->has('stockMovements', 1)
             ->where('stockMovements.0.source', 'Requisition issuance')
-            ->where('stockMovements.0.reference', "Requisition #{$requisition->id}")
+            ->where('stockMovements.0.reference', "Request #{$requisition->id}")
             ->where('stockMovements.0.qty_before', 12)
             ->where('stockMovements.0.qty_after', 7)
             ->where(

@@ -150,7 +150,7 @@ class TrashController extends Controller
             ->map(fn (Requisition $r) => [
                 'id' => $r->id,
                 'type' => 'requisition',
-                'label' => 'Requisition #'.$r->id.' — '.($r->requester->name ?? 'Unknown'),
+                'label' => 'Request #'.$r->id.' — '.($r->requester->name ?? 'Unknown'),
                 'meta' => $r->status->value,
                 'deleted_at' => $r->deleted_at?->toIso8601String(),
                 'deleted_by' => $r->deletedBy ? ['id' => $r->deletedBy->id, 'name' => $r->deletedBy->name, 'email' => $r->deletedBy->email] : null,

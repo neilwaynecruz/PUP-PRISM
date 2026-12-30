@@ -68,7 +68,7 @@ test('custodians can browse and search assets by name with availability flags', 
             ->component('inventory/handover/Initiate')
             ->has('assetOptions', 2)
             ->where('assetOptions', fn ($options) => collect($options)->firstWhere('tag_code', 'TAG-AVAIL')['unavailable_reason'] === null
-                && collect($options)->firstWhere('tag_code', 'TAG-BUSY')['unavailable_reason'] === 'Handover awaiting verification'));
+                && collect($options)->firstWhere('tag_code', 'TAG-BUSY')['unavailable_reason'] === 'Handover waiting for verification'));
 });
 
 test('reviewed serial numbers search handover candidates without bypassing eligibility', function () {
@@ -107,7 +107,7 @@ test('selecting an asset shows its accountability, location, and eligibility', f
             ->where('selectedAsset.position.title', 'Lab Head')
             ->where('selectedAsset.position.department', 'College of Engineering')
             ->where('selectedAsset.position_holders', [$holder->name])
-            ->where('users', fn ($users) => collect($users)->firstWhere('id', $holder->id)['unavailable_reason'] === 'Already accountable for this asset'));
+            ->where('users', fn ($users) => collect($users)->firstWhere('id', $holder->id)['unavailable_reason'] === 'Already responsible for this asset'));
 
     $this->actingAs($custodian)
         ->get(route('inventory.handover.index', ['asset' => 'NOPE-404'], absolute: false))
@@ -126,7 +126,7 @@ test('a selected asset with a pending handover lists the blocker', function () {
         ->get(route('inventory.handover.index', ['asset' => 'TAG-BLOCKED'], absolute: false))
         ->assertInertia(fn (Assert $page) => $page
             ->where('selectedAsset.eligible', false)
-            ->where('selectedAsset.blockers.0', 'This asset already has a handover pending verification.')
+            ->where('selectedAsset.blockers.0', 'This asset already has a handover waiting for verification.')
             ->where('selectedAsset.pending_handover.to', 'Waiting Recipient'));
 });
 

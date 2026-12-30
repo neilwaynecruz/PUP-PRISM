@@ -114,7 +114,7 @@ class UserManagementController extends Controller
             return $managedUser;
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User account created.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('User added.')]);
 
         return to_route('admin.users.edit', ['managedUser' => $managedUser]);
     }
@@ -156,7 +156,7 @@ class UserManagementController extends Controller
         if ($this->wouldRemoveLastActiveAdmin($managedUser, $validated['role'])) {
             Inertia::flash('toast', [
                 'type' => 'error',
-                'message' => __('At least one active Admin account must remain assigned.'),
+                'message' => __('At least one active Admin account must remain.'),
             ]);
 
             return back();
@@ -187,7 +187,7 @@ class UserManagementController extends Controller
             );
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User account updated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
 
         return to_route('admin.users.edit', ['managedUser' => $managedUser]);
     }
@@ -270,7 +270,7 @@ class UserManagementController extends Controller
             );
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User account deactivated.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('User deactivated.')]);
 
         return to_route('admin.users.index');
     }
@@ -300,7 +300,7 @@ class UserManagementController extends Controller
             );
         });
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User account reactivated. They can sign in again with their existing password.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('User activated. They can sign in again with their existing password.')]);
 
         return to_route('admin.users.edit', ['managedUser' => $managedUser]);
     }
@@ -316,25 +316,25 @@ class UserManagementController extends Controller
             'Admin' => [
                 'summary' => __('Full system access, including user accounts and system settings.'),
                 'abilities' => [
-                    __('Manage users, departments, positions, categories, origins, and locations'),
-                    __('View audit logs, operations health, stock movements, and trash'),
+                    __('Manage users, departments, positions, categories, sources, and locations'),
+                    __('View the activity log, system status, stock history, and trash'),
                     __('Everything a Supply Head and Property Custodian can do'),
                 ],
             ],
             'Supply Head' => [
                 'summary' => __('Runs supplies: approves requests, buys, and receives stock.'),
                 'abilities' => [
-                    __('Approve, reject, and issue requisitions'),
+                    __('Approve, reject, and release requests'),
                     __('Manage products, suppliers, purchase orders, receiving, and forecasts'),
-                    __('Triage inventory alerts'),
+                    __('Review and resolve alerts'),
                 ],
             ],
             'Property Custodian' => [
-                'summary' => __('Looks after assets and their accountability.'),
+                'summary' => __('Looks after assets and who is responsible for them.'),
                 'abilities' => [
                     __('Hand over assets and approve asset bookings'),
-                    __('Record maintenance, transfers, lifecycle changes, and physical counts'),
-                    __('Submit requisitions and booking requests'),
+                    __('Record maintenance, transfers, asset status changes, and physical counts'),
+                    __('Submit requests and bookings'),
                 ],
             ],
         ];

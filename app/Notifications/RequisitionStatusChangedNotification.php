@@ -32,39 +32,69 @@ class RequisitionStatusChangedNotification extends Notification implements Shoul
         return NotificationEventType::RequisitionStatusChanged->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        $status = match ($this->action) {
-            'approved' => __('approved'),
-            'rejected' => __('rejected'),
-            'issued' => __('issued and ready for pickup'),
-            default => __('updated'),
-        };
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Requester');
 
-        $subject = match ($this->action) {
-            'approved' => __('Your requisition has been approved'),
-            'rejected' => __('Your requisition has been rejected'),
-            'issued' => __('Your requisition is ready for pickup'),
-            default => __('Your requisition status changed'),
+        [$subject, $headline, $statusLabel, $tone, $intro] = match ($this->action) {
+            'approved' => [
+                __('Supply request #:id approved', ['id' => $this->requisition->id]),
+                __('Your supply request has been approved'),
+                __('Approved'),
+                'success',
+                __('Your supply request has been reviewed and approved. The Property & Supply Office will notify you again once your items are ready for pickup.'),
+            ],
+            'rejected' => [
+                __('Supply request #:id not approved', ['id' => $this->requisition->id]),
+                __('Your supply request was not approved'),
+                __('Not Approved'),
+                'warning',
+                __('Your supply request could not be approved at this time. Please review the office notes below or contact the Property & Supply Office for assistance.'),
+            ],
+            'issued' => [
+                __('Supply request #:id is ready for pickup', ['id' => $this->requisition->id]),
+                __('Your supplies are ready for pickup'),
+                __('Released / Ready for Pickup'),
+                'success',
+                __('Your requested supplies have been processed and released by the Property & Supply Office. Please coordinate pickup at your earliest convenience.'),
+            ],
+            default => [
+                __('Update on supply request #:id', ['id' => $this->requisition->id]),
+                __('Your supply request was updated'),
+                __('Updated'),
+                'info',
+                __('There has been a status update on your supply request in PRISM.'),
+            ],
         };
 
         $url = route('inventory.requisitions.show', $this->requisition);
 
-        $message = (new MailMessage)
+        return (new MailMessage)
             ->subject($subject)
-            ->line(__('Requisition #:id has been :status.', [
-                'id' => $this->requisition->id,
-                'status' => $status,
-            ]));
-
-        if ($this->action === 'rejected' && $this->requisition->notes) {
-            $message->line(__('Reason: :reason', ['reason' => $this->requisition->notes]));
-        }
-
-        $message->action(__('View requisition'), $url)
-            ->line(__('This is an automated message from the inventory system.'));
-
-        return $message;
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('View Supply Request'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Request Update'),
+                'tone' => $tone,
+                'preheader' => __('Supply request #:id status: :status.', ['id' => $this->requisition->id, 'status' => $statusLabel]),
+                'headline' => $headline,
+                'introLines' => [$intro],
+                'detailsHeading' => __('Request Details'),
+                'details' => [
+                    __('Request Number') => '#'.$this->requisition->id,
+                    __('Current Status') => $statusLabel,
+                    __('Updated On') => now()->format('M d, Y · g:i A T'),
+                ],
+                'noticeTitle' => $this->action === 'rejected' && filled($this->requisition->notes)
+                    ? __('Reason / Remarks')
+                    : null,
+                'notice' => $this->action === 'rejected' && filled($this->requisition->notes)
+                    ? $this->requisition->notes
+                    : null,
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -84,10 +114,10 @@ class RequisitionStatusChangedNotification extends Notification implements Shoul
             'type' => 'requisition.status-changed',
             'category' => 'requisition',
             'severity' => $severity,
-            'title' => __('Requisition status updated'),
-            'message' => __('Requisition #:id was :action.', [
+            'title' => __('Request status updated'),
+            'message' => __('Request #:id was :action.', [
                 'id' => $this->requisition->id,
-                'action' => $this->action,
+                'action' => $this->action === 'issued' ? __('released') : $this->action,
             ]),
             'url' => $url,
             'requisition_id' => $this->requisition->id,

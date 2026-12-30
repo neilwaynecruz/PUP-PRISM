@@ -24,7 +24,7 @@ class EnsurePrivilegedTwoFactorIsConfirmed
 
         if ($this->isApiRequest($request, $user)) {
             return response()->json([
-                'message' => __('Two-factor authentication is required for your role before accessing this resource.'),
+                'message' => __('Your role requires two-factor authentication before you can access this.'),
             ], 403);
         }
 
@@ -34,7 +34,7 @@ class EnsurePrivilegedTwoFactorIsConfirmed
 
         Inertia::flash('toast', [
             'type' => 'warning',
-            'message' => __('Two-factor authentication is required for Admin and Supply Head accounts before accessing protected areas.'),
+            'message' => __('Admin and Supply Head accounts need two-factor authentication before opening protected pages.'),
         ]);
 
         return redirect()->route('security.edit');

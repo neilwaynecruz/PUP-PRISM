@@ -1,21 +1,30 @@
 const CACHE_PREFIX = 'pup-prism-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v6`;
+const CACHE_NAME = `${CACHE_PREFIX}v7`;
 const PRECACHE_URLS = [
     '/offline.html',
     '/manifest.webmanifest',
     '/favicon.ico',
+    '/favicon.svg',
     '/Icons/prism-icon-192x192.png',
     '/Icons/prism-icon-512x512.png',
 ];
 
+async function cacheFresh(cache, url) {
+    const response = await fetch(new Request(url, { cache: 'reload' }));
+
+    if (response.ok) {
+        await cache.put(url, response);
+    }
+}
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then(async (cache) => {
-            await cache.add('/offline.html');
+            await cacheFresh(cache, '/offline.html');
 
             await Promise.allSettled(
                 PRECACHE_URLS.filter((url) => url !== '/offline.html').map(
-                    (url) => cache.add(url),
+                    (url) => cacheFresh(cache, url),
                 ),
             );
         }),
@@ -73,23 +82,26 @@ self.addEventListener('fetch', (event) => {
 
     if (PRECACHE_URLS.includes(requestUrl.pathname)) {
         event.respondWith(
-            caches.match(event.request).then(async (cachedResponse) => {
-                if (cachedResponse) {
-                    return cachedResponse;
-                }
+            fetch(new Request(event.request, { cache: 'no-cache' }))
+                .then(async (networkResponse) => {
+                    if (networkResponse.ok) {
+                        const cache = await caches.open(CACHE_NAME);
 
-                const networkResponse = await fetch(event.request);
+                        await cache.put(
+                            requestUrl.pathname,
+                            networkResponse.clone(),
+                        );
+                    }
 
-                if (!networkResponse.ok) {
                     return networkResponse;
-                }
+                })
+                .catch(async () => {
+                    const cachedResponse = await caches.match(
+                        requestUrl.pathname,
+                    );
 
-                const cache = await caches.open(CACHE_NAME);
-
-                await cache.put(event.request, networkResponse.clone());
-
-                return networkResponse;
-            }),
+                    return cachedResponse || Response.error();
+                }),
         );
     }
 });

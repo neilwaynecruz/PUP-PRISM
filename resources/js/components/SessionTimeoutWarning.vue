@@ -158,24 +158,23 @@ onUnmounted(() => {
             }
         "
     >
-        <DialogContent>
-            <DialogHeader class="space-y-3">
-                <DialogTitle>Session expiring soon</DialogTitle>
+        <DialogContent class="sm:max-w-md">
+            <DialogHeader>
+                <DialogTitle>Stay signed in?</DialogTitle>
                 <DialogDescription>
-                    Your session will expire in about
-                    <span class="font-medium">{{
+                    You have been inactive, so we will sign you out in about
+                    <span class="font-medium text-foreground tabular-nums">{{
                         minutesRemaining ?? session.warningMinutes
                     }}</span>
-                    minute<span v-if="(minutesRemaining ?? 0) !== 1">s</span>
-                    due to inactivity. Would you like to stay logged in?
+                    minute<span v-if="(minutesRemaining ?? 0) !== 1">s</span>.
                 </DialogDescription>
             </DialogHeader>
             <DialogFooter class="gap-2">
                 <Button variant="secondary" @click="showWarning = false"
-                    >Dismiss</Button
+                    >Close</Button
                 >
                 <Button :disabled="isRefreshing" @click="keepAlive"
-                    >Keep me logged in</Button
+                    >Stay signed in</Button
                 >
             </DialogFooter>
         </DialogContent>

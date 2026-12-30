@@ -8,7 +8,7 @@ import {
     Search,
     X,
 } from 'lucide-vue-next';
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { statusLabel } from '@/lib/statusLabels';
 import { lookup as productLookupRoute } from '@/routes/inventory/products';
 
 export type ProductLookupItem = {
@@ -54,9 +55,8 @@ const props = withDefaults(
         closeOnSelect?: boolean;
     }>(),
     {
-        title: 'Select product from catalog',
-        description:
-            'Search products by name or SKU, filter by stock availability, and quickly add items without memorizing codes.',
+        title: 'Browse products',
+        description: 'Find the products you need and add them here.',
         typeFilter: 'all',
         onlyInStockDefault: false,
         excludeSkus: () => [],
@@ -157,8 +157,7 @@ async function fetchProducts(append = false): Promise<void> {
             products.value = [];
         }
 
-        errorMessage.value =
-            'The product catalog could not be loaded. Check your connection and try again.';
+        errorMessage.value = "We couldn't load products. Please try again.";
     } finally {
         isLoading.value = false;
         isLoadingMore.value = false;
@@ -211,15 +210,23 @@ function handleSelect(product: ProductLookupItem): void {
 
 function stockBadgeClass(qty: number, reorderThreshold: number): string {
     if (qty <= 0) {
-        return 'bg-rose-500/10 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 border-rose-200 dark:border-rose-800';
+        return 'border-status-danger/25 bg-status-danger/10 text-status-danger';
     }
 
     if (qty <= reorderThreshold) {
-        return 'bg-amber-500/10 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border-amber-200 dark:border-amber-800';
+        return 'border-status-warning/25 bg-status-warning/10 text-status-warning';
     }
 
-    return 'bg-emerald-500/10 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800';
+    return 'border-status-success/25 bg-status-success/10 text-status-success';
 }
+
+const hasActiveFilters = computed(
+    () =>
+        Boolean(searchTerm.value) ||
+        onlyInStock.value ||
+        selectedType.value !== props.typeFilter ||
+        selectedCategory.value !== 'all',
+);
 
 function isAlreadySelected(sku: string): boolean {
     return props.excludeSkus.includes(sku);
@@ -241,23 +248,21 @@ onBeforeUnmount(() => {
 <template>
     <Dialog :open="open" @update:open="$emit('update:open', $event)">
         <DialogContent
-            class="flex max-h-[calc(100dvh-2rem)] max-w-3xl flex-col overflow-hidden p-0 sm:max-h-[90dvh] sm:rounded-2xl"
+            class="flex flex-col gap-0 overflow-hidden p-0 pr-0 sm:max-h-[90dvh] sm:max-w-[min(48rem,calc(100%-2rem))] sm:pr-0"
         >
             <DialogHeader
-                class="shrink-0 border-b border-border/60 px-4 py-3 pr-12 text-left sm:px-6 sm:py-4 sm:pr-14"
+                class="min-w-0 shrink-0 border-b border-border px-4 py-3 text-left sm:px-6 sm:py-4"
             >
-                <div class="flex items-center gap-3">
-                    <div
-                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                    >
-                        <Package class="h-5 w-5" />
+                <div class="flex min-w-0 items-center gap-3 pr-10">
+                    <div class="prism-icon-box hidden sm:flex">
+                        <Package class="size-5" aria-hidden="true" />
                     </div>
-                    <div>
-                        <DialogTitle class="text-base font-semibold">{{
+                    <div class="min-w-0 flex-1">
+                        <DialogTitle class="prism-section-title">{{
                             title
                         }}</DialogTitle>
                         <DialogDescription
-                            class="mt-0.5 text-xs text-muted-foreground"
+                            class="mt-1 text-xs text-muted-foreground"
                         >
                             {{ description }}
                         </DialogDescription>
@@ -265,37 +270,34 @@ onBeforeUnmount(() => {
                 </div>
 
                 <!-- Search and Filters Bar -->
-                <div
-                    class="mt-3 grid gap-2.5 sm:mt-4 sm:grid-cols-[1fr_auto_auto]"
-                >
-                    <div class="relative">
+                <div class="mt-1 grid min-w-0 grid-cols-1 gap-2 sm:mt-2">
+                    <div class="relative min-w-0">
                         <Search
-                            class="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
                         />
                         <Input
                             v-model="searchTerm"
                             type="search"
-                            aria-label="Search the product catalog"
-                            placeholder="Search by product, SKU, variant, brand, or model..."
-                            class="h-9.5 rounded-lg pr-8 pl-9 text-sm"
+                            aria-label="Search products"
+                            placeholder="Name or product code"
+                            class="rounded-lg pr-10 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
                             autofocus
                         />
                         <button
                             v-if="searchTerm"
                             type="button"
-                            aria-label="Clear product search"
-                            class="absolute top-1/2 right-0 flex size-10 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
+                            aria-label="Clear search"
+                            class="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground sm:size-9"
                             @click="searchTerm = ''"
                         >
-                            <X class="h-3.5 w-3.5" />
+                            <X class="size-4" aria-hidden="true" />
                         </button>
                     </div>
 
-                    <div
-                        class="flex flex-wrap items-center gap-2 sm:flex-nowrap"
-                    >
+                    <div class="flex min-w-0 flex-wrap items-center gap-2">
                         <label
-                            class="flex h-9.5 cursor-pointer items-center gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 text-xs font-medium transition hover:bg-muted/50"
+                            class="flex min-h-11 flex-auto cursor-pointer items-center justify-center gap-2 rounded-lg border border-input bg-muted/30 px-3 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted/60 sm:min-h-9 sm:flex-none"
                         >
                             <Checkbox
                                 :model-value="onlyInStock"
@@ -303,31 +305,35 @@ onBeforeUnmount(() => {
                                     onlyInStock = $event === true
                                 "
                             />
-                            <span>In-stock only</span>
+                            <span>In stock only</span>
                         </label>
 
                         <select
                             v-if="props.typeFilter === 'all'"
                             v-model="selectedType"
                             aria-label="Filter by product type"
-                            class="h-9.5 rounded-lg border border-border/60 bg-background px-3 text-xs font-medium text-foreground transition focus:ring-1 focus:ring-ring focus:outline-none"
+                            class="prism-field flex-1 basis-28 py-1 sm:w-auto sm:flex-none sm:basis-auto"
                         >
                             <option value="all">All types</option>
-                            <option value="consumable">Consumables</option>
+                            <option value="consumable">Supplies</option>
                             <option value="asset">Assets</option>
                         </select>
                         <Badge
                             v-else
                             variant="outline"
-                            class="h-9.5 px-3 text-xs capitalize"
+                            class="min-h-11 flex-auto rounded-lg px-3 sm:min-h-9 sm:flex-none"
                         >
-                            {{ props.typeFilter }} products only
+                            {{
+                                props.typeFilter === 'consumable'
+                                    ? 'Supplies only'
+                                    : 'Assets only'
+                            }}
                         </Badge>
 
                         <select
                             v-model="selectedCategory"
                             aria-label="Filter by product category"
-                            class="h-9.5 max-w-48 rounded-lg border border-border/60 bg-background px-3 text-xs font-medium text-foreground transition focus:ring-1 focus:ring-ring focus:outline-none"
+                            class="prism-field flex-1 basis-40 py-1 sm:w-auto sm:max-w-60 sm:flex-none sm:basis-auto"
                         >
                             <option value="all">All categories</option>
                             <option
@@ -342,34 +348,35 @@ onBeforeUnmount(() => {
                 </div>
             </DialogHeader>
 
-            <!-- Results List / Table -->
+            <!-- Results List -->
             <div
-                class="max-h-[500px] min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6"
+                class="max-h-[560px] min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-4"
             >
                 <div
                     v-if="isLoading"
-                    class="flex flex-col items-center justify-center py-16 text-muted-foreground"
+                    class="flex flex-col items-center justify-center py-12 text-muted-foreground"
                 >
-                    <Loader2 class="h-8 w-8 animate-spin text-primary" />
-                    <span class="mt-3 text-xs font-medium"
-                        >Searching catalog...</span
-                    >
+                    <Loader2
+                        class="size-8 animate-spin text-primary"
+                        aria-hidden="true"
+                    />
+                    <span class="mt-3 text-sm">Loading products…</span>
                 </div>
 
                 <div
                     v-else-if="errorMessage"
                     role="alert"
-                    class="flex flex-col items-center justify-center py-16 text-center"
+                    class="flex flex-col items-center justify-center py-12 text-center"
                 >
                     <div
-                        class="flex size-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                        class="prism-icon-box border-status-danger/25 bg-status-danger/10 text-status-danger"
                     >
-                        <AlertTriangle class="size-6" />
+                        <AlertTriangle class="size-5" aria-hidden="true" />
                     </div>
                     <h3 class="mt-3 text-sm font-semibold">
-                        Catalog unavailable
+                        Products unavailable
                     </h3>
-                    <p class="mt-1 max-w-sm text-xs text-muted-foreground">
+                    <p class="mt-1 max-w-sm text-sm text-muted-foreground">
                         {{ errorMessage }}
                     </p>
                     <Button
@@ -384,33 +391,33 @@ onBeforeUnmount(() => {
 
                 <div
                     v-else-if="products.length === 0"
-                    class="flex flex-col items-center justify-center py-16 text-center"
+                    class="flex flex-col items-center justify-center py-12 text-center"
                 >
-                    <div
-                        class="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground"
-                    >
-                        <Search class="h-6 w-6" />
+                    <div class="prism-icon-box text-muted-foreground">
+                        <Search class="size-5" aria-hidden="true" />
                     </div>
                     <h3 class="mt-3 text-sm font-semibold">
-                        No matching products found
+                        {{
+                            hasActiveFilters
+                                ? 'No matching products'
+                                : 'No products yet'
+                        }}
                     </h3>
-                    <p class="mt-1 max-w-sm text-xs text-muted-foreground">
-                        Try modifying your search query or unchecking "In-stock
-                        only" to see items that need reordering.
+                    <p class="mt-1 max-w-sm text-sm text-muted-foreground">
+                        {{
+                            hasActiveFilters
+                                ? 'Try a different search or clear your filters.'
+                                : 'Active products will appear here once they are added.'
+                        }}
                     </p>
                     <Button
-                        v-if="
-                            searchTerm ||
-                            onlyInStock ||
-                            selectedType !== props.typeFilter ||
-                            selectedCategory !== 'all'
-                        "
+                        v-if="hasActiveFilters"
                         variant="ghost"
                         size="sm"
-                        class="mt-3 h-8 text-xs text-primary"
+                        class="mt-3 text-primary"
                         @click="resetFilters"
                     >
-                        Reset filters
+                        Clear filters
                     </Button>
                 </div>
 
@@ -418,28 +425,33 @@ onBeforeUnmount(() => {
                     <div
                         v-for="product in products"
                         :key="product.id"
-                        class="group flex flex-col justify-between gap-3 rounded-xl border border-border/50 bg-background p-3.5 transition hover:border-primary/40 hover:bg-muted/20 sm:flex-row sm:items-center"
-                        :class="{ 'opacity-65': product.on_hand_qty <= 0 }"
+                        class="group flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-border p-3 transition-colors hover:border-primary/40 sm:flex-row sm:items-center sm:p-4"
+                        :class="
+                            product.on_hand_qty <= 0
+                                ? 'bg-muted/40'
+                                : 'bg-background'
+                        "
                     >
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-0 flex-1 wrap-break-word">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span
-                                    class="text-sm font-medium text-foreground"
+                                    class="min-w-0 text-sm font-medium text-foreground"
                                 >
                                     {{ product.name }}
                                 </span>
                                 <Badge
                                     variant="outline"
-                                    class="h-5 px-1.5 font-mono text-[10px] tracking-wide"
+                                    class="block max-w-full truncate font-mono font-medium"
+                                    :title="`Product code: ${product.sku}`"
                                 >
                                     {{ product.sku }}
                                 </Badge>
                                 <Badge
                                     v-if="product.type === 'asset'"
                                     variant="outline"
-                                    class="h-5 border-sky-200 bg-sky-500/10 text-[10px] text-sky-700 dark:border-sky-800 dark:text-sky-300"
+                                    class="border-status-info/25 bg-status-info/10 font-medium text-status-info"
                                 >
-                                    Asset
+                                    {{ statusLabel(product.type) }}
                                 </Badge>
                             </div>
 
@@ -463,26 +475,24 @@ onBeforeUnmount(() => {
                             </p>
 
                             <div
-                                class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                                class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground"
                             >
                                 <span
                                     v-if="product.category"
-                                    class="inline-flex items-center gap-1"
+                                    class="inline-flex min-w-0 flex-wrap items-center gap-1"
                                 >
-                                    <span class="text-muted-foreground/60"
-                                        >Category:</span
-                                    >
+                                    <span>Category:</span>
                                     <span
-                                        class="font-medium text-foreground/80"
+                                        class="min-w-0 font-medium text-foreground"
                                         >{{ product.category }}</span
                                     >
                                 </span>
-                                <span class="inline-flex items-center gap-1">
-                                    <span class="text-muted-foreground/60"
-                                        >Stock:</span
-                                    >
+                                <span
+                                    class="inline-flex min-w-0 flex-wrap items-center gap-1.5"
+                                >
+                                    <span>In stock:</span>
                                     <span
-                                        class="inline-flex items-center rounded-md border px-1.5 py-0.5 text-[11px] font-semibold"
+                                        class="prism-pill"
                                         :class="
                                             stockBadgeClass(
                                                 product.on_hand_qty,
@@ -490,26 +500,26 @@ onBeforeUnmount(() => {
                                             )
                                         "
                                     >
-                                        {{ product.on_hand_qty }} available<span
-                                            v-if="product.unit"
-                                        >
-                                            / {{ product.unit }}</span
-                                        >
+                                        {{ product.on_hand_qty
+                                        }}{{
+                                            product.unit
+                                                ? ` ${product.unit}`
+                                                : ''
+                                        }}
                                     </span>
                                 </span>
                                 <span
                                     v-if="isAlreadySelected(product.sku)"
                                     class="text-xs font-medium text-primary"
                                 >
-                                    • Already in draft (will update qty)
+                                    Already added. Adding again updates the
+                                    quantity.
                                 </span>
                             </div>
                         </div>
 
                         <!-- Action controls: Quantity + Add Button -->
-                        <div
-                            class="flex shrink-0 items-center gap-2 self-end sm:self-center"
-                        >
+                        <div class="flex shrink-0 items-center gap-2">
                             <div class="flex items-center gap-1">
                                 <Label
                                     :for="`qty-${product.id}`"
@@ -522,13 +532,12 @@ onBeforeUnmount(() => {
                                     type="number"
                                     min="1"
                                     max="1000000"
-                                    class="h-8.5 w-16 rounded-lg text-center text-xs font-semibold"
+                                    class="w-20 rounded-lg text-center font-medium tabular-nums"
                                 />
                             </div>
 
                             <Button
-                                size="sm"
-                                class="h-8.5 gap-1.5 rounded-lg px-3 text-xs transition"
+                                class="min-w-24 flex-1 sm:flex-none"
                                 :variant="
                                     addedFeedback[product.id]
                                         ? 'default'
@@ -537,11 +546,11 @@ onBeforeUnmount(() => {
                                 @click="handleSelect(product)"
                             >
                                 <template v-if="addedFeedback[product.id]">
-                                    <Check class="h-3.5 w-3.5 text-white" />
+                                    <Check class="size-4" aria-hidden="true" />
                                     <span>Added</span>
                                 </template>
                                 <template v-else>
-                                    <Plus class="h-3.5 w-3.5" />
+                                    <Plus class="size-4" aria-hidden="true" />
                                     <span>Add</span>
                                 </template>
                             </Button>
@@ -560,12 +569,13 @@ onBeforeUnmount(() => {
                         >
                             <Loader2
                                 v-if="isLoadingMore"
-                                class="mr-2 size-4 animate-spin"
+                                class="size-4 animate-spin"
+                                aria-hidden="true"
                             />
                             {{
                                 isLoadingMore
                                     ? 'Loading…'
-                                    : 'Load more products'
+                                    : 'Show more products'
                             }}
                         </Button>
                     </div>
@@ -573,16 +583,18 @@ onBeforeUnmount(() => {
             </div>
 
             <DialogFooter
-                class="flex shrink-0 items-center justify-between border-t border-border/60 bg-muted/10 px-4 py-3 sm:justify-between sm:px-6"
+                class="flex shrink-0 flex-row flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-4 py-3 sm:justify-between sm:px-6"
             >
-                <div class="text-xs text-muted-foreground" aria-live="polite">
-                    {{ products.length }} of {{ totalProducts }} matching
-                    products shown
+                <div
+                    class="min-w-0 flex-1 text-xs text-muted-foreground tabular-nums"
+                    aria-live="polite"
+                >
+                    Showing {{ products.length }} of {{ totalProducts }}
+                    {{ totalProducts === 1 ? 'product' : 'products' }}
                 </div>
                 <Button
                     variant="outline"
-                    size="sm"
-                    class="h-8 rounded-lg px-4 text-xs"
+                    class="px-5"
                     @click="$emit('update:open', false)"
                 >
                     Done

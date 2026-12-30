@@ -47,6 +47,11 @@ const pages: Array<{
         testId: 'handover-initiate-page',
     },
     {
+        path: '/inventory/handover/mine',
+        name: 'my-handovers',
+        testId: 'my-handovers-page',
+    },
+    {
         path: '/inventory/audit-logs',
         name: 'audit-logs',
         testId: 'audit-logs-page',
@@ -72,8 +77,8 @@ const pages: Array<{
 ];
 
 const viewports = [
-    { name: 'phone-390', width: 390, height: 844 },
-    { name: 'tablet-834', width: 834, height: 1112 },
+    { name: 'phone-375', width: 375, height: 812 },
+    { name: 'tablet-768', width: 768, height: 1024 },
     { name: 'desktop-1440', width: 1440, height: 900 },
 ] as const;
 
@@ -142,7 +147,10 @@ test.describe('Phase 3 visual review', () => {
                 await expect(page.locator('html')).not.toHaveClass(/dark/);
             }
 
-            for (const viewport of viewports) {
+            for (const viewport of [
+                ...viewports,
+                { name: 'wide-1920', width: 1920, height: 1080 },
+            ]) {
                 await page.setViewportSize(viewport);
 
                 const overflow = await page.evaluate(
@@ -197,14 +205,48 @@ test.describe('Phase 3 visual review', () => {
             }
         });
 
-        await page.setViewportSize({ width: 1280, height: 900 });
-        await page.goto('/login');
-        await expect(page.getByTestId('login-page')).toBeVisible();
-        await page.screenshot({
-            path: testInfo.outputPath('login-desktop.png'),
-            fullPage: false,
-        });
+        for (const appearance of ['light', 'dark'] as const) {
+            await page.emulateMedia({ colorScheme: appearance });
 
+            for (const target of [
+                { path: '/login', name: 'login', heading: 'Sign in to PRISM' },
+                {
+                    path: '/forgot-password',
+                    name: 'forgot-password',
+                    heading: 'Forgot your password?',
+                },
+            ]) {
+                await page.goto(target.path, { waitUntil: 'domcontentloaded' });
+                await expect(
+                    page.getByRole('heading', {
+                        name: target.heading,
+                        level: 1,
+                    }),
+                ).toBeVisible();
+
+                for (const viewport of viewports) {
+                    await page.setViewportSize(viewport);
+                    const overflow = await page.evaluate(
+                        () =>
+                            document.documentElement.scrollWidth -
+                            window.innerWidth,
+                    );
+                    expect(
+                        overflow,
+                        `${target.name} at ${viewport.name} in ${appearance} mode`,
+                    ).toBeLessThanOrEqual(1);
+                    await page.screenshot({
+                        path: testInfo.outputPath(
+                            `${target.name}-${viewport.name}-${appearance}.png`,
+                        ),
+                        fullPage: false,
+                    });
+                }
+            }
+        }
+
+        await page.goto('/login', { waitUntil: 'domcontentloaded' });
+        await expect(page.getByTestId('login-page')).toBeVisible();
         await loginAs(page, 'admin@e2e.test', 'password', {
             redirectTo: false,
         });
@@ -266,13 +308,7 @@ test.describe('Phase 3 visual review', () => {
                         `${target.name} overflow at ${viewport.name} in ${appearance} mode`,
                     ).toBeLessThanOrEqual(1);
 
-                    if (
-                        screenshotTargets.has(target.name) &&
-                        ((appearance === 'light' &&
-                            viewport.name === 'phone-390') ||
-                            (appearance === 'dark' &&
-                                viewport.name === 'desktop-1440'))
-                    ) {
+                    if (screenshotTargets.has(target.name)) {
                         await page.screenshot({
                             path: testInfo.outputPath(
                                 `${target.name}-${viewport.name}-${appearance}.png`,

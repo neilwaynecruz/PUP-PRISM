@@ -41,7 +41,7 @@ test('global search returns matching products and requisitions for authorized us
         ->assertOk()
         ->assertJsonPath('data.0.type', 'product')
         ->assertJsonFragment(['title' => 'Global Search Paper'])
-        ->assertJsonFragment(['title' => 'Requisition #'.$requisition->id]);
+        ->assertJsonFragment(['title' => 'Request #'.$requisition->id]);
 });
 
 test('global search requires at least two characters', function () {

@@ -17,6 +17,7 @@ use App\Models\Asset;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\Inventory\BookingWorkflowService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -116,12 +117,20 @@ class BookingController extends Controller
                 });
             })
             ->when($status !== null, fn ($query) => $query->where('status', $status))
-            ->when(isset($validated['date_from']), fn ($query) => $query->whereDate('start_at', '>=', $validated['date_from']))
-            ->when(isset($validated['date_to']), fn ($query) => $query->whereDate('start_at', '<=', $validated['date_to']))
+            ->when(isset($validated['date_from']), fn ($query) => $query->where('start_at', '>=', CarbonImmutable::parse($validated['date_from'])->startOfDay()))
+            ->when(isset($validated['date_to']), fn ($query) => $query->where('start_at', '<=', CarbonImmutable::parse($validated['date_to'])->endOfDay()))
             ->when(isset($validated['requester_id']) && $canViewAllBookings, fn ($query) => $query->where('requester_id', $validated['requester_id']))
             ->orderByDesc('created_at')
             ->paginate(15)
             ->withQueryString();
+
+        $exportParams = array_filter([
+            'search' => $search !== '' ? $search : null,
+            'status' => $status,
+            'date_from' => $validated['date_from'] ?? null,
+            'date_to' => $validated['date_to'] ?? null,
+            'requester_id' => $canViewAllBookings ? ($validated['requester_id'] ?? null) : null,
+        ], fn ($value): bool => $value !== null && $value !== '');
 
         return Inertia::render('inventory/bookings/Index', [
             'filters' => [
@@ -132,17 +141,17 @@ class BookingController extends Controller
                 'date_to' => $validated['date_to'] ?? null,
                 'requester_id' => $validated['requester_id'] ?? null,
             ],
-            'statusOptions' => collect(BookingStatus::cases())->map(fn (BookingStatus $case) => [
+            'statusOptions' => fn (): array => collect(BookingStatus::cases())->map(fn (BookingStatus $case) => [
                 'value' => $case->value,
                 'label' => $case->value,
             ])->values()->all(),
-            'assets' => AssetResource::collectionForInertia($assets, $request),
-            'calendar_events' => BookingResource::collectionForInertia($calendarEvents, $request),
-            'approval_queue' => BookingResource::collectionForInertia($approvalQueue, $request),
+            'assets' => fn (): array => AssetResource::collectionForInertia($assets, $request),
+            'calendar_events' => fn (): array => BookingResource::collectionForInertia($calendarEvents, $request),
+            'approval_queue' => fn (): array => BookingResource::collectionForInertia($approvalQueue, $request),
             'bookings' => (new BookingCollection($bookings))->toArray($request),
             'exportUrls' => [
-                'csv' => route('inventory.reports.bookings', ['format' => 'csv'], absolute: false),
-                'pdf' => route('inventory.reports.bookings', ['format' => 'pdf'], absolute: false),
+                'csv' => route('inventory.reports.bookings', ['format' => 'csv', ...$exportParams], absolute: false),
+                'pdf' => route('inventory.reports.bookings', ['format' => 'pdf', ...$exportParams], absolute: false),
             ],
             'can' => [
                 'approve' => $currentUser instanceof User
@@ -172,7 +181,7 @@ class BookingController extends Controller
             ->find($booking);
 
         if (! $bookingRecord instanceof Booking) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('Booking not found or has been permanently deleted.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('We couldn\'t find this booking. It may have been deleted permanently.')]);
 
             return Inertia::location(route('inventory.bookings.index'));
         }
@@ -217,7 +226,7 @@ class BookingController extends Controller
                 ->withInput();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Booking request submitted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Booking submitted.')]);
 
         return back();
     }
@@ -249,7 +258,7 @@ class BookingController extends Controller
             if (! $rejected instanceof Booking) {
                 Inertia::flash('toast', [
                     'type' => 'warning',
-                    'message' => __('This booking has already been processed.'),
+                    'message' => __('This booking has already been reviewed.'),
                 ]);
 
                 return back();
@@ -293,11 +302,11 @@ class BookingController extends Controller
         );
 
         if ($conflicts > 0) {
-            $message .= " {$conflicts} skipped due to schedule conflicts.";
+            $message .= " {$conflicts} skipped because of schedule conflicts.";
         }
 
         if ($skipped > 0) {
-            $message .= " {$skipped} skipped because they were no longer pending.";
+            $message .= " {$skipped} skipped because they are no longer pending.";
         }
 
         Inertia::flash('toast', [
@@ -339,7 +348,7 @@ class BookingController extends Controller
         );
 
         if ($skipped > 0) {
-            $message .= " {$skipped} skipped because they were no longer pending.";
+            $message .= " {$skipped} skipped because they are no longer pending.";
         }
 
         Inertia::flash('toast', [
@@ -441,7 +450,7 @@ class BookingController extends Controller
 
         $this->workflow->forceDelete($bookingRecord);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Booking permanently deleted.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Booking deleted permanently.')]);
 
         return back();
     }
@@ -479,13 +488,13 @@ class BookingController extends Controller
         $errors = $outcome['skipped'];
 
         $message = trans_choice(
-            '{1} :count booking permanently deleted.|[0,*] :count bookings permanently deleted.',
+            '{1} :count booking deleted permanently.|[0,*] :count bookings deleted permanently.',
             $deleted,
             ['count' => $deleted],
         );
 
         if ($errors > 0) {
-            $message .= " {$errors} could not be deleted due to references.";
+            $message .= " {$errors} could not be deleted because other records use them.";
         }
 
         Inertia::flash('toast', [

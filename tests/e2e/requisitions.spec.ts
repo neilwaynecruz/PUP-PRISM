@@ -49,13 +49,13 @@ test.describe('Requisition Lifecycle', () => {
         expect(consoleErrors).toEqual([]);
 
         await page
-            .getByRole('button', { name: 'Browse Catalog', exact: true })
+            .getByRole('button', { name: 'Browse products', exact: true })
             .click();
         const productDialog = page.getByRole('dialog', {
-            name: 'Browse products for requisition',
+            name: 'Browse products for this request',
         });
         await productDialog
-            .getByRole('searchbox', { name: 'Search the product catalog' })
+            .getByRole('searchbox', { name: 'Search products' })
             .fill('CON-E2E-001');
         await expect(
             productDialog.getByText('Multipurpose Copy Paper, A4, 80 gsm'),
@@ -97,22 +97,20 @@ test.describe('Requisition Lifecycle', () => {
 
         await page.getByLabel('Approval notes (optional)').press('Enter');
         const approvalDialog = page.getByRole('dialog', {
-            name: 'Approve this requisition?',
+            name: 'Approve this request?',
         });
         await expect(approvalDialog).toBeVisible();
         await expect(page.getByTestId('requisition-status-value')).toHaveText(
             'Submitted',
         );
-        await approvalDialog
-            .getByRole('button', { name: 'Approve Request' })
-            .click();
+        await approvalDialog.getByRole('button', { name: 'Approve' }).click();
         await expect(page.getByTestId('requisition-status-value')).toHaveText(
             'Approved',
         );
 
         await page.getByTestId('issue-requisition-button').click();
         await expect(page.getByTestId('requisition-status-value')).toHaveText(
-            'Issued',
+            'Released',
         );
         await expect(
             page.getByTestId('requisition-line-issued-CON-E2E-001'),

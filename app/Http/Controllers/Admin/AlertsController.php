@@ -8,6 +8,7 @@ use App\Http\Requests\Admin\ResolveInventoryAlertRequest;
 use App\Models\InventoryAlert;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\DashboardStatsCache;
 use App\Services\InventoryRealtimeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -75,47 +76,43 @@ class AlertsController extends Controller
             ->withQueryString()
             ->through(fn (InventoryAlert $alert): array => $this->presentAlert($alert));
 
-        $types = InventoryAlert::query()
-            ->distinct()
-            ->orderBy('type')
-            ->pluck('type')
-            ->values()
-            ->all();
-
-        $operators = User::query()
-            ->role(['Admin', 'Supply Head'])
-            ->where('is_active', true)
-            ->orderBy('name')
-            ->get(['id', 'name', 'email'])
-            ->map(fn (User $user): array => [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ])
-            ->values()
-            ->all();
+        $summaryWithTypes = $this->buildSummaryWithTypes($request->user()?->id);
 
         return Inertia::render('admin/alerts/Index', [
             'filters' => $filters,
             'alerts' => $alerts,
-            'types' => $types,
-            'operators' => $operators,
-            'summary' => $this->buildSummary($request->user()?->id),
+            'types' => $summaryWithTypes['types'],
+            'operators' => fn (): array => User::query()
+                ->role(['Admin', 'Supply Head'])
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'email'])
+                ->map(fn (User $user): array => [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                ])
+                ->values()
+                ->all(),
+            'summary' => $summaryWithTypes['summary'],
             'currentUserId' => $request->user()?->id,
         ]);
     }
 
     /**
      * @return array{
-     *     active: int,
-     *     unacknowledged: int,
-     *     acknowledged: int,
-     *     assigned_to_me: int,
-     *     resolved_this_week: int,
-     *     active_by_type: array<string, int>
+     *     types: list<string>,
+     *     summary: array{
+     *         active: int,
+     *         unacknowledged: int,
+     *         acknowledged: int,
+     *         assigned_to_me: int,
+     *         resolved_this_week: int,
+     *         active_by_type: array<string, int>
+     *     }
      * }
      */
-    private function buildSummary(?int $currentUserId): array
+    private function buildSummaryWithTypes(?int $currentUserId): array
     {
         $weekStart = CarbonImmutable::now()->subDays(7);
 
@@ -132,6 +129,7 @@ class AlertsController extends Controller
             )
             ->selectRaw('SUM(CASE WHEN resolved_at IS NOT NULL AND resolved_at >= ? THEN 1 ELSE 0 END) as resolved_this_week_count', [$weekStart])
             ->groupBy('type')
+            ->orderBy('type')
             ->get();
 
         $active = 0;
@@ -140,8 +138,11 @@ class AlertsController extends Controller
         $assignedToMe = 0;
         $resolvedThisWeek = 0;
         $activeByType = [];
+        $types = [];
 
         foreach ($rows as $row) {
+            $typeName = (string) $row->type;
+            $types[] = $typeName;
             $typeActive = (int) $row->getAttribute('active_count');
             $active += $typeActive;
             $unacknowledged += (int) $row->getAttribute('unacknowledged_count');
@@ -150,17 +151,20 @@ class AlertsController extends Controller
             $resolvedThisWeek += (int) $row->getAttribute('resolved_this_week_count');
 
             if ($typeActive > 0) {
-                $activeByType[(string) $row->type] = $typeActive;
+                $activeByType[$typeName] = $typeActive;
             }
         }
 
         return [
-            'active' => $active,
-            'unacknowledged' => $unacknowledged,
-            'acknowledged' => $acknowledged,
-            'assigned_to_me' => $assignedToMe,
-            'resolved_this_week' => $resolvedThisWeek,
-            'active_by_type' => $activeByType,
+            'types' => $types,
+            'summary' => [
+                'active' => $active,
+                'unacknowledged' => $unacknowledged,
+                'acknowledged' => $acknowledged,
+                'assigned_to_me' => $assignedToMe,
+                'resolved_this_week' => $resolvedThisWeek,
+                'active_by_type' => $activeByType,
+            ],
         ];
     }
 
@@ -190,6 +194,7 @@ class AlertsController extends Controller
             $this->auditState($alert->fresh(['assignedTo:id,name']) ?? $alert),
         );
         app(InventoryRealtimeService::class)->alertUpdated($alert, 'acknowledged');
+        app(DashboardStatsCache::class)->invalidate();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Alert acknowledged.')]);
 
@@ -249,6 +254,7 @@ class AlertsController extends Controller
             $this->auditState($alert),
         );
         app(InventoryRealtimeService::class)->alertUpdated($alert, 'resolved');
+        app(DashboardStatsCache::class)->invalidate();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Alert resolved.')]);
 

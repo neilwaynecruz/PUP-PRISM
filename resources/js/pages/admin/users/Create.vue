@@ -36,7 +36,7 @@ defineOptions({
         breadcrumbs: [
             { title: 'Admin', href: usersIndex() },
             { title: 'Users', href: usersIndex() },
-            { title: 'New', href: usersCreate() },
+            { title: 'Add', href: usersCreate() },
         ],
     },
 });
@@ -69,24 +69,29 @@ function submit(): void {
 </script>
 
 <template>
-    <Head title="New user" />
+    <Head title="Add user" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
+    <div class="prism-page">
         <Heading
             variant="small"
-            title="New user"
-            description="Create an account for university personnel. The role controls what they can do; the position links them to asset accountability."
+            title="Add user"
+            description="Add an account for a faculty or staff member. Their role controls what they can do, and their position links them to the assets they are responsible for."
         />
 
-        <form class="grid gap-6" @submit.prevent="submit">
-            <div class="grid gap-4 md:grid-cols-2">
-                <div class="grid gap-2">
+        <form
+            class="prism-panel prism-panel-body grid w-full max-w-4xl grid-cols-1 gap-6"
+            @submit.prevent="submit"
+        >
+            <div
+                class="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-5"
+            >
+                <div class="grid min-w-0 gap-2">
                     <Label for="name">Full name</Label>
                     <Input id="name" v-model="form.name" required />
                     <InputError :message="form.errors.name" />
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid min-w-0 gap-2">
                     <Label for="email">Email address</Label>
                     <Input
                         id="email"
@@ -97,15 +102,15 @@ function submit(): void {
                     <InputError :message="form.errors.email" />
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid min-w-0 gap-2">
                     <Label for="role">Role</Label>
                     <select
                         id="role"
                         v-model="form.role"
-                        class="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                        class="prism-field"
                         required
                     >
-                        <option value="">Select role</option>
+                        <option value="">Select a role</option>
                         <option v-for="role in roles" :key="role" :value="role">
                             {{ role }}
                         </option>
@@ -113,7 +118,7 @@ function submit(): void {
                     <InputError :message="form.errors.role" />
                     <div
                         v-if="form.role && roleDescriptions[form.role]"
-                        class="rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs"
+                        class="rounded-lg border border-border bg-muted/40 p-3 text-xs leading-relaxed"
                         data-testid="role-description"
                     >
                         <p class="font-medium text-foreground">
@@ -133,14 +138,14 @@ function submit(): void {
                     </div>
                 </div>
 
-                <div class="grid gap-2">
-                    <Label for="position_id">Position</Label>
+                <div class="grid min-w-0 gap-2">
+                    <Label for="position_id">Position (optional)</Label>
                     <select
                         id="position_id"
                         v-model="form.position_id"
-                        class="h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                        class="prism-field"
                     >
-                        <option value="">No assigned position</option>
+                        <option value="">No position</option>
                         <optgroup
                             v-for="group in groupedPositions"
                             :key="group.department"
@@ -158,12 +163,13 @@ function submit(): void {
                         </optgroup>
                     </select>
                     <p class="text-xs text-muted-foreground">
-                        Required before this person can receive asset handovers.
+                        This user needs a position before they can receive
+                        handovers.
                     </p>
                     <InputError :message="form.errors.position_id" />
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid min-w-0 gap-2">
                     <Label for="password">Temporary password</Label>
                     <PasswordInput
                         id="password"
@@ -175,7 +181,7 @@ function submit(): void {
                     <InputError :message="form.errors.password" />
                 </div>
 
-                <div class="grid gap-2">
+                <div class="grid min-w-0 gap-2">
                     <Label for="password_confirmation">Confirm password</Label>
                     <PasswordInput
                         id="password_confirmation"
@@ -188,11 +194,13 @@ function submit(): void {
                 </div>
             </div>
 
-            <div class="flex items-center justify-end gap-2">
+            <div class="prism-actions sm:justify-end">
                 <Button variant="ghost" as-child>
                     <Link :href="usersIndex()">Cancel</Link>
                 </Button>
-                <Button :disabled="form.processing">Create user</Button>
+                <Button :disabled="form.processing">{{
+                    form.processing ? 'Saving…' : 'Add user'
+                }}</Button>
             </div>
         </form>
     </div>

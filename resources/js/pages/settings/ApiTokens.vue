@@ -20,6 +20,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { index as apiTokensIndex } from '@/routes/api-tokens';
+import { edit as editProfile } from '@/routes/profile';
 
 type AbilityOption = {
     value: string;
@@ -55,7 +56,11 @@ defineOptions({
     layout: {
         breadcrumbs: [
             {
-                title: 'API Tokens',
+                title: 'Settings',
+                href: editProfile(),
+            },
+            {
+                title: 'API tokens',
                 href: apiTokensIndex(),
             },
         ],
@@ -79,8 +84,8 @@ const selectedAbilitySummary = computed(() => {
         .map((option) => option.label);
 
     return selectedLabels.length > 0
-        ? selectedLabels.join(', ')
-        : 'Select at least one ability.';
+        ? `Selected: ${selectedLabels.join(', ')}`
+        : 'Select at least one permission.';
 });
 
 function formatDate(value: string | null, fallback = 'Never'): string {
@@ -146,24 +151,27 @@ function revokeSelectedToken(): void {
 </script>
 
 <template>
-    <Head title="API Tokens" />
+    <Head title="API tokens" />
 
-    <div class="space-y-6" data-testid="api-tokens-settings-page">
+    <div
+        class="flex min-w-0 flex-col gap-6"
+        data-testid="api-tokens-settings-page"
+    >
         <Heading
             variant="small"
             :level="2"
-            title="Create API token"
-            description="Generate scoped personal access tokens for integrations and scripts."
+            title="Add API token"
+            description="API tokens let other apps and scripts connect to PRISM on your behalf."
         />
 
-        <form class="space-y-6" @submit.prevent="submit">
-            <div class="grid gap-2">
+        <form class="flex flex-col gap-5" @submit.prevent="submit">
+            <div class="grid max-w-2xl grid-cols-1 gap-2">
                 <Label for="api-token-name">Token name</Label>
                 <Input
                     id="api-token-name"
                     v-model="createTokenForm.name"
                     autocomplete="off"
-                    placeholder="Inventory integration"
+                    placeholder="e.g. Inventory reporting tool"
                     :aria-invalid="Boolean(createTokenForm.errors.name)"
                     :aria-describedby="
                         createTokenForm.errors.name
@@ -177,16 +185,16 @@ function revokeSelectedToken(): void {
                 />
             </div>
 
-            <div class="grid gap-3">
+            <div class="grid grid-cols-1 gap-3">
                 <div class="space-y-1">
-                    <Label>Abilities</Label>
+                    <Label>Permissions</Label>
                     <p class="text-sm text-muted-foreground">
                         {{ selectedAbilitySummary }}
                     </p>
                 </div>
 
                 <div
-                    class="grid gap-3 rounded-xl border border-border/60 bg-card p-4"
+                    class="prism-panel grid grid-cols-1 gap-4 p-4 sm:grid-cols-2"
                     :aria-describedby="
                         createTokenForm.errors.abilities ||
                         createTokenForm.errors['abilities.0']
@@ -197,7 +205,7 @@ function revokeSelectedToken(): void {
                     <label
                         v-for="option in abilityOptions"
                         :key="option.value"
-                        class="flex items-start gap-3"
+                        class="flex min-h-11 min-w-0 cursor-pointer items-start gap-3"
                     >
                         <Checkbox
                             :model-value="hasAbility(option.value)"
@@ -206,7 +214,7 @@ function revokeSelectedToken(): void {
                             @update:model-value="toggleAbility(option.value)"
                         />
 
-                        <div class="space-y-1">
+                        <div class="min-w-0 space-y-1">
                             <div class="text-sm font-medium">
                                 {{ option.label }}
                             </div>
@@ -226,13 +234,15 @@ function revokeSelectedToken(): void {
                 />
             </div>
 
-            <div class="flex items-center gap-4">
+            <div class="prism-actions">
                 <Button
                     type="submit"
                     :disabled="createTokenForm.processing"
                     data-testid="create-api-token-button"
                 >
-                    Create token
+                    {{
+                        createTokenForm.processing ? 'Adding…' : 'Add API token'
+                    }}
                 </Button>
             </div>
         </form>
@@ -240,85 +250,98 @@ function revokeSelectedToken(): void {
 
     <div
         v-if="newToken"
-        class="space-y-6 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5"
+        class="prism-panel prism-panel-body flex flex-col gap-6 border-status-success/30 bg-status-success/5"
     >
         <Heading
             variant="small"
             :level="2"
-            title="Copy your new token now"
-            description="This plaintext token is only shown once. Store it securely before leaving this page."
+            title="Copy your new token"
+            description="You will only see this token once. Save it somewhere secure before you leave this page."
         />
 
-        <div class="grid gap-2">
-            <Label for="plain-text-token">Plaintext token</Label>
+        <div class="grid grid-cols-1 gap-2">
+            <Label for="plain-text-token">Your new token</Label>
             <div
-                class="flex items-stretch overflow-hidden rounded-xl border border-border bg-background"
+                class="flex min-w-0 items-stretch overflow-hidden rounded-lg border border-border bg-background"
             >
                 <Input
                     id="plain-text-token"
                     readonly
                     :model-value="newToken.plain_text_token"
-                    class="rounded-none border-0 shadow-none"
+                    class="flex-1 rounded-none border-0 font-mono shadow-none"
                 />
                 <button
                     type="button"
-                    class="border-l border-border px-3 transition-colors hover:bg-muted"
+                    :aria-label="copied ? 'Token copied' : 'Copy token'"
+                    :title="copied ? 'Copied' : 'Copy token'"
+                    class="flex w-11 shrink-0 cursor-pointer items-center justify-center border-l border-border transition-colors hover:bg-muted"
                     @click="copy(newToken.plain_text_token)"
                 >
-                    <Check v-if="copied" class="size-4 text-emerald-600" />
+                    <Check v-if="copied" class="size-4 text-status-success" />
                     <Copy v-else class="size-4" />
                 </button>
             </div>
         </div>
 
-        <div class="grid gap-2 text-sm text-muted-foreground">
+        <div
+            class="grid grid-cols-1 gap-2 text-sm wrap-break-word text-muted-foreground sm:grid-cols-3 sm:gap-4"
+        >
             <p>
                 <span class="font-medium text-foreground">Name:</span>
                 {{ newToken.name }}
             </p>
             <p>
-                <span class="font-medium text-foreground">Abilities:</span>
+                <span class="font-medium text-foreground">Permissions:</span>
                 {{ newToken.ability_labels.join(', ') }}
             </p>
-            <p>
+            <p class="tabular-nums">
                 <span class="font-medium text-foreground">Expires:</span>
                 {{ formatDate(newToken.expires_at, 'Does not expire') }}
             </p>
         </div>
     </div>
 
-    <div class="space-y-6">
+    <div class="flex min-w-0 flex-col gap-6">
         <Heading
             variant="small"
             :level="2"
-            title="Issued tokens"
-            description="Review your active API tokens and revoke any that are no longer needed."
+            title="Your API tokens"
+            description="Review your tokens and revoke any you no longer need."
         />
 
         <div
             v-if="tokens.length === 0"
-            class="rounded-xl border border-dashed border-border/60 p-6 text-sm text-muted-foreground"
+            class="rounded-xl border border-dashed border-border p-6 text-center text-sm"
         >
-            No API tokens issued yet.
+            <p class="font-medium text-foreground">No API tokens yet</p>
+            <p class="mt-1 text-muted-foreground">
+                Add your first token to connect another app or script to PRISM.
+            </p>
         </div>
 
-        <div v-else class="space-y-4">
+        <div v-else class="flex flex-col gap-4">
             <div
                 v-for="token in tokens"
                 :key="token.id"
-                class="space-y-4 rounded-xl border border-border/60 bg-card p-4 shadow-sm"
+                class="prism-panel prism-panel-body flex flex-col gap-4"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2">
-                            <KeyRound class="size-4 text-muted-foreground" />
-                            <h2 class="font-medium">{{ token.name }}</h2>
+                <div
+                    class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                    <div class="flex min-w-0 flex-col gap-2">
+                        <div class="flex min-w-0 items-center gap-2">
+                            <KeyRound
+                                class="size-4 shrink-0 text-muted-foreground"
+                            />
+                            <h3 class="min-w-0 font-medium wrap-break-word">
+                                {{ token.name }}
+                            </h3>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <span
                                 v-for="label in token.ability_labels"
                                 :key="`${token.id}-${label}`"
-                                class="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
+                                class="prism-pill border-border bg-muted text-muted-foreground"
                             >
                                 {{ label }}
                             </span>
@@ -335,18 +358,22 @@ function revokeSelectedToken(): void {
                     </Button>
                 </div>
 
-                <dl class="grid gap-3 text-sm sm:grid-cols-3">
-                    <div class="space-y-1">
-                        <dt class="text-muted-foreground">Created</dt>
-                        <dd>{{ formatDate(token.created_at) }}</dd>
+                <dl class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                    <div class="min-w-0 space-y-1">
+                        <dt class="text-muted-foreground">Date created</dt>
+                        <dd class="tabular-nums">
+                            {{ formatDate(token.created_at, 'Unknown') }}
+                        </dd>
                     </div>
-                    <div class="space-y-1">
+                    <div class="min-w-0 space-y-1">
                         <dt class="text-muted-foreground">Last used</dt>
-                        <dd>{{ formatDate(token.last_used_at) }}</dd>
+                        <dd class="tabular-nums">
+                            {{ formatDate(token.last_used_at) }}
+                        </dd>
                     </div>
-                    <div class="space-y-1">
+                    <div class="min-w-0 space-y-1">
                         <dt class="text-muted-foreground">Expires</dt>
-                        <dd>
+                        <dd class="tabular-nums">
                             {{
                                 formatDate(token.expires_at, 'Does not expire')
                             }}
@@ -359,12 +386,12 @@ function revokeSelectedToken(): void {
 
     <Dialog :open="revokeDialogOpen" @update:open="revokeDialogOpen = $event">
         <DialogContent>
-            <DialogHeader class="space-y-3">
-                <DialogTitle>Revoke API token?</DialogTitle>
-                <DialogDescription>
+            <DialogHeader>
+                <DialogTitle>Revoke this API token?</DialogTitle>
+                <DialogDescription class="wrap-break-word">
                     <span v-if="selectedToken">
-                        {{ selectedToken.name }} will stop working immediately
-                        for any integration using it.
+                        Any app or script using {{ selectedToken.name }} will
+                        lose access right away. This cannot be undone.
                     </span>
                 </DialogDescription>
             </DialogHeader>
@@ -386,7 +413,11 @@ function revokeSelectedToken(): void {
                     data-testid="confirm-revoke-api-token-button"
                     @click="revokeSelectedToken"
                 >
-                    Revoke token
+                    {{
+                        revokeTokenForm.processing
+                            ? 'Revoking…'
+                            : 'Revoke token'
+                    }}
                 </Button>
             </DialogFooter>
         </DialogContent>

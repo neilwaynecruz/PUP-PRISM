@@ -44,19 +44,20 @@ const emit = defineEmits<{
 <template>
     <Dialog :open="open" @update:open="emit('update:open', $event)">
         <DialogContent>
-            <DialogHeader class="space-y-3">
-                <DialogTitle>Move requisition to trash?</DialogTitle>
+            <DialogHeader>
+                <DialogTitle>Move this request to trash?</DialogTitle>
                 <DialogDescription>
-                    This will move requisition
-                    <strong>#{{ requisitionId }}</strong> to the trash. You can
-                    restore it later if needed.
+                    Request <strong>#{{ requisitionId }}</strong> will be
+                    removed from the list. It can be restored later if needed.
                 </DialogDescription>
             </DialogHeader>
-            <div class="grid gap-4 py-4">
-                <div class="grid gap-2">
+            <div class="grid min-w-0 grid-cols-1 gap-4">
+                <div class="grid min-w-0 grid-cols-1 gap-2">
                     <Label for="delete-reason"
-                        >Reason for deletion
-                        <span class="text-rose-500">*</span></Label
+                        >Reason
+                        <span class="text-status-danger" aria-hidden="true"
+                            >*</span
+                        ></Label
                     >
                     <Select
                         :model-value="reason"
@@ -64,8 +65,11 @@ const emit = defineEmits<{
                             emit('update:reason', String($event ?? ''))
                         "
                     >
-                        <SelectTrigger id="delete-reason">
-                            <SelectValue placeholder="Select a reason…" />
+                        <SelectTrigger
+                            id="delete-reason"
+                            class="w-full min-w-0"
+                        >
+                            <SelectValue placeholder="Select a reason" />
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem
@@ -78,17 +82,19 @@ const emit = defineEmits<{
                         </SelectContent>
                     </Select>
                 </div>
-                <div v-if="isOtherReason" class="grid gap-2">
+                <div v-if="isOtherReason" class="grid min-w-0 gap-2">
                     <Label for="delete-reason-custom"
-                        >Please specify
-                        <span class="text-rose-500">*</span></Label
+                        >Your reason
+                        <span class="text-status-danger" aria-hidden="true"
+                            >*</span
+                        ></Label
                     >
                     <textarea
                         id="delete-reason-custom"
                         :value="customReason"
-                        placeholder="Enter your reason…"
+                        placeholder="Tell us why this request should be removed"
                         rows="3"
-                        class="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        class="prism-field min-h-20 sm:min-h-20"
                         @input="
                             emit(
                                 'update:customReason',
@@ -106,7 +112,7 @@ const emit = defineEmits<{
                     variant="destructive"
                     :disabled="!canConfirmDelete"
                     @click="emit('confirm')"
-                    >Move to Trash</Button
+                    >Move to trash</Button
                 >
             </DialogFooter>
         </DialogContent>

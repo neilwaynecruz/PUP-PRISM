@@ -13,6 +13,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { statusLabel } from '@/lib/statusLabels';
 import { index as bookingsIndex } from '@/routes/inventory/bookings';
 
 type Person = { id: number; name: string; email: string };
@@ -66,7 +67,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Bookings', href: bookingsIndex() },
-            { title: 'Detail' },
+            { title: 'Details' },
         ],
     },
 });
@@ -75,15 +76,15 @@ defineOptions({
 <template>
     <Head :title="`Booking #${booking.id}`" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6">
+    <div class="prism-page">
         <!-- Deleted warning -->
         <div
             v-if="isDeleted"
-            class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+            class="rounded-xl border border-status-warning/30 bg-status-warning/10 p-4 wrap-break-word text-status-warning"
         >
             <div class="flex items-center gap-2 text-sm font-medium">
                 <svg
-                    class="h-5 w-5"
+                    class="size-5 shrink-0"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -95,9 +96,9 @@ defineOptions({
                         d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
                     />
                 </svg>
-                This booking has been deleted and is in the trash.
+                This booking is in the trash.
             </div>
-            <div v-if="booking.deleted_by" class="mt-1 text-xs opacity-80">
+            <div v-if="booking.deleted_by" class="mt-1 text-xs">
                 Deleted by {{ booking.deleted_by.name }} on
                 {{ formatDateTime(booking.deleted_at) }}
                 <span v-if="booking.deletion_reason"
@@ -106,103 +107,100 @@ defineOptions({
             </div>
         </div>
 
-        <div
-            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
-        >
+        <div class="prism-page-header">
             <Heading
                 variant="small"
                 :title="`Booking #${booking.id}`"
-                :description="`Asset: ${booking.asset_label ?? '—'}`"
+                description="Review the schedule, status, and people involved in this booking."
             />
-            <div class="flex flex-wrap gap-2">
+            <div class="prism-actions">
                 <template v-if="!isDeleted">
                     <Form
                         v-if="can.approve"
                         v-bind="BookingController.update.form(booking.id)"
+                        class="flex flex-col"
                     >
-                        <Button
-                            type="submit"
-                            name="action"
-                            value="approve"
-                            class="rounded-lg"
+                        <Button type="submit" name="action" value="approve"
                             >Approve</Button
                         >
                     </Form>
                     <Button
                         v-if="can.reject"
                         variant="outline"
-                        class="rounded-lg border-dashed"
                         @click="rejectDialogOpen = true"
                     >
                         Reject
                     </Button>
                 </template>
-                <Button variant="outline" as-child class="rounded-lg">
+                <Button variant="outline" as-child>
                     <Link :href="bookingsIndex()">Back to bookings</Link>
                 </Button>
             </div>
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-2">
-            <div class="space-y-4">
-                <div
-                    class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-                >
-                    <div class="mb-3 text-sm font-semibold tracking-tight">
-                        Details
-                    </div>
-                    <div class="grid gap-3 text-sm">
-                        <div class="flex justify-between">
+        <div class="grid grid-cols-1 items-start gap-5 sm:gap-6 lg:grid-cols-2">
+            <div class="min-w-0">
+                <div class="prism-panel prism-panel-body">
+                    <div class="prism-section-title mb-4">Booking details</div>
+                    <div
+                        class="grid grid-cols-1 gap-4 text-sm [&>div]:flex [&>div]:flex-col [&>div]:gap-1 sm:[&>div]:flex-row sm:[&>div]:justify-between sm:[&>div]:gap-6 [&>div>span:first-child]:shrink-0 [&>div>span:last-child]:min-w-0 [&>div>span:last-child]:wrap-break-word sm:[&>div>span:last-child]:text-right"
+                    >
+                        <div class="sm:items-center">
                             <span class="text-muted-foreground">Status</span>
                             <span
-                                class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                                class="prism-pill"
                                 :class="
                                     booking.status === 'Approved'
-                                        ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                        ? 'border-status-success/30 bg-status-success/10 text-status-success'
                                         : booking.status === 'Rejected'
-                                          ? 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                                          : 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                                          ? 'border-status-danger/30 bg-status-danger/10 text-status-danger'
+                                          : booking.status === 'Cancelled'
+                                            ? 'border-border bg-muted text-muted-foreground'
+                                            : 'border-status-warning/30 bg-status-warning/10 text-status-warning'
                                 "
                             >
-                                {{ booking.status }}
+                                {{ statusLabel(booking.status) }}
                             </span>
                         </div>
-                        <div class="flex justify-between">
+                        <div>
                             <span class="text-muted-foreground">Asset</span>
                             <span class="font-medium">{{
                                 booking.asset_label ?? '—'
                             }}</span>
                         </div>
-                        <div class="flex justify-between">
+                        <div>
                             <span class="text-muted-foreground">Start</span>
-                            <span>{{ formatDateTime(booking.start) }}</span>
+                            <span class="tabular-nums">{{
+                                formatDateTime(booking.start)
+                            }}</span>
                         </div>
-                        <div class="flex justify-between">
+                        <div>
                             <span class="text-muted-foreground">End</span>
-                            <span>{{ formatDateTime(booking.end) }}</span>
+                            <span class="tabular-nums">{{
+                                formatDateTime(booking.end)
+                            }}</span>
                         </div>
-                        <div
-                            v-if="booking.purpose"
-                            class="flex justify-between"
-                        >
+                        <div v-if="booking.purpose">
                             <span class="text-muted-foreground">Purpose</span>
-                            <span>{{ booking.purpose }}</span>
+                            <span class="whitespace-pre-line">{{
+                                booking.purpose
+                            }}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="space-y-4">
-                <div
-                    class="rounded-xl border border-border/60 bg-card p-5 shadow-sm"
-                >
-                    <div class="mb-3 text-sm font-semibold tracking-tight">
-                        People
-                    </div>
-                    <div class="grid gap-3 text-sm">
-                        <div class="flex justify-between">
-                            <span class="text-muted-foreground">Requester</span>
-                            <span class="text-right">
+            <div class="min-w-0">
+                <div class="prism-panel prism-panel-body">
+                    <div class="prism-section-title mb-4">People</div>
+                    <div
+                        class="grid grid-cols-1 gap-4 text-sm [&>div]:flex [&>div]:flex-col [&>div]:gap-1 sm:[&>div]:flex-row sm:[&>div]:justify-between sm:[&>div]:gap-6 [&>div>span:first-child]:shrink-0 [&>div>span:last-child]:min-w-0 [&>div>span:last-child]:wrap-break-word sm:[&>div>span:last-child]:text-right"
+                    >
+                        <div>
+                            <span class="text-muted-foreground"
+                                >Requested by</span
+                            >
+                            <span>
                                 <span class="font-medium">{{
                                     booking.requester?.name ?? '—'
                                 }}</span>
@@ -219,12 +217,15 @@ defineOptions({
                                 </div>
                             </span>
                         </div>
-                        <div
-                            v-if="booking.approver"
-                            class="flex justify-between"
-                        >
-                            <span class="text-muted-foreground">Approver</span>
-                            <span class="text-right">
+                        <div v-if="booking.approver">
+                            <span class="text-muted-foreground">{{
+                                booking.status === 'Approved'
+                                    ? 'Approved by'
+                                    : booking.status === 'Rejected'
+                                      ? 'Rejected by'
+                                      : 'Reviewed by'
+                            }}</span>
+                            <span>
                                 <span class="font-medium">{{
                                     booking.approver.name
                                 }}</span>
@@ -249,15 +250,14 @@ defineOptions({
         <!-- Reject dialog -->
         <Dialog v-if="!isDeleted && can.reject" v-model:open="rejectDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Reject booking request?</DialogTitle>
-                    <DialogDescription>
-                        This will permanently reject the booking request for
-                        <strong>{{ booking.title }}</strong
-                        >.
+                <DialogHeader class="min-w-0">
+                    <DialogTitle>Reject this booking?</DialogTitle>
+                    <DialogDescription class="wrap-break-word">
+                        You'll reject <strong>{{ booking.title }}</strong> and
+                        notify the person who booked it. You can't undo this.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary" type="button"
                             >Cancel</Button
@@ -265,14 +265,14 @@ defineOptions({
                     </DialogClose>
                     <Form
                         v-bind="BookingController.update.form(booking.id)"
-                        class="inline"
+                        class="flex flex-col"
                     >
                         <Button
                             type="submit"
                             name="action"
                             value="reject"
                             variant="destructive"
-                            >Confirm Reject</Button
+                            >Reject</Button
                         >
                     </Form>
                 </DialogFooter>

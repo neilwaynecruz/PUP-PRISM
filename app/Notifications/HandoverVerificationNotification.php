@@ -69,7 +69,7 @@ class HandoverVerificationNotification extends Notification implements ShouldBeE
     /**
      * Get the mail representation of the notification.
      */
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
         /** @var string $url */
         $url = route('inventory.handover.verify', [
@@ -77,15 +77,56 @@ class HandoverVerificationNotification extends Notification implements ShouldBeE
             'token' => $this->token,
         ]);
 
+        $recipientName = $notifiable instanceof User && filled($notifiable->name)
+            ? $notifiable->name
+            : __('Recipient');
+
+        $handover = HandoverLog::query()
+            ->with([
+                'asset:id,tag_code,product_id',
+                'asset.product:id,name',
+                'fromUser:id,name',
+                'toPosition:id,title,department_id',
+                'toPosition.department:id,name',
+            ])
+            ->find($this->handoverLogId);
+
+        $assetName = $handover?->asset?->product?->name;
+        $assetTag = $handover?->asset?->tag_code;
+        $senderName = $handover?->fromUser?->name;
+        $targetPosition = $handover?->toPosition
+            ? trim($handover->toPosition->title.($handover->toPosition->department ? ' — '.$handover->toPosition->department->name : ''))
+            : null;
+
+        $subject = $assetTag
+            ? __('Action required: Verify property handover (:tag)', ['tag' => $assetTag])
+            : __('Action required: Verify your property handover');
+
         return (new MailMessage)
-            ->subject(__('Internal asset handover verification required'))
-            ->line(__('A property custodian initiated an internal asset handover to you.'))
-            ->line(__('To finalize institutional accountability, please verify this handover while logged in with a verified email address.'))
-            ->line(__('You can also sign in to PUP-PRISM and open My Pending Handovers. Email is not required to access your assigned handovers.'))
-            ->line(__('If the button uses localhost, open it on the laptop running PUP-PRISM. On a shared laptop, use Switch user before the recipient signs in.'))
-            ->line(__('Use the account selected as the recipient, not the administrator or custodian account that sent the handover. If a new link is sent, use the latest email; cancelled handovers cannot be accepted.'))
-            ->line(__('This acknowledgement is for internal accountability only and does not replace external legal contracts or notarized documents.'))
-            ->action(__('Verify internal handover'), $url);
+            ->subject($subject)
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('Review & Verify Handover'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Action Required'),
+                'tone' => 'brand',
+                'preheader' => __('Please review and sign your pending campus property handover in PRISM.'),
+                'headline' => __('Property handover awaiting your verification'),
+                'introLines' => [
+                    __('A Property Custodian has initiated a property handover assigning a campus asset to you in PRISM.'),
+                    __('Please review the item details below and sign in with your own verified PRISM account to confirm receipt and accept custody. You can also open "My Handovers" directly after signing in.'),
+                ],
+                'detailsHeading' => __('Handover Details'),
+                'details' => [
+                    __('Reference Number') => '#'.$this->handoverLogId,
+                    __('Asset') => $assetName,
+                    __('Asset Tag') => $assetTag,
+                    __('Released By') => $senderName,
+                    __('Assigned Position') => $targetPosition,
+                ],
+                'noticeTitle' => __('Important Accountability Notice'),
+                'notice' => __('Only the named recipient may sign and accept this handover. If a newer verification email is sent, always use the latest email. Cancelled handovers cannot be accepted. This record is for internal PUP San Juan Campus property accountability only and does not replace external legal contracts.'),
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**
@@ -100,8 +141,8 @@ class HandoverVerificationNotification extends Notification implements ShouldBeE
             'type' => 'handover.verification-required',
             'category' => 'handover',
             'severity' => 'info',
-            'title' => __('Handover verification required'),
-            'message' => __('An internal asset handover is awaiting your review. Sign in and open My Pending Handovers; email delivery may be delayed.'),
+            'title' => __('Handover needs your verification'),
+            'message' => __('An asset handover is waiting for your review. Open My handovers to review it. The email may be delayed.'),
             'url' => route('inventory.handover.mine'),
             'handover_log_id' => $this->handoverLogId,
         ];

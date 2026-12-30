@@ -11,9 +11,9 @@ import { email } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Forgot password',
+        title: 'Forgot your password?',
         description:
-            'Enter your email address and we will send you a secure reset link.',
+            'Enter the personal or university email address linked to your account, and we will send you a link to reset your password.',
     },
 });
 
@@ -29,46 +29,51 @@ defineProps<{
         v-if="status"
         role="status"
         aria-live="polite"
-        class="mb-4 text-center text-sm font-medium text-emerald-700 dark:text-emerald-300"
+        class="mb-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm leading-relaxed font-medium text-emerald-800 dark:text-emerald-300"
     >
-        If your account is eligible, a password-reset email has been queued.
-        Check your inbox and spam folder. Delivery may be delayed; request a new
-        link if the previous one expires.
+        If an account uses this email address, we will send a reset link
+        shortly. Please check your inbox and spam folder. If the link expires,
+        you can request a new one.
     </div>
 
     <div class="space-y-6">
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="email" class="text-sm font-medium text-foreground">
+                    Email address
+                </Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
                     autocomplete="email"
                     inputmode="email"
-                    autofocus
-                    placeholder="email@example.com"
+                    placeholder="you@example.com"
+                    class="h-12 rounded-lg border-input bg-input-background px-3.5 text-base text-foreground caret-primary shadow-none transition-[border-color,box-shadow,background-color] placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring/25 sm:text-sm"
                     :aria-invalid="Boolean(errors.email)"
                     :aria-describedby="errors.email ? 'email-error' : undefined"
                 />
                 <InputError id="email-error" :message="errors.email" />
             </div>
 
-            <div class="my-6 flex items-center justify-start">
+            <div class="mt-6 flex items-center justify-start">
                 <Button
-                    class="w-full"
+                    class="h-12 w-full rounded-lg text-sm font-semibold"
                     :disabled="processing"
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    {{ processing ? 'Sending Reset Link…' : 'Send Reset Link' }}
+                    {{ processing ? 'Sending reset link…' : 'Send reset link' }}
                 </Button>
             </div>
         </Form>
 
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Return to</span>
-            <TextLink :href="login()">Sign in</TextLink>
-        </div>
+        <p class="text-center text-sm text-muted-foreground">
+            <TextLink
+                :href="login()"
+                class="font-medium text-primary decoration-primary/35 hover:decoration-primary"
+                >Back to sign in</TextLink
+            >
+        </p>
     </div>
 </template>

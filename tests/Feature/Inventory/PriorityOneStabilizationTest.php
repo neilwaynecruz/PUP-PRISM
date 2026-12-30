@@ -259,7 +259,7 @@ test('approved and partially issued requisitions commit stock against competing 
     $service = app(InventoryService::class);
 
     expect(fn () => $service->issueRequisition($issuer, $secondReq))
-        ->toThrow(RuntimeException::class, 'Insufficient stock');
+        ->toThrow(RuntimeException::class, 'Not enough stock');
 
     // Soft-deleting the committed requisition frees its uncommitted balance.
     $firstReq->delete();

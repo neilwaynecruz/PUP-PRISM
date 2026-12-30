@@ -17,11 +17,12 @@ const tableStyle = computed<CSSProperties>(() => ({
 </script>
 
 <template>
-    <div
-        class="overflow-hidden rounded-xl border border-border/70 bg-card/95 shadow-sm ring-1 ring-black/[0.02] dark:border-border/60 dark:bg-card/90 dark:ring-white/[0.03]"
-    >
-        <div class="overflow-x-auto">
-            <table class="w-full table-fixed text-sm" :style="tableStyle">
+    <div class="prism-panel overflow-hidden">
+        <div class="prism-table-scroll">
+            <table
+                class="w-full table-fixed text-sm [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-primary/[0.03] dark:[&_tbody_tr:hover]:bg-primary/[0.06] [&_thead]:bg-muted/45 [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+                :style="tableStyle"
+            >
                 <slot />
             </table>
         </div>

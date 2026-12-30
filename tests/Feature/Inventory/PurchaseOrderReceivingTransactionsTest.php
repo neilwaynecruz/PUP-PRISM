@@ -289,7 +289,7 @@ test('identical receiving requests are serialized before the idempotency check',
             idempotencyKey: $idempotencyKey,
         ))->toThrow(
             RuntimeException::class,
-            'Another receipt for this purchase order is still being processed.',
+            'Another delivery for this purchase order is still being recorded.',
         );
     } finally {
         $requestLock->release();

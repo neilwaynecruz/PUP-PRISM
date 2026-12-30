@@ -10,6 +10,7 @@ import type { DateClickArg } from '@fullcalendar/interaction';
 import timeGridPlugin from '@fullcalendar/timegrid';
 import FullCalendar from '@fullcalendar/vue3';
 import { Form, Head, Link, router } from '@inertiajs/vue3';
+import '@/../css/fullcalendar.css';
 import {
     computed,
     defineAsyncComponent,
@@ -51,6 +52,7 @@ const QrScannerDialog = defineAsyncComponent(
 import { useBulkSelection } from '@/composables/useBulkSelection';
 import { getGlobalUndoManager } from '@/composables/useUndoManager';
 import { shouldApplyDebouncedVisit } from '@/lib/inertiaNavigation';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     bulkApprove as bookingsBulkApprove,
     bulkReject as bookingsBulkReject,
@@ -135,10 +137,7 @@ const props = defineProps<{
 defineOptions({
     name: 'BookingIndexPage',
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: bookingsIndex() },
-            { title: 'Bookings', href: bookingsIndex() },
-        ],
+        breadcrumbs: [{ title: 'Bookings', href: bookingsIndex() }],
     },
 });
 
@@ -163,10 +162,13 @@ const calendarComponent = ref<InstanceType<typeof FullCalendar> | null>(null);
 
 const deletionReasons = [
     { value: 'No longer needed', label: 'No longer needed' },
-    { value: 'Cancelled by requester', label: 'Cancelled by requester' },
+    {
+        value: 'Cancelled by requester',
+        label: 'Cancelled by the person who booked',
+    },
     { value: 'Schedule conflict', label: 'Schedule conflict' },
-    { value: 'Data entry error', label: 'Data entry error' },
-    { value: 'Other', label: 'Other (please specify)' },
+    { value: 'Data entry error', label: 'Entered by mistake' },
+    { value: 'Other', label: 'Other' },
 ];
 
 const isOtherReason = computed(() => deleteReason.value === 'Other');
@@ -303,27 +305,27 @@ const statusColor = (status: BookingEvent['status']) => {
     switch (status) {
         case 'Approved':
             return {
-                bg: 'bg-emerald-500',
-                text: 'text-emerald-700 dark:text-emerald-300',
-                pill: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
+                bg: 'bg-status-success',
+                text: 'text-status-success',
+                pill: 'bg-status-success/10 text-status-success border-status-success/30',
             };
         case 'Requested':
             return {
-                bg: 'bg-amber-500',
-                text: 'text-amber-700 dark:text-amber-300',
-                pill: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20',
+                bg: 'bg-status-warning',
+                text: 'text-status-warning',
+                pill: 'bg-status-warning/10 text-status-warning border-status-warning/30',
             };
         case 'Rejected':
             return {
-                bg: 'bg-rose-500',
-                text: 'text-rose-700 dark:text-rose-300',
-                pill: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20',
+                bg: 'bg-status-danger',
+                text: 'text-status-danger',
+                pill: 'bg-status-danger/10 text-status-danger border-status-danger/30',
             };
         case 'Cancelled':
             return {
-                bg: 'bg-slate-400',
-                text: 'text-slate-600 dark:text-slate-400',
-                pill: 'bg-slate-400/10 text-slate-600 dark:text-slate-400 border-slate-400/20',
+                bg: 'bg-muted-foreground',
+                text: 'text-muted-foreground',
+                pill: 'bg-muted text-muted-foreground border-border',
             };
     }
 };
@@ -419,7 +421,7 @@ const scheduleError = computed(() => {
     }
 
     if (new Date(endAt.value).getTime() <= new Date(startAt.value).getTime()) {
-        return 'The end time must be later than the start time.';
+        return 'Choose an end time later than the start time.';
     }
 
     return '';
@@ -518,12 +520,12 @@ const events = computed(() =>
         end: b.end,
         backgroundColor:
             b.status === 'Approved'
-                ? 'hsl(152 65% 45%)'
+                ? 'var(--status-success)'
                 : b.status === 'Requested'
-                  ? 'hsl(38 95% 55%)'
+                  ? 'var(--status-warning)'
                   : b.status === 'Rejected'
-                    ? 'hsl(345 80% 58%)'
-                    : 'hsl(220 8% 60%)',
+                    ? 'var(--status-danger)'
+                    : 'var(--muted-foreground)',
         borderColor: 'transparent',
     })),
 );
@@ -539,7 +541,7 @@ const calendarOptions = computed<CalendarOptions>(() => ({
         timeGridThreeDay: {
             type: 'timeGrid',
             duration: { days: 3 },
-            buttonText: '3 Days',
+            buttonText: '3 days',
         },
     },
     headerToolbar: {
@@ -577,6 +579,31 @@ const listQuery = computed(() => ({
     date_from: listDateFrom.value || undefined,
     date_to: listDateTo.value || undefined,
 }));
+
+const hasListFilters = computed(() =>
+    Boolean(
+        listSearch.value ||
+        listStatus.value !== 'all' ||
+        listDateFrom.value ||
+        listDateTo.value,
+    ),
+);
+
+const hasAppliedListFilters = computed(() =>
+    Boolean(
+        props.filters.search ||
+        props.filters.status ||
+        props.filters.date_from ||
+        props.filters.date_to,
+    ),
+);
+
+function clearListFilters(): void {
+    listSearch.value = '';
+    listStatus.value = 'all';
+    listDateFrom.value = '';
+    listDateTo.value = '';
+}
 
 let assetSearchTimer: number | undefined;
 let compactCalendarMediaQuery: MediaQueryList | null = null;
@@ -676,7 +703,7 @@ watch(
         }
 
         selectedAssetId.value = String(exactMatch.id);
-        assetScanFeedback.value = `Matched ${exactMatch.tag_code} to ${exactMatch.name ?? 'Asset'}.`;
+        assetScanFeedback.value = `Selected ${exactMatch.tag_code} (${exactMatch.name ?? 'Asset'}).`;
     },
     { deep: true },
 );
@@ -688,67 +715,63 @@ function applyScannedAsset(tagCode: string): void {
 
     if (!match) {
         assetSearch.value = tagCode.trim();
-        assetScanFeedback.value = `Searching for ${tagCode} in the asset list.`;
+        assetScanFeedback.value = `Scanned ${tagCode}. We'll select the asset if it's available.`;
 
         return;
     }
 
     assetSearch.value = tagCode.trim();
     selectedAssetId.value = String(match.id);
-    assetScanFeedback.value = `Matched ${match.tag_code} to ${match.name ?? 'Asset'}.`;
+    assetScanFeedback.value = `Selected ${match.tag_code} (${match.name ?? 'Asset'}).`;
 }
 
 function selectedBookingRequestLabel(): string {
     const count = selectedIds.value.size;
 
-    return `${count} selected ${count === 1 ? 'booking request' : 'booking requests'}`;
+    return `${count} selected ${count === 1 ? 'booking' : 'bookings'}`;
 }
 </script>
 
 <template>
     <Head title="Bookings" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-6" data-testid="bookings-page">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+    <div class="prism-page" data-testid="bookings-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Asset booking calendar"
-                description="Request an accountable asset for specific dates. Approved bookings reserve the asset, while new requests wait for review."
+                title="Bookings"
+                description="Book an asset for the dates you need. Approved bookings reserve the asset."
             />
 
-            <div class="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" as-child class="rounded-lg">
-                    <a :href="props.exportUrls.csv">Download CSV</a>
+            <div class="prism-actions">
+                <Button variant="outline" size="sm" as-child>
+                    <a :href="props.exportUrls.csv">Export CSV</a>
                 </Button>
-                <Button variant="outline" size="sm" as-child class="rounded-lg">
-                    <a :href="props.exportUrls.pdf">Download PDF</a>
+                <Button variant="outline" size="sm" as-child>
+                    <a :href="props.exportUrls.pdf">Export PDF</a>
                 </Button>
-                <Button variant="outline" size="sm" as-child class="rounded-lg">
-                    <Link :href="bookingsTrash.url()">Trash</Link>
+                <Button variant="outline" size="sm" as-child>
+                    <Link :href="bookingsTrash.url()">Deleted bookings</Link>
                 </Button>
             </div>
         </div>
 
-        <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div
-                class="order-2 rounded-xl border border-border/50 bg-card shadow-sm lg:order-1"
-            >
+        <div
+            class="grid grid-cols-1 items-start gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_420px]"
+        >
+            <div class="prism-panel order-2 xl:order-1">
                 <div
-                    class="flex flex-col gap-3 border-b border-border/40 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col gap-3 border-b border-border px-4 py-4 sm:px-6 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-start 2xl:flex-row 2xl:items-center"
                 >
-                    <div>
-                        <div class="text-sm font-semibold tracking-tight">
-                            Calendar overview
-                        </div>
-                        <div class="text-xs text-muted-foreground/80">
-                            Click a date or drag across times to fill in the
-                            booking form. Click a booking to see its details.
+                    <div class="min-w-0 space-y-1">
+                        <div class="prism-section-title">Calendar</div>
+                        <div class="text-sm text-muted-foreground">
+                            Select a date or drag across a time range to fill in
+                            the form. Select a booking to view its details.
                         </div>
                     </div>
                     <div
-                        class="flex flex-wrap items-center gap-1.5"
+                        class="flex min-w-0 flex-wrap items-center gap-2"
                         role="group"
                         aria-label="Show bookings by status"
                     >
@@ -762,31 +785,31 @@ function selectedBookingRequestLabel(): string {
                             :key="status"
                             type="button"
                             :aria-pressed="visibleStatuses.has(status)"
-                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
+                            class="prism-pill min-h-11 cursor-pointer px-3 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
                             :class="
                                 visibleStatuses.has(status)
                                     ? statusColor(status).pill
-                                    : 'border-dashed border-border text-muted-foreground/70 hover:text-foreground'
+                                    : 'border-dashed border-input text-muted-foreground hover:text-foreground'
                             "
                             @click="toggleStatus(status)"
                         >
                             <span
-                                class="h-1.5 w-1.5 rounded-full"
+                                class="size-1.5 shrink-0 rounded-full"
                                 :class="
                                     visibleStatuses.has(status)
                                         ? statusColor(status).bg
-                                        : 'bg-muted-foreground/40'
+                                        : 'bg-muted-foreground/50'
                                 "
                             />
-                            {{ status }}
+                            {{ statusLabel(status) }}
                         </button>
                     </div>
                 </div>
                 <div
                     v-if="selectedAsset"
-                    class="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 bg-primary/3 px-5 py-2.5 text-xs"
+                    class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-primary/5 px-4 py-2.5 text-xs sm:px-6"
                 >
-                    <span class="text-muted-foreground">
+                    <span class="min-w-0 wrap-break-word text-muted-foreground">
                         <template v-if="focusSelectedAsset">
                             Showing only
                             <span class="font-semibold text-foreground">{{
@@ -800,7 +823,7 @@ function selectedBookingRequestLabel(): string {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="h-7 rounded-lg text-xs"
+                        class="h-auto max-w-full wrap-anywhere whitespace-normal"
                         data-testid="booking-calendar-focus-toggle"
                         @click="focusSelectedAsset = !focusSelectedAsset"
                     >
@@ -811,7 +834,10 @@ function selectedBookingRequestLabel(): string {
                         }}
                     </Button>
                 </div>
-                <div data-testid="booking-calendar" class="p-3">
+                <div
+                    data-testid="booking-calendar"
+                    class="min-w-0 p-3 [--fc-button-text-color:var(--primary-foreground)] sm:p-4"
+                >
                     <FullCalendar
                         ref="calendarComponent"
                         :options="calendarOptions"
@@ -820,7 +846,7 @@ function selectedBookingRequestLabel(): string {
                             <div
                                 data-testid="booking-calendar-event"
                                 :data-event-id="event.id"
-                                class="truncate px-1.5 py-0.5 text-[11px] leading-tight font-medium text-white"
+                                class="min-w-0 truncate px-1.5 py-0.5 text-xs leading-tight font-medium text-background"
                                 :title="event.title"
                             >
                                 {{ event.title }}
@@ -829,18 +855,16 @@ function selectedBookingRequestLabel(): string {
                     </FullCalendar>
                     <div
                         v-if="isCompactCalendar"
-                        class="mt-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
+                        class="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
                     >
                         On mobile, the calendar shows one day at a time. Use the
                         arrows to move between days, or switch to Month.
                     </div>
                     <div
                         v-if="filteredCalendarEvents.length === 0"
-                        class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/50 py-12 text-center"
+                        class="mt-3 flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-8 text-center"
                     >
-                        <div
-                            class="rounded-full border border-border/40 bg-muted/40 p-3"
-                        >
+                        <div class="prism-icon-box">
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="20"
@@ -866,74 +890,73 @@ function selectedBookingRequestLabel(): string {
                                 <line x1="3" x2="21" y1="10" y2="10" />
                             </svg>
                         </div>
-                        <div class="text-sm font-medium text-muted-foreground">
+                        <div
+                            class="max-w-full text-sm font-medium wrap-break-word text-foreground"
+                        >
                             {{
                                 selectedAsset && focusSelectedAsset
-                                    ? `${selectedAsset.tag_code} has no bookings in this period`
-                                    : 'No bookings match the selected statuses'
+                                    ? `No bookings to show for ${selectedAsset.tag_code}`
+                                    : calendar_events.length === 0
+                                      ? bookings.total === 0 &&
+                                        !hasAppliedListFilters
+                                          ? 'No bookings yet'
+                                          : 'No recent or upcoming bookings'
+                                      : 'No matching bookings'
                             }}
                         </div>
-                        <div class="max-w-xs text-xs text-muted-foreground/70">
+                        <div class="max-w-xs text-xs text-muted-foreground">
                             {{
                                 selectedAsset && focusSelectedAsset
-                                    ? 'The asset looks free. Pick a date on the calendar to start your request.'
-                                    : 'Turn on more statuses above, or submit a new request with the form.'
+                                    ? 'Select a date on the calendar to start your booking.'
+                                    : calendar_events.length === 0
+                                      ? 'Use the form to submit a new booking.'
+                                      : 'Turn on more statuses above to see other bookings.'
                             }}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div
-                class="order-1 self-start rounded-xl border border-border/50 bg-card shadow-sm lg:order-2"
-            >
-                <div class="border-b border-border/40 px-5 py-4">
-                    <div class="text-sm font-semibold tracking-tight">
-                        New booking request
-                    </div>
-                    <div class="text-xs text-muted-foreground/80">
-                        Select an accountable asset and choose your schedule.
+            <div class="prism-panel order-1 self-start xl:order-2">
+                <div class="space-y-1 border-b border-border px-4 py-4 sm:px-6">
+                    <div class="prism-section-title">New booking</div>
+                    <div class="text-sm text-muted-foreground">
+                        Select an asset and choose when you need it.
                     </div>
                 </div>
                 <Form
                     v-bind="BookingController.store.form()"
                     v-slot="{ errors, processing }"
-                    class="grid gap-4 px-5 py-4"
+                    class="prism-panel-body grid grid-cols-1 gap-4"
                     data-shortcut="new"
                 >
-                    <div class="grid gap-1.5">
-                        <Label
-                            for="asset_search"
-                            class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
-                            >Search asset</Label
-                        >
+                    <div class="grid min-w-0 grid-cols-1 gap-2">
+                        <Label for="asset_search">Search assets</Label>
                         <Input
                             id="asset_search"
                             v-model="assetSearch"
                             data-testid="booking-asset-search-input"
-                            placeholder="Type tag code or product name"
-                            class="h-9 rounded-lg text-sm"
+                            placeholder="Search by asset tag or name"
+                            class="rounded-lg"
                         />
-                        <div class="text-[11px] text-muted-foreground/70">
-                            Enter a property tag or product name. The list shows
-                            up to 25 matching assets.
+                        <div class="text-xs text-muted-foreground">
+                            The list below shows up to 25 available assets.
                         </div>
                     </div>
 
-                    <div class="grid gap-1.5">
+                    <div class="grid min-w-0 grid-cols-1 gap-2">
                         <div
                             class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
                         >
-                            <Label
-                                for="asset_id"
-                                class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
-                                >Selected asset
-                                <span class="text-rose-500">*</span></Label
+                            <Label for="asset_id" class="gap-1"
+                                >Asset
+                                <span class="text-status-danger">*</span></Label
                             >
                             <QrScannerDialog
-                                button-label="Scan QR"
-                                title="Scan booking asset QR"
-                                description="Scan an asset tag to auto-select the matching asset for this booking request."
+                                button-label="Scan QR code"
+                                button-size="sm"
+                                title="Scan an asset QR code"
+                                description="Scan the QR code on an asset to select it for this booking."
                                 trigger-test-id="booking-scan-button"
                                 @scanned="applyScannedAsset"
                             />
@@ -943,7 +966,7 @@ function selectedBookingRequestLabel(): string {
                             name="asset_id"
                             v-model="selectedAssetId"
                             data-testid="booking-asset-select"
-                            class="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+                            class="prism-field max-w-full truncate"
                             required
                         >
                             <option value="" disabled>Select an asset</option>
@@ -961,12 +984,12 @@ function selectedBookingRequestLabel(): string {
                                             : ''
                                     }}
                                 </template>
-                                ({{ a.status }})
+                                ({{ statusLabel(a.status) }})
                             </option>
                         </select>
                         <div
                             v-if="assetScanFeedback"
-                            class="rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs text-muted-foreground"
+                            class="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs wrap-break-word text-muted-foreground"
                         >
                             {{ assetScanFeedback }}
                         </div>
@@ -974,14 +997,17 @@ function selectedBookingRequestLabel(): string {
                             v-if="assets.length === 0"
                             class="text-xs text-muted-foreground"
                         >
-                            No available assets match this search. Only assets
-                            with an Available status can be booked.
+                            {{
+                                filters.asset_search
+                                    ? 'No matching assets. Try a different search. You can only book assets that are available.'
+                                    : 'No assets are available to book right now.'
+                            }}
                         </p>
                         <InputError :message="errors.asset_id" />
 
                         <div
                             v-if="selectedAsset"
-                            class="rounded-lg border border-border/60 bg-muted/25 px-3 py-2.5 text-xs"
+                            class="min-w-0 rounded-lg border border-border bg-muted/40 px-3 py-3 text-xs wrap-break-word"
                             data-testid="booking-selected-asset"
                         >
                             <div class="font-medium text-foreground">
@@ -992,9 +1018,9 @@ function selectedBookingRequestLabel(): string {
                             </div>
                             <div
                                 v-if="selectedAsset.position"
-                                class="text-muted-foreground"
+                                class="mt-1 text-muted-foreground"
                             >
-                                Accountable:
+                                Assigned to:
                                 {{ selectedAsset.position.title
                                 }}{{
                                     selectedAsset.position.department
@@ -1002,42 +1028,44 @@ function selectedBookingRequestLabel(): string {
                                         : ''
                                 }}
                             </div>
-                            <div class="mt-2 font-medium text-foreground/85">
-                                Upcoming schedule
+                            <div class="mt-3 font-medium text-foreground">
+                                Upcoming bookings
                             </div>
                             <ul
                                 v-if="selectedAssetSchedule.length"
-                                class="mt-1 space-y-1"
+                                class="mt-2 space-y-2"
                             >
                                 <li
                                     v-for="event in selectedAssetSchedule"
                                     :key="event.id"
-                                    class="flex items-center justify-between gap-2"
+                                    class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1"
                                 >
-                                    <span class="tabular-nums">
+                                    <span class="min-w-0 tabular-nums">
                                         {{ formatDateTime(event.start) }} –
                                         {{ formatDateTime(event.end) }}
                                     </span>
                                     <span
-                                        class="shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold"
+                                        class="prism-pill"
                                         :class="statusColor(event.status).pill"
-                                        >{{ event.status }}</span
+                                        >{{ statusLabel(event.status) }}</span
                                     >
                                 </li>
                             </ul>
                             <p v-else class="mt-1 text-muted-foreground">
-                                No upcoming bookings. The asset is free for now.
+                                No upcoming bookings to show.
                             </p>
                         </div>
                     </div>
 
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div class="grid gap-1.5">
-                            <Label
-                                for="start_at"
-                                class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
+                    <div
+                        class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-1"
+                    >
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="start_at" class="gap-1"
                                 >Start
-                                <span class="text-rose-500">*</span></Label
+                                <span class="text-status-danger">*</span></Label
                             >
                             <Input
                                 id="start_at"
@@ -1048,18 +1076,19 @@ function selectedBookingRequestLabel(): string {
                                 :min="minStartInput"
                                 aria-describedby="booking-start-error"
                                 required
-                                class="h-9 rounded-lg text-sm"
+                                class="rounded-lg"
                             />
                             <InputError
                                 id="booking-start-error"
                                 :message="errors.start_at"
                             />
                         </div>
-                        <div class="grid gap-1.5">
-                            <Label
-                                for="end_at"
-                                class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
-                                >End <span class="text-rose-500">*</span></Label
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="end_at" class="gap-1"
+                                >End
+                                <span class="text-status-danger">*</span></Label
                             >
                             <Input
                                 id="end_at"
@@ -1070,7 +1099,7 @@ function selectedBookingRequestLabel(): string {
                                 :min="startAt || minStartInput"
                                 aria-describedby="booking-end-error"
                                 required
-                                class="h-9 rounded-lg text-sm"
+                                class="rounded-lg"
                             />
                             <InputError
                                 id="booking-end-error"
@@ -1083,18 +1112,18 @@ function selectedBookingRequestLabel(): string {
                         v-if="
                             scheduleError || durationLabel || timezoneMismatch
                         "
-                        class="-mt-2 space-y-1 text-xs"
+                        class="-mt-2 space-y-1 text-xs wrap-break-word"
                         aria-live="polite"
                     >
                         <p
                             v-if="scheduleError"
-                            class="font-medium text-rose-600 dark:text-rose-400"
+                            class="font-medium text-status-danger"
                         >
                             {{ scheduleError }}
                         </p>
                         <p
                             v-else-if="durationLabel"
-                            class="text-muted-foreground"
+                            class="text-muted-foreground tabular-nums"
                         >
                             Duration: {{ durationLabel }}
                         </p>
@@ -1102,9 +1131,8 @@ function selectedBookingRequestLabel(): string {
                             v-if="timezoneMismatch"
                             class="text-muted-foreground"
                         >
-                            Times are entered in your device's time zone ({{
-                                browserTimezone
-                            }}) and stored in PRISM's time zone ({{
+                            Your device is set to {{ browserTimezone }}. Enter
+                            your booking times in PRISM's time zone ({{
                                 timezone
                             }}).
                         </p>
@@ -1112,12 +1140,12 @@ function selectedBookingRequestLabel(): string {
 
                     <div
                         v-if="scheduleConflicts.approved.length"
-                        class="rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2 text-xs text-rose-700 dark:text-rose-300"
+                        class="rounded-lg border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-xs text-status-danger"
                         role="alert"
                         data-testid="booking-conflict-warning"
                     >
                         <span class="font-semibold">Not available:</span>
-                        this asset already has an approved booking from
+                        this asset is already booked from
                         {{
                             formatDateTime(scheduleConflicts.approved[0].start)
                         }}
@@ -1127,39 +1155,33 @@ function selectedBookingRequestLabel(): string {
                     </div>
                     <div
                         v-else-if="scheduleConflicts.requested.length"
-                        class="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-amber-800 dark:text-amber-300"
+                        class="rounded-lg border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-xs text-status-warning"
                         role="status"
                     >
                         {{ scheduleConflicts.requested.length }} other
                         {{
                             scheduleConflicts.requested.length === 1
-                                ? 'request overlaps'
-                                : 'requests overlap'
+                                ? 'booking overlaps'
+                                : 'bookings overlap'
                         }}
-                        this time. You can still submit; whichever is approved
-                        first reserves the asset.
+                        this time. You can still submit yours. The first one
+                        approved reserves the asset.
                     </div>
 
-                    <div class="grid gap-1.5">
-                        <Label
-                            for="purpose"
-                            class="text-xs font-medium tracking-wider text-muted-foreground/70 uppercase"
-                            >Purpose</Label
-                        >
+                    <div class="grid min-w-0 grid-cols-1 gap-2">
+                        <Label for="purpose">Purpose (optional)</Label>
                         <Input
                             id="purpose"
                             name="purpose"
                             v-model="purpose"
                             data-testid="booking-purpose-input"
-                            placeholder="e.g. Classroom demo"
-                            class="h-9 rounded-lg text-sm"
+                            placeholder="For example, classroom demo"
+                            class="rounded-lg"
                         />
                         <InputError :message="errors.purpose" />
                     </div>
 
-                    <div
-                        class="sticky bottom-4 z-10 rounded-xl border border-border/60 bg-background/95 p-3 shadow-lg backdrop-blur supports-backdrop-filter:bg-background/80 md:static md:border-0 md:bg-transparent md:p-0 md:shadow-none"
-                    >
+                    <div class="pt-1">
                         <Button
                             type="submit"
                             :disabled="
@@ -1169,39 +1191,36 @@ function selectedBookingRequestLabel(): string {
                             "
                             data-test="request-booking-button"
                             data-testid="request-booking-button"
-                            class="w-full rounded-lg font-semibold shadow-sm"
+                            class="w-full font-semibold"
                         >
-                            {{
-                                processing
-                                    ? 'Submitting Request…'
-                                    : 'Submit Booking Request'
-                            }}
+                            {{ processing ? 'Submitting…' : 'Submit booking' }}
                         </Button>
                     </div>
                 </Form>
             </div>
         </div>
 
-        <div class="grid gap-6 xl:grid-cols-2">
-            <div class="rounded-xl border border-border/50 bg-card shadow-sm">
+        <div class="grid grid-cols-1 items-start gap-5 sm:gap-6 xl:grid-cols-2">
+            <div class="prism-panel">
                 <div
-                    class="flex items-center justify-between gap-3 border-b border-border/40 px-5 py-4"
+                    class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6"
                 >
-                    <div>
-                        <div class="text-sm font-semibold tracking-tight">
-                            Approval queue
+                    <div class="min-w-0 flex-1 basis-56 space-y-1">
+                        <div class="prism-section-title">
+                            Bookings awaiting approval
                         </div>
-                        <div class="text-xs text-muted-foreground/80">
-                            Custodians can approve or reject pending requests
-                            here.
+                        <div class="text-sm text-muted-foreground">
+                            Admins and property staff can approve or reject
+                            bookings here.
                         </div>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex shrink-0 items-center gap-3">
                         <span
-                            class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold tracking-wider text-amber-600 uppercase dark:text-amber-400"
+                            class="prism-pill"
+                            :class="statusColor('Requested').pill"
                         >
                             <span
-                                class="h-1.5 w-1.5 rounded-full bg-amber-500"
+                                class="size-1.5 rounded-full bg-status-warning"
                             />
                             {{ approval_queue.length }} pending
                         </span>
@@ -1220,122 +1239,115 @@ function selectedBookingRequestLabel(): string {
                     </div>
                 </div>
 
-                <div class="px-5 py-4">
+                <div class="prism-panel-body">
                     <!-- Bulk action bar -->
                     <div
                         v-if="can.approve && hasQueueSelection"
-                        class="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm"
+                        class="mb-4 flex flex-col gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between"
                     >
-                        <span class="font-medium text-primary"
+                        <span class="font-medium text-primary tabular-nums"
                             >{{ selectedIds.size }} selected</span
                         >
-                        <div class="ml-auto flex flex-wrap gap-2">
+                        <div class="prism-actions">
                             <Button
                                 variant="outline"
                                 size="sm"
-                                class="h-7 rounded-lg text-xs"
                                 @click="runBulkApprove"
                                 >Approve</Button
                             >
                             <Button
                                 variant="outline"
                                 size="sm"
-                                class="h-7 rounded-lg text-xs"
                                 @click="runBulkReject"
                                 >Reject</Button
                             >
                         </div>
                     </div>
 
-                    <div v-if="approval_queue.length" class="grid gap-3">
+                    <div
+                        v-if="approval_queue.length"
+                        class="grid grid-cols-1 gap-3"
+                    >
                         <div
                             v-for="booking in approval_queue"
                             :key="booking.id"
-                            class="group relative rounded-xl border border-border/40 bg-card p-4 transition-all hover:border-border/60 hover:shadow-sm"
+                            class="group relative min-w-0 rounded-xl border border-border bg-card p-4 transition-colors hover:border-input"
                             :class="{
                                 'bg-primary/5': selectedIds.has(booking.id),
                             }"
                         >
-                            <div
-                                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-                            >
-                                <div class="flex items-start gap-3">
-                                    <Checkbox
-                                        :model-value="
-                                            selectedIds.has(booking.id)
-                                        "
-                                        @update:model-value="
-                                            () => toggleSelectQueue(booking.id)
-                                        "
-                                        aria-label="Select booking"
-                                        class="mt-1"
-                                    />
-                                    <div class="space-y-1">
-                                        <div class="flex items-center gap-2">
-                                            <div class="text-sm font-semibold">
-                                                {{ booking.title }}
-                                            </div>
+                            <div class="flex items-start gap-3">
+                                <Checkbox
+                                    :model-value="selectedIds.has(booking.id)"
+                                    @update:model-value="
+                                        () => toggleSelectQueue(booking.id)
+                                    "
+                                    aria-label="Select booking"
+                                    class="mt-1 shrink-0"
+                                />
+                                <div
+                                    class="min-w-0 flex-1 space-y-1 wrap-break-word"
+                                >
+                                    <div
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
+                                        <div
+                                            class="min-w-0 text-sm font-semibold"
+                                        >
+                                            {{ booking.title }}
+                                        </div>
+                                        <span
+                                            :class="[
+                                                'prism-pill',
+                                                statusColor(booking.status)
+                                                    .pill,
+                                            ]"
+                                        >
                                             <span
                                                 :class="[
-                                                    'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase',
+                                                    'size-1.5 rounded-full',
                                                     statusColor(booking.status)
-                                                        .pill,
+                                                        .bg,
                                                 ]"
-                                            >
-                                                <span
-                                                    :class="[
-                                                        'h-1 w-1 rounded-full',
-                                                        statusColor(
-                                                            booking.status,
-                                                        ).bg,
-                                                    ]"
-                                                />
-                                                {{ booking.status }}
-                                            </span>
-                                        </div>
-                                        <div
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Requested by
-                                            {{
-                                                booking.requester?.name ??
-                                                booking.requester?.email ??
-                                                'Unknown requester'
-                                            }}
-                                        </div>
-                                        <div
-                                            v-if="booking.requester_position"
-                                            class="text-xs text-muted-foreground/80"
-                                        >
-                                            {{ booking.requester_position.title
-                                            }}{{
-                                                booking.requester_position
-                                                    .department
-                                                    ? `, ${booking.requester_position.department}`
-                                                    : ''
-                                            }}
-                                        </div>
-                                        <div
-                                            class="text-[11px] text-muted-foreground/70 tabular-nums"
-                                        >
-                                            {{ formatDateTime(booking.start) }}
-                                            — {{ formatDateTime(booking.end) }}
-                                        </div>
+                                            />
+                                            {{ statusLabel(booking.status) }}
+                                        </span>
+                                    </div>
+                                    <div class="text-xs text-muted-foreground">
+                                        Requested by
+                                        {{
+                                            booking.requester?.name ??
+                                            booking.requester?.email ??
+                                            'an unknown user'
+                                        }}
+                                    </div>
+                                    <div
+                                        v-if="booking.requester_position"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ booking.requester_position.title
+                                        }}{{
+                                            booking.requester_position
+                                                .department
+                                                ? `, ${booking.requester_position.department}`
+                                                : ''
+                                        }}
+                                    </div>
+                                    <div
+                                        class="text-xs text-muted-foreground tabular-nums"
+                                    >
+                                        {{ formatDateTime(booking.start) }}
+                                        – {{ formatDateTime(booking.end) }}
                                     </div>
                                 </div>
                             </div>
 
                             <div
-                                class="mt-3 flex flex-wrap items-center gap-2 pl-7"
+                                class="mt-3 flex flex-wrap items-center gap-2 sm:pl-7"
                             >
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    as-child
-                                    class="min-h-11 rounded-lg text-xs sm:h-8 sm:min-h-8"
-                                >
+                                <Button variant="ghost" size="sm" as-child>
                                     <Link :href="bookingsShow.url(booking.id)"
-                                        >View</Link
+                                        >View details</Link
                                     >
                                 </Button>
                                 <template v-if="can.approve">
@@ -1354,7 +1366,6 @@ function selectedBookingRequestLabel(): string {
                                             data-test="approve-booking-button"
                                             data-testid="approve-booking-button"
                                             size="sm"
-                                            class="min-h-11 rounded-lg text-xs sm:h-8 sm:min-h-8"
                                             >Approve</Button
                                         >
                                     </Form>
@@ -1362,7 +1373,6 @@ function selectedBookingRequestLabel(): string {
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        class="min-h-11 rounded-lg text-xs sm:h-8 sm:min-h-8"
                                         @click="selectedRejectBooking = booking"
                                         >Reject</Button
                                     >
@@ -1371,9 +1381,9 @@ function selectedBookingRequestLabel(): string {
                                     v-if="booking.can_delete"
                                     variant="ghost"
                                     size="sm"
-                                    class="min-h-11 rounded-lg text-xs text-rose-600 hover:text-rose-700 sm:h-8 sm:min-h-8"
+                                    class="text-status-danger hover:text-status-danger"
                                     @click="openDeleteDialog(booking)"
-                                    >Move to Trash</Button
+                                    >Move to trash</Button
                                 >
                             </div>
                         </div>
@@ -1381,11 +1391,9 @@ function selectedBookingRequestLabel(): string {
 
                     <div
                         v-else
-                        class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/50 py-10 text-center"
+                        class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-center"
                     >
-                        <div
-                            class="rounded-full border border-border/40 bg-muted/40 p-3"
-                        >
+                        <div class="prism-icon-box">
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="18"
@@ -1402,57 +1410,63 @@ function selectedBookingRequestLabel(): string {
                                 <polyline points="22 4 12 14.01 9 11.01" />
                             </svg>
                         </div>
-                        <div class="text-sm font-medium text-muted-foreground">
-                            No pending requests
+                        <div class="text-sm font-medium text-foreground">
+                            No bookings awaiting approval
                         </div>
-                        <div class="max-w-xs text-xs text-muted-foreground/70">
-                            The approval queue is clear. New booking requests
-                            will appear here for review.
+                        <div class="max-w-xs text-xs text-muted-foreground">
+                            {{
+                                can.approve
+                                    ? 'New bookings will appear here for you to review.'
+                                    : 'You can check the status of your bookings in the booking history.'
+                            }}
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="rounded-xl border border-border/50 bg-card shadow-sm">
+            <div class="prism-panel">
                 <div
-                    class="flex items-center justify-between gap-3 border-b border-border/40 px-5 py-4"
+                    class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-4 sm:px-6"
                 >
-                    <div>
-                        <div class="text-sm font-semibold tracking-tight">
-                            Booking records
-                        </div>
-                        <div class="text-xs text-muted-foreground/80">
-                            Search and review current and past booking requests.
+                    <div class="min-w-0 flex-1 basis-56 space-y-1">
+                        <div class="prism-section-title">Booking history</div>
+                        <div class="text-sm text-muted-foreground">
+                            Find and review current and past bookings.
                         </div>
                     </div>
                     <span
-                        class="inline-flex items-center rounded-full border border-border/40 bg-muted/40 px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
+                        class="prism-pill border-border bg-muted/60 text-muted-foreground"
                         >{{ bookings.total }} total</span
                     >
                 </div>
 
-                <div class="px-5 py-4">
+                <div class="prism-panel-body">
                     <fieldset
-                        class="mb-4 grid gap-3 md:grid-cols-2 lg:grid-cols-4"
+                        class="mb-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2"
                     >
-                        <legend class="sr-only">Filter booking records</legend>
+                        <legend class="sr-only">Filter bookings</legend>
                         <label
-                            class="grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium"
                         >
                             Search
                             <Input
                                 v-model="listSearch"
                                 name="booking_search"
                                 autocomplete="off"
-                                placeholder="Booking, asset, or requester…"
+                                aria-label="Search bookings"
+                                placeholder="Search by asset, name, or booking number"
+                                class="rounded-lg"
                             />
                         </label>
                         <label
-                            class="grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium"
                         >
                             Status
                             <Select v-model="listStatus">
-                                <SelectTrigger aria-label="Booking status">
+                                <SelectTrigger
+                                    aria-label="Booking status"
+                                    class="w-full min-w-0 rounded-lg"
+                                >
                                     <SelectValue placeholder="All statuses" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -1464,117 +1478,128 @@ function selectedBookingRequestLabel(): string {
                                         :key="option.value"
                                         :value="option.value"
                                     >
-                                        {{ option.label }}
+                                        {{ statusLabel(option.label) }}
                                     </SelectItem>
                                 </SelectContent>
                             </Select>
                         </label>
                         <label
-                            class="grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium"
                         >
                             Starts on or after
                             <Input
                                 v-model="listDateFrom"
                                 name="booking_date_from"
                                 type="date"
+                                class="rounded-lg"
                             />
                         </label>
                         <label
-                            class="grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="grid min-w-0 grid-cols-1 gap-2 text-sm font-medium"
                         >
                             Starts on or before
                             <Input
                                 v-model="listDateTo"
                                 name="booking_date_to"
                                 type="date"
+                                class="rounded-lg"
                             />
                         </label>
+                        <div
+                            v-if="hasListFilters"
+                            class="prism-actions sm:col-span-full sm:justify-end"
+                        >
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                @click="clearListFilters"
+                                >Clear filters</Button
+                            >
+                        </div>
                     </fieldset>
 
-                    <div v-if="bookings.data.length" class="grid gap-3">
+                    <div
+                        v-if="bookings.data.length"
+                        class="grid grid-cols-1 gap-3"
+                    >
                         <div
                             v-for="booking in bookings.data"
                             :key="booking.id"
-                            class="group rounded-xl border border-border/40 p-4 text-sm transition-all hover:border-border/60 hover:shadow-sm"
+                            class="group min-w-0 rounded-xl border border-border p-4 text-sm transition-colors hover:border-input"
                         >
-                            <div class="flex items-start justify-between gap-3">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2">
-                                        <div class="font-semibold">
-                                            {{ booking.title }}
-                                        </div>
+                            <div
+                                class="flex flex-wrap items-start justify-between gap-2 sm:flex-nowrap sm:gap-3"
+                            >
+                                <div
+                                    class="min-w-0 flex-1 basis-40 space-y-1 wrap-break-word"
+                                >
+                                    <div class="font-semibold">
+                                        {{ booking.title }}
                                     </div>
                                     <div
                                         class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
                                     >
                                         <span
                                             v-if="booking.asset_label"
-                                            class="inline-flex items-center gap-1"
+                                            class="inline-flex min-w-0 items-center gap-1.5"
                                         >
                                             <span
-                                                class="h-1 w-1 rounded-full bg-primary/40"
+                                                class="size-1 shrink-0 rounded-full bg-primary/50"
                                             />
                                             {{ booking.asset_label }}
                                         </span>
                                         <span
-                                            class="inline-flex items-center gap-1 tabular-nums"
+                                            class="inline-flex min-w-0 items-center gap-1.5 tabular-nums"
                                         >
                                             <span
-                                                class="h-1 w-1 rounded-full bg-primary/40"
+                                                class="size-1 shrink-0 rounded-full bg-primary/50"
                                             />
                                             {{ formatDateTime(booking.start) }}
-                                            — {{ formatDateTime(booking.end) }}
+                                            – {{ formatDateTime(booking.end) }}
                                         </span>
                                     </div>
-                                    <div
-                                        class="text-xs text-muted-foreground/80"
-                                    >
+                                    <div class="text-xs text-muted-foreground">
+                                        Requested by
                                         {{
                                             booking.requester?.name ??
                                             booking.requester?.email ??
-                                            'Unknown requester'
+                                            'an unknown user'
                                         }}
-                                        <span
-                                            v-if="booking.approver"
-                                            class="text-muted-foreground/60"
-                                            >&middot; Processed by
+                                        <span v-if="booking.approver"
+                                            >&middot; Reviewed by
                                             {{ booking.approver.name }}</span
                                         >
                                     </div>
                                 </div>
                                 <span
                                     :class="[
-                                        'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase',
+                                        'prism-pill',
                                         statusColor(booking.status).pill,
                                     ]"
                                 >
                                     <span
                                         :class="[
-                                            'h-1 w-1 rounded-full',
+                                            'size-1.5 rounded-full',
                                             statusColor(booking.status).bg,
                                         ]"
                                     />
-                                    {{ booking.status }}
+                                    {{ statusLabel(booking.status) }}
                                 </span>
                             </div>
-                            <div class="mt-3 flex items-center gap-2">
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    as-child
-                                    class="min-h-11 rounded-lg text-xs sm:h-8 sm:min-h-8"
-                                >
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <Button variant="ghost" size="sm" as-child>
                                     <Link :href="bookingsShow.url(booking.id)"
-                                        >View Details</Link
+                                        >View details</Link
                                     >
                                 </Button>
                                 <Button
                                     v-if="booking.can_delete"
                                     variant="ghost"
                                     size="sm"
-                                    class="min-h-11 rounded-lg text-xs text-rose-600 hover:text-rose-700 sm:h-8 sm:min-h-8"
+                                    class="text-status-danger hover:text-status-danger"
                                     @click="openDeleteDialog(booking)"
-                                    >Move to Trash</Button
+                                    >Move to trash</Button
                                 >
                             </div>
                         </div>
@@ -1582,11 +1607,9 @@ function selectedBookingRequestLabel(): string {
 
                     <div
                         v-else
-                        class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/50 py-10 text-center"
+                        class="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border px-4 py-10 text-center"
                     >
-                        <div
-                            class="rounded-full border border-border/40 bg-muted/40 p-3"
-                        >
+                        <div class="prism-icon-box">
                             <svg
                                 xmlns="http://www.w3.org/2000/svg"
                                 width="18"
@@ -1608,12 +1631,19 @@ function selectedBookingRequestLabel(): string {
                                 <polyline points="10 9 9 9 8 9" />
                             </svg>
                         </div>
-                        <div class="text-sm font-medium text-muted-foreground">
-                            No booking records
+                        <div class="text-sm font-medium text-foreground">
+                            {{
+                                hasAppliedListFilters
+                                    ? 'No matching bookings'
+                                    : 'No bookings yet'
+                            }}
                         </div>
-                        <div class="max-w-xs text-xs text-muted-foreground/70">
-                            No bookings are available in this view. Try changing
-                            the search, status, or dates.
+                        <div class="max-w-xs text-xs text-muted-foreground">
+                            {{
+                                hasAppliedListFilters
+                                    ? 'Try a different search or clear your filters.'
+                                    : 'Submit a booking to see it here.'
+                            }}
                         </div>
                     </div>
 
@@ -1635,15 +1665,15 @@ function selectedBookingRequestLabel(): string {
             "
         >
             <DialogContent v-if="selectedRejectBooking">
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Reject booking request?</DialogTitle>
-                    <DialogDescription>
-                        This will permanently reject the booking request for
-                        <strong>{{ selectedRejectBooking.title }}</strong
-                        >. The requester will be notified.
+                <DialogHeader class="min-w-0">
+                    <DialogTitle>Reject this booking?</DialogTitle>
+                    <DialogDescription class="wrap-break-word">
+                        You'll reject
+                        <strong>{{ selectedRejectBooking.title }}</strong> and
+                        notify the person who booked it. You can't undo this.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button
                             variant="secondary"
@@ -1658,7 +1688,7 @@ function selectedBookingRequestLabel(): string {
                                 selectedRejectBooking.id,
                             )
                         "
-                        class="inline"
+                        class="flex flex-col"
                         @success="selectedRejectBooking = null"
                     >
                         <Button
@@ -1666,7 +1696,7 @@ function selectedBookingRequestLabel(): string {
                             name="action"
                             value="reject"
                             variant="destructive"
-                            >Reject Booking</Button
+                            >Reject</Button
                         >
                     </Form>
                 </DialogFooter>
@@ -1675,21 +1705,28 @@ function selectedBookingRequestLabel(): string {
 
         <Dialog v-model:open="bulkActionDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
+                <DialogHeader>
                     <DialogTitle>
                         {{
                             pendingBulkAction === 'approve'
-                                ? 'Approve selected bookings?'
-                                : 'Reject selected bookings?'
+                                ? 'Approve the selected bookings?'
+                                : 'Reject the selected bookings?'
                         }}
                     </DialogTitle>
-                    <DialogDescription>
-                        This will process
+                    <DialogDescription v-if="pendingBulkAction === 'approve'">
+                        You'll approve
                         <strong>{{ selectedBookingRequestLabel() }}</strong>
-                        in the approval queue.
+                        and reserve the assets. Bookings with schedule conflicts
+                        will be skipped.
+                    </DialogDescription>
+                    <DialogDescription v-else>
+                        You'll reject
+                        <strong>{{ selectedBookingRequestLabel() }}</strong>
+                        and notify the people who booked them. You can't undo
+                        this.
                     </DialogDescription>
                 </DialogHeader>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary" type="button"
                             >Cancel</Button
@@ -1705,11 +1742,13 @@ function selectedBookingRequestLabel(): string {
                         @click="confirmBulkAction"
                     >
                         {{
-                            bulkActionProcessing
-                                ? 'Processing…'
-                                : pendingBulkAction === 'approve'
-                                  ? 'Approve Bookings'
-                                  : 'Reject Bookings'
+                            pendingBulkAction === 'approve'
+                                ? bulkActionProcessing
+                                    ? 'Approving…'
+                                    : 'Approve'
+                                : bulkActionProcessing
+                                  ? 'Rejecting…'
+                                  : 'Reject'
                         }}
                     </Button>
                 </DialogFooter>
@@ -1718,23 +1757,26 @@ function selectedBookingRequestLabel(): string {
 
         <Dialog v-model:open="deleteDialogOpen">
             <DialogContent>
-                <DialogHeader class="space-y-3">
-                    <DialogTitle>Move booking to trash?</DialogTitle>
-                    <DialogDescription>
-                        This will move the booking for
-                        <strong>{{ selectedBooking?.title }}</strong> to the
-                        trash. You can restore it later if needed.
+                <DialogHeader class="min-w-0">
+                    <DialogTitle>Move this booking to trash?</DialogTitle>
+                    <DialogDescription class="wrap-break-word">
+                        <strong>{{ selectedBooking?.title }}</strong> will be
+                        removed from your bookings. Only admins and property
+                        staff can restore it.
                     </DialogDescription>
                 </DialogHeader>
-                <div class="grid gap-4 py-4">
-                    <div class="grid gap-2">
-                        <Label for="delete-reason"
-                            >Reason for deletion
-                            <span class="text-rose-500">*</span></Label
+                <div class="grid min-w-0 grid-cols-1 gap-4">
+                    <div class="grid min-w-0 grid-cols-1 gap-2">
+                        <Label for="delete-reason" class="gap-1"
+                            >Reason
+                            <span class="text-status-danger">*</span></Label
                         >
                         <Select v-model="deleteReason">
-                            <SelectTrigger id="delete-reason">
-                                <SelectValue placeholder="Select a reason…" />
+                            <SelectTrigger
+                                id="delete-reason"
+                                class="w-full min-w-0 rounded-lg"
+                            >
+                                <SelectValue placeholder="Select a reason" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectItem
@@ -1747,21 +1789,21 @@ function selectedBookingRequestLabel(): string {
                             </SelectContent>
                         </Select>
                     </div>
-                    <div v-if="isOtherReason" class="grid gap-2">
-                        <Label for="delete-reason-custom"
-                            >Please specify
-                            <span class="text-rose-500">*</span></Label
+                    <div v-if="isOtherReason" class="grid grid-cols-1 gap-2">
+                        <Label for="delete-reason-custom" class="gap-1"
+                            >Other reason
+                            <span class="text-status-danger">*</span></Label
                         >
                         <textarea
                             id="delete-reason-custom"
                             v-model="deleteReasonCustom"
-                            placeholder="Enter your reason…"
+                            placeholder="Enter your reason"
                             rows="3"
-                            class="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                            class="prism-field min-h-20"
                         ></textarea>
                     </div>
                 </div>
-                <DialogFooter class="gap-2">
+                <DialogFooter>
                     <DialogClose as-child>
                         <Button variant="secondary">Cancel</Button>
                     </DialogClose>
@@ -1769,7 +1811,7 @@ function selectedBookingRequestLabel(): string {
                         variant="destructive"
                         :disabled="!canConfirmDelete"
                         @click="confirmDelete"
-                        >Move to Trash</Button
+                        >Move to trash</Button
                     >
                 </DialogFooter>
             </DialogContent>
@@ -1777,7 +1819,7 @@ function selectedBookingRequestLabel(): string {
 
         <div
             v-if="undoManager.pendingActions.value.length > 0"
-            class="fixed right-4 bottom-4 z-50 flex max-w-sm flex-col gap-2"
+            class="fixed right-3 bottom-3 left-3 z-50 flex flex-col gap-2 sm:right-4 sm:bottom-4 sm:left-auto sm:max-w-sm"
         >
             <ToastUndo
                 v-for="action in undoManager.pendingActions.value"

@@ -4,15 +4,15 @@ import { expect, test } from './fixtures/test';
 const representativePages = [
     { path: '/dashboard', heading: 'Dashboard' },
     { path: '/inventory/products', heading: 'Products' },
-    { path: '/inventory/bookings', heading: 'Asset booking calendar' },
-    { path: '/inventory/requisitions', heading: 'Requisitions' },
+    { path: '/inventory/bookings', heading: 'Bookings' },
+    { path: '/inventory/requisitions', heading: 'Requests' },
     { path: '/inventory/purchase-orders', heading: 'Purchase orders' },
     { path: '/inventory/receiving', heading: 'Receiving' },
-    { path: '/notifications', heading: 'Notification history' },
+    { path: '/notifications', heading: 'Notifications' },
     {
         path: '/settings/profile',
-        heading: 'My settings',
-        sectionHeading: 'Profile information',
+        heading: 'Settings',
+        sectionHeading: 'Profile',
     },
 ];
 
@@ -34,8 +34,8 @@ const masterDataPages = [
     },
     {
         path: '/admin/origins',
-        heading: 'Origins',
-        searchLabel: 'Search origins',
+        heading: 'Sources',
+        searchLabel: 'Search sources',
     },
 ] as const;
 
@@ -126,7 +126,7 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
             page.getByRole('combobox', { name: 'Product type' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('combobox', { name: 'Record status' }),
+            page.getByRole('combobox', { name: 'Status' }),
         ).toBeVisible();
 
         await page.goto('/notifications');
@@ -151,7 +151,7 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
 
         await expect(
             page
-                .getByText('No stock movements match the current filters.', {
+                .getByText('No matching stock changes', {
                     exact: true,
                 })
                 .last(),
@@ -216,7 +216,7 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
         await loginAs(page, 'admin@e2e.test');
         await page.goto('/inventory/products');
 
-        const target = page.getByRole('link', { name: 'New product' });
+        const target = page.getByRole('link', { name: 'Add product' });
         const box = await target.boundingBox();
 
         expect(box).not.toBeNull();
@@ -452,7 +452,7 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
         await expect(
             page.getByRole('heading', {
                 level: 1,
-                name: 'Physical locations',
+                name: 'Locations',
             }),
         ).toBeVisible();
         await expect(
@@ -519,7 +519,7 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
 
         const form = page.locator('form').filter({
             has: page.getByRole('button', {
-                name: 'Create Location',
+                name: 'Add location',
                 exact: true,
             }),
         });
@@ -539,9 +539,11 @@ test.describe('Phase 3 accessibility and responsive layout', () => {
 
         await search.fill('not-a-location');
         await expect(
-            page.getByRole('button', { name: 'Clear', exact: true }),
+            page.getByRole('button', { name: 'Clear filters', exact: true }),
         ).toBeVisible();
-        await page.getByRole('button', { name: 'Clear', exact: true }).click();
+        await page
+            .getByRole('button', { name: 'Clear filters', exact: true })
+            .click();
         await expect(search).toHaveValue('');
 
         await page.screenshot({

@@ -64,7 +64,7 @@ test('supply head api requests require confirmed two factor authentication', fun
         ->getJson(route('api.products.index', absolute: false))
         ->assertForbidden()
         ->assertJson([
-            'message' => 'Two-factor authentication is required for your role before accessing this resource.',
+            'message' => 'Your role requires two-factor authentication before you can access this.',
         ]);
 });
 

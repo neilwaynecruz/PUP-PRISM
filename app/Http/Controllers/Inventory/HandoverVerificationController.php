@@ -33,7 +33,7 @@ class HandoverVerificationController extends Controller
             ]);
 
             return $this->recovery($request, __('This handover belongs to another account'),
-                __('Sign out and reopen the latest handover email as its intended recipient, or use Switch account below. Administrators and senders cannot accept it for the recipient.'), true);
+                __('Use Switch account below, or sign out and open the latest handover email as the recipient. Administrators and senders cannot accept it for the recipient.'), true);
         }
 
         $sessionKey = $this->sessionKey($handoverLog->id);
@@ -53,7 +53,7 @@ class HandoverVerificationController extends Controller
                     $this->review->clear($request, $handoverLog);
 
                     return $this->recovery($request, __('This link is no longer valid'),
-                        __('Open the latest handover email, or sign in and open My Pending Handovers to start a fresh review.'));
+                        __('Open the latest handover email, or sign in and go to My handovers to start a new review.'));
                 }
 
                 $request->session()->put($sessionKey, $queryToken);
@@ -66,8 +66,8 @@ class HandoverVerificationController extends Controller
             if (! $this->review->authorized($request, $handoverLog)) {
                 $this->review->clear($request, $handoverLog);
 
-                return $this->recovery($request, __('Review session expired or unavailable'),
-                    __('Reopen the latest handover email, or open My Pending Handovers and choose Review and Accept. Reviews started there expire after 15 minutes; the handover itself remains pending.'));
+                return $this->recovery($request, __('This review has expired or is unavailable'),
+                    __('Open the latest handover email, or go to My handovers and start the review again. Reviews started there expire after 15 minutes, but the handover stays pending.'));
             }
         }
 

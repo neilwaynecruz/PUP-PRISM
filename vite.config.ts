@@ -53,16 +53,33 @@ export default defineConfig({
                 codeSplitting: {
                     groups: [
                         {
+                            name: 'vue-core',
+                            test: /node_modules[\\/](vue|@vue|@inertiajs)[\\/]/,
+                            priority: 30,
+                        },
+                        {
                             name: 'fullcalendar',
-                            test: /node_modules[\\/]@fullcalendar/,
+                            test: /node_modules[\\/]@fullcalendar[\\/]/,
+                            includeDependenciesRecursively: false,
+                            priority: 20,
                         },
                         {
                             name: 'chartjs',
-                            test: /node_modules[\\/]chart\.js/,
+                            test: /node_modules[\\/]chart\.js[\\/]/,
+                            includeDependenciesRecursively: false,
+                            priority: 20,
                         },
                         {
                             name: 'reka-ui',
-                            test: /node_modules[\\/]reka-ui/,
+                            test: /node_modules[\\/]reka-ui[\\/]/,
+                            includeDependenciesRecursively: false,
+                            priority: 20,
+                        },
+                        {
+                            name: 'realtime',
+                            test: /node_modules[\\/](@laravel[\\/]echo-vue|laravel-echo|pusher-js)[\\/]/,
+                            includeDependenciesRecursively: false,
+                            priority: 20,
                         },
                     ],
                 },

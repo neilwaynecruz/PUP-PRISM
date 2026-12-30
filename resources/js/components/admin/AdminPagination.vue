@@ -21,21 +21,26 @@ defineProps<{
                 variant="ghost"
                 size="sm"
                 as-child
-                class="min-h-11 min-w-11 rounded-lg px-3 text-xs transition-colors sm:min-h-8 sm:min-w-8"
+                class="min-h-11 min-w-11 rounded-lg px-3 text-xs font-medium tabular-nums transition-colors sm:min-h-8 sm:min-w-8"
                 :class="
                     link.active
-                        ? 'bg-primary/12 text-primary shadow-xs hover:bg-primary/15'
-                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                        ? 'bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 hover:text-primary-foreground'
+                        : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground'
                 "
             >
-                <Link :href="link.url" preserve-scroll preserve-state>
+                <Link
+                    :href="link.url"
+                    :aria-current="link.active ? 'page' : undefined"
+                    preserve-scroll
+                    preserve-state
+                >
                     <span v-html="link.label" />
                 </Link>
             </Button>
             <span
                 v-else
                 aria-disabled="true"
-                class="pointer-events-none inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-xs text-muted-foreground/50 select-none sm:min-h-8 sm:min-w-8"
+                class="pointer-events-none inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-3 text-xs text-muted-foreground tabular-nums select-none sm:min-h-8 sm:min-w-8"
                 v-html="link.label"
             />
         </template>

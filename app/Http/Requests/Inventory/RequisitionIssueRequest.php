@@ -53,7 +53,7 @@ class RequisitionIssueRequest extends FormRequest
                     $line = $lineMap->get((int) ($linePayload['id'] ?? 0));
 
                     if (! $line) {
-                        $validator->errors()->add("lines.{$index}.id", __('The selected requisition line is invalid.'));
+                        $validator->errors()->add("lines.{$index}.id", __('The selected item is not part of this request.'));
 
                         continue;
                     }
@@ -63,7 +63,7 @@ class RequisitionIssueRequest extends FormRequest
                     if ($qtyToIssue > $line->remainingQuantity()) {
                         $validator->errors()->add(
                             "lines.{$index}.qty_to_issue",
-                            __('The issue quantity may not exceed the remaining quantity for this line.'),
+                            __('You cannot release more than the remaining quantity for this item.'),
                         );
                     }
 
@@ -75,7 +75,7 @@ class RequisitionIssueRequest extends FormRequest
                 if (! $hasIssueQuantity && ! $this->boolean('mark_as_backordered')) {
                     $validator->errors()->add(
                         'lines',
-                        __('Enter at least one issue quantity or mark the requisition as backordered.'),
+                        __('Enter a quantity to release for at least one item, or mark the request as waiting for stock.'),
                     );
                 }
             },

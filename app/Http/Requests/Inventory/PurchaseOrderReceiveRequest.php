@@ -68,7 +68,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
             if (! $purchaseOrderLine) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.purchase_order_line_id" => __('This line does not belong to the selected purchase order.'),
+                    "lines.{$index}.purchase_order_line_id" => __('This item is not part of the selected purchase order.'),
                 ]);
             }
 
@@ -76,7 +76,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
             if ($remainingQty < 1) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.qty_received" => __('This line has already been fully received.'),
+                    "lines.{$index}.qty_received" => __('This item has already been received in full.'),
                 ]);
             }
 
@@ -87,7 +87,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
                 if ($qtyReceived === null || $qtyReceived < 1) {
                     throw ValidationException::withMessages([
-                        "lines.{$index}.qty_received" => __('Quantity is required for consumable line items.'),
+                        "lines.{$index}.qty_received" => __('Enter a quantity for supplies.'),
                     ]);
                 }
 
@@ -115,13 +115,13 @@ class PurchaseOrderReceiveRequest extends FormRequest
 
             if (empty($tagCodes)) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.tag_codes" => __('At least one asset tag code is required for asset line items.'),
+                    "lines.{$index}.tag_codes" => __('Enter at least one asset tag.'),
                 ]);
             }
 
             if (count($tagCodes) > $remainingQty) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.tag_codes" => __('Only :remaining can still be received. Enter one tag per asset.', ['remaining' => $remainingQty]),
+                    "lines.{$index}.tag_codes" => __('Only :remaining can still be received. Enter one asset tag per asset.', ['remaining' => $remainingQty]),
                 ]);
             }
 
@@ -130,7 +130,7 @@ class PurchaseOrderReceiveRequest extends FormRequest
                 && (int) $line['qty_received'] !== count($tagCodes)
             ) {
                 throw ValidationException::withMessages([
-                    "lines.{$index}.qty_received" => __('Asset receipt quantity must match the number of tag codes.'),
+                    "lines.{$index}.qty_received" => __('The quantity received must match the number of asset tags.'),
                 ]);
             }
 

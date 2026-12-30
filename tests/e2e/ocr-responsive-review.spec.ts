@@ -63,19 +63,21 @@ test('receiving serial review fits phone tablet and desktop', async ({
     await page.getByTestId('receiving-sku-input').fill('AST-E2E-001');
     await page.getByTestId('receiving-tag-codes-input').fill('OCR-VISUAL-TAG');
     await page
-        .getByRole('button', { name: 'Read serial number', exact: true })
+        .getByRole('button', { name: 'Scan serial number', exact: true })
         .click();
     await inspectDialog(
         page,
-        page.getByRole('dialog', { name: 'Read serial for OCR-VISUAL-TAG' }),
+        page.getByRole('dialog', {
+            name: 'Scan serial number for OCR-VISUAL-TAG',
+        }),
         info,
     );
     await page.keyboard.press('Escape');
     await expect(
-        page.getByRole('button', { name: 'Read serial number', exact: true }),
+        page.getByRole('button', { name: 'Scan serial number', exact: true }),
     ).toBeFocused();
     await expect(
-        page.getByLabel('Manufacturer serial for OCR-VISUAL-TAG', {
+        page.getByLabel('Serial number for OCR-VISUAL-TAG (optional)', {
             exact: true,
         }),
     ).toHaveValue('');
@@ -87,11 +89,11 @@ test('handover review fits phone tablet and desktop', async ({
 }, info) => {
     await page.goto('/inventory/handover');
     await page
-        .getByRole('button', { name: 'Find asset from label', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
     await inspectDialog(
         page,
-        page.getByRole('dialog', { name: 'Find handover asset from label' }),
+        page.getByRole('dialog', { name: 'Scan text from label' }),
         info,
     );
 });
@@ -109,19 +111,19 @@ test('physical-count review fits phone tablet and desktop', async ({
     await page.locator('#count-assigned').selectOption(assignee!);
     await page.getByRole('checkbox').filter({ visible: true }).first().check();
     await page
-        .getByRole('button', { name: 'Create Count Session', exact: true })
+        .getByRole('button', { name: 'Start count', exact: true })
         .click();
     await expect(page).toHaveURL(/\/inventory\/counts\/\d+$/);
     await page
         .getByRole('button', {
-            name: 'Find count item from label',
+            name: 'Scan text from label',
             exact: true,
         })
         .click();
     await inspectDialog(
         page,
         page.getByRole('dialog', {
-            name: 'Find count item from label',
+            name: 'Scan text from label',
             exact: true,
         }),
         info,
@@ -133,19 +135,19 @@ test('procurement review fits phone tablet and desktop with scrollable actions',
 }, info) => {
     await page.goto('/inventory/purchase-orders/create');
     await page
-        .getByRole('button', { name: 'Read procurement document', exact: true })
+        .getByRole('button', { name: 'Scan text from document', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Review procurement document',
+        name: 'Review scanned document',
     });
     await dialog.locator('#ocr-reference').fill('REVIEW-ONLY');
     await inspectDialog(page, dialog, info);
     await dialog
-        .getByRole('button', { name: 'Review draft matches', exact: true })
+        .getByRole('button', { name: 'Find matches', exact: true })
         .scrollIntoViewIfNeeded();
     await expect(
         dialog.getByRole('button', {
-            name: 'Review draft matches',
+            name: 'Find matches',
             exact: true,
         }),
     ).toBeEnabled();

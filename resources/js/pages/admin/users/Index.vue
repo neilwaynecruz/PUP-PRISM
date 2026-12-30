@@ -70,9 +70,6 @@ const departmentId = ref(
 );
 const showRoleGuide = ref(false);
 
-const selectClass =
-    'h-10 rounded-lg border border-input bg-background px-3 text-sm text-foreground shadow-xs transition-colors focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/20';
-
 const hasFilters = computed(() =>
     Boolean(search.value || role.value || active.value || departmentId.value),
 );
@@ -125,49 +122,41 @@ function formatProvisionedAt(value: string | null): string {
 const roleBadgeClass: Record<string, string> = {
     Admin: 'border-primary/25 bg-primary/10 text-primary',
     'Supply Head':
-        'border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+        'border-status-warning/30 bg-status-warning/10 text-status-warning',
     'Property Custodian':
-        'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        'border-status-info/25 bg-status-info/10 text-status-info',
 };
 </script>
 
 <template>
     <Head title="Users" />
 
-    <div class="mx-auto flex w-full max-w-400 flex-col gap-5 p-4 sm:p-6 lg:p-8">
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-        >
+    <div class="prism-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
                 title="Users"
-                description="Create accounts, assign roles and positions, and control who can sign in."
+                description="Add user accounts, assign roles and positions, and manage who can sign in."
             />
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="prism-actions">
                 <Button
                     variant="outline"
-                    size="sm"
-                    class="rounded-lg"
                     :aria-expanded="showRoleGuide"
                     aria-controls="role-guide"
                     @click="showRoleGuide = !showRoleGuide"
                 >
-                    <ShieldCheck class="mr-1.5 h-4 w-4" />
+                    <ShieldCheck aria-hidden="true" class="size-4" />
                     What can each role do?
                     <ChevronDown
-                        class="ml-1 h-3.5 w-3.5 transition-transform"
+                        aria-hidden="true"
+                        class="size-4 transition-transform"
                         :class="{ 'rotate-180': showRoleGuide }"
                     />
                 </Button>
-                <Button
-                    v-if="can.create"
-                    as-child
-                    size="sm"
-                    class="rounded-lg shadow-sm"
-                >
+                <Button v-if="can.create" as-child>
                     <Link :href="usersCreate()">
-                        <Plus class="mr-1.5 h-4 w-4" />New user
+                        <Plus aria-hidden="true" class="size-4" />Add user
                     </Link>
                 </Button>
             </div>
@@ -176,23 +165,23 @@ const roleBadgeClass: Record<string, string> = {
         <div
             v-if="showRoleGuide"
             id="role-guide"
-            class="grid gap-3 md:grid-cols-3"
+            class="grid grid-cols-1 gap-4 lg:grid-cols-3"
         >
             <div
                 v-for="(description, roleName) in roleDescriptions"
                 :key="roleName"
-                class="rounded-xl border border-border/60 bg-card p-4 shadow-xs"
+                class="prism-panel prism-panel-body"
             >
                 <span
-                    class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                    :class="roleBadgeClass[roleName] ?? ''"
+                    class="prism-pill"
+                    :class="roleBadgeClass[roleName] ?? 'border-border'"
                     >{{ roleName }}</span
                 >
-                <p class="mt-2 text-sm font-medium">
+                <p class="mt-3 text-sm font-medium">
                     {{ description.summary }}
                 </p>
                 <ul
-                    class="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-muted-foreground"
+                    class="mt-2 list-disc space-y-1 pl-4 text-sm text-muted-foreground"
                 >
                     <li v-for="ability in description.abilities" :key="ability">
                         {{ ability }}
@@ -201,17 +190,19 @@ const roleBadgeClass: Record<string, string> = {
             </div>
         </div>
 
-        <div
-            class="grid gap-3 rounded-xl border border-border/60 bg-card/70 p-3 shadow-xs sm:grid-cols-2 sm:p-4 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]"
-        >
+        <div class="prism-panel prism-toolbar p-4">
             <Input
                 v-model="search"
                 type="search"
                 aria-label="Search users"
-                placeholder="Search name, email, or role"
-                class="h-10 rounded-lg shadow-xs sm:col-span-2 lg:col-span-1"
+                placeholder="Search by name, email, or role"
+                class="sm:min-w-60 sm:flex-[2_1_16rem]"
             />
-            <select v-model="role" aria-label="Role" :class="selectClass">
+            <select
+                v-model="role"
+                aria-label="Role"
+                class="prism-field sm:w-auto sm:min-w-40 sm:flex-1"
+            >
                 <option value="">All roles</option>
                 <option
                     v-for="roleOption in roles"
@@ -224,7 +215,7 @@ const roleBadgeClass: Record<string, string> = {
             <select
                 v-model="departmentId"
                 aria-label="Department"
-                :class="selectClass"
+                class="prism-field sm:w-auto sm:min-w-40 sm:flex-1"
             >
                 <option value="">All departments</option>
                 <option
@@ -235,68 +226,73 @@ const roleBadgeClass: Record<string, string> = {
                     {{ department.name }}
                 </option>
             </select>
-            <select v-model="active" aria-label="Status" :class="selectClass">
+            <select
+                v-model="active"
+                aria-label="Status"
+                class="prism-field sm:w-auto sm:min-w-36 sm:flex-1"
+            >
                 <option value="">All statuses</option>
                 <option value="1">Active</option>
                 <option value="0">Inactive</option>
             </select>
-            <Button
-                v-if="hasFilters"
-                variant="ghost"
-                class="h-10"
-                @click="clearFilters"
-            >
-                Clear
+            <Button v-if="hasFilters" variant="ghost" @click="clearFilters">
+                Clear filters
             </Button>
         </div>
 
         <section
-            class="grid gap-3 md:hidden"
-            aria-label="User records"
+            class="grid grid-cols-1 gap-4 sm:grid-cols-2 md:hidden"
+            aria-label="Users"
             data-testid="users-mobile-list"
         >
             <div
                 v-if="users.data.length === 0"
-                class="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground"
+                class="rounded-xl border border-dashed border-border bg-card px-4 py-10 text-center sm:col-span-2"
             >
-                {{
-                    hasFilters
-                        ? 'No users match these filters.'
-                        : 'No users yet.'
-                }}
+                <p class="prism-section-title">
+                    {{ hasFilters ? 'No matching users' : 'No users yet' }}
+                </p>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{
+                        hasFilters
+                            ? 'Try a different search or clear your filters.'
+                            : 'Add a user to give them access to PRISM.'
+                    }}
+                </p>
             </div>
 
             <article
                 v-for="user in users.data"
                 :key="user.id"
-                class="rounded-xl border border-border/70 bg-card p-4 shadow-xs"
-                :class="{ 'opacity-75': !user.is_active }"
+                class="prism-panel flex flex-col p-4"
+                :class="{ 'bg-muted/40': !user.is_active }"
             >
                 <div class="flex min-w-0 items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h2 class="truncate text-sm font-semibold">
+                        <h2 class="font-semibold wrap-break-word">
                             {{ user.name }}
                         </h2>
                         <p
-                            class="mt-0.5 text-xs break-all text-muted-foreground"
+                            class="mt-0.5 text-sm break-all text-muted-foreground"
                         >
                             {{ user.email }}
                         </p>
                     </div>
-                    <AdminStatusBadge
-                        class="shrink-0"
-                        :active="user.is_active"
-                    />
+                    <AdminStatusBadge :active="user.is_active" />
                 </div>
 
-                <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                <dl
+                    class="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm"
+                >
                     <div class="min-w-0">
-                        <dt class="text-muted-foreground">Role</dt>
+                        <dt class="text-xs text-muted-foreground">Role</dt>
                         <dd class="mt-1">
                             <span
                                 v-if="user.role"
-                                class="inline-flex max-w-full rounded-full border px-2.5 py-1 font-semibold whitespace-normal"
-                                :class="roleBadgeClass[user.role] ?? ''"
+                                class="prism-pill"
+                                :class="
+                                    roleBadgeClass[user.role] ?? 'border-border'
+                                "
                             >
                                 {{ user.role }}
                             </span>
@@ -304,91 +300,103 @@ const roleBadgeClass: Record<string, string> = {
                         </dd>
                     </div>
                     <div class="min-w-0">
-                        <dt class="text-muted-foreground">Created</dt>
-                        <dd class="mt-1 font-medium">
+                        <dt class="text-xs text-muted-foreground">
+                            Date created
+                        </dt>
+                        <dd class="mt-1 font-medium tabular-nums">
                             {{ formatProvisionedAt(user.invited_at) }}
                         </dd>
                     </div>
                     <div class="col-span-2 min-w-0">
-                        <dt class="text-muted-foreground">Position</dt>
-                        <dd class="mt-1 font-medium break-words">
-                            {{ user.position ?? 'No assigned position' }}
+                        <dt class="text-xs text-muted-foreground">Position</dt>
+                        <dd class="mt-1 font-medium wrap-break-word">
+                            {{ user.position ?? 'No position' }}
                         </dd>
                     </div>
                 </dl>
 
-                <Button
-                    variant="outline"
-                    class="mt-4 min-h-11 w-full rounded-lg font-semibold"
-                    as-child
-                >
-                    <Link
-                        :href="usersEdit(user.id)"
-                        :aria-label="`Edit ${user.name}`"
-                    >
-                        Edit user
-                    </Link>
-                </Button>
+                <div class="mt-auto pt-4">
+                    <Button variant="outline" class="w-full" as-child>
+                        <Link
+                            :href="usersEdit(user.id)"
+                            :aria-label="`Edit ${user.name}`"
+                        >
+                            Edit
+                        </Link>
+                    </Button>
+                </div>
             </article>
         </section>
 
-        <div class="hidden md:block">
-            <AdminTableShell min-width="860px">
+        <div class="hidden min-w-0 md:block">
+            <AdminTableShell min-width="960px">
                 <colgroup>
-                    <col class="w-[30%]" />
-                    <col class="w-[16%]" />
-                    <col class="w-[28%]" />
-                    <col class="w-[11%]" />
+                    <col class="w-[26%]" />
+                    <col class="w-[19%]" />
+                    <col class="w-[20%]" />
+                    <col class="w-[13%]" />
+                    <col class="w-[13%]" />
                     <col class="w-[9%]" />
-                    <col class="w-[6%]" />
                 </colgroup>
-                <thead
-                    class="border-b border-border/80 bg-muted/55 text-left text-xs tracking-wider text-muted-foreground uppercase"
-                >
-                    <tr class="[&>th]:px-5 [&>th]:py-3.5 [&>th]:font-bold">
+                <thead class="border-b border-border text-left">
+                    <tr class="[&>th]:px-4 [&>th]:py-3">
                         <th>User</th>
                         <th>Role</th>
                         <th>Position</th>
-                        <th>Created</th>
+                        <th>Date created</th>
                         <th>Status</th>
                         <th class="text-right">
                             <span class="sr-only">Actions</span>
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-border/60">
+                <tbody class="divide-y divide-border">
                     <tr v-if="users.data.length === 0">
-                        <td
-                            colspan="6"
-                            class="px-5 py-10 text-center text-sm text-muted-foreground"
-                        >
-                            {{
-                                hasFilters
-                                    ? 'No users match these filters.'
-                                    : 'No users yet.'
-                            }}
+                        <td colspan="6" class="px-4 py-10 text-center">
+                            <p class="prism-section-title">
+                                {{
+                                    hasFilters
+                                        ? 'No matching users'
+                                        : 'No users yet'
+                                }}
+                            </p>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                {{
+                                    hasFilters
+                                        ? 'Try a different search or clear your filters.'
+                                        : 'Add a user to give them access to PRISM.'
+                                }}
+                            </p>
                         </td>
                     </tr>
 
                     <tr
                         v-for="user in users.data"
                         :key="user.id"
-                        class="transition-colors hover:bg-primary/[0.035] dark:hover:bg-primary/6 [&>td]:px-5 [&>td]:py-3.5 [&>td]:align-middle"
-                        :class="{ 'opacity-75': !user.is_active }"
+                        class="[&>td]:px-4 [&>td]:py-3 [&>td]:align-middle"
+                        :class="{ 'bg-muted/40': !user.is_active }"
                     >
                         <td>
-                            <div class="truncate font-medium">
+                            <div
+                                class="truncate font-medium"
+                                :title="user.name"
+                            >
                                 {{ user.name }}
                             </div>
-                            <div class="truncate text-xs text-muted-foreground">
+                            <div
+                                class="truncate text-xs text-muted-foreground"
+                                :title="user.email"
+                            >
                                 {{ user.email }}
                             </div>
                         </td>
                         <td>
                             <span
                                 v-if="user.role"
-                                class="inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
-                                :class="roleBadgeClass[user.role] ?? ''"
+                                class="prism-pill"
+                                :class="
+                                    roleBadgeClass[user.role] ?? 'border-border'
+                                "
                                 >{{ user.role }}</span
                             >
                             <span v-else class="text-muted-foreground">—</span>
@@ -397,9 +405,11 @@ const roleBadgeClass: Record<string, string> = {
                             class="truncate text-muted-foreground"
                             :title="user.position ?? undefined"
                         >
-                            {{ user.position ?? 'No assigned position' }}
+                            {{ user.position ?? 'No position' }}
                         </td>
-                        <td class="text-xs text-muted-foreground">
+                        <td
+                            class="text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                        >
                             {{ formatProvisionedAt(user.invited_at) }}
                         </td>
                         <td>
@@ -409,7 +419,7 @@ const roleBadgeClass: Record<string, string> = {
                             <Button
                                 variant="ghost"
                                 size="sm"
-                                class="h-8 rounded-lg px-3 text-xs font-semibold text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                                class="text-primary hover:bg-primary/10 hover:text-primary"
                                 as-child
                             >
                                 <Link

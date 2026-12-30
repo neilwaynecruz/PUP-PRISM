@@ -31,8 +31,8 @@
         'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
         monospace;
     --font-display:
-        'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+        'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia,
+        'Times New Roman', serif;
 
     --radius-lg: var(--radius);
     --radius-md: calc(var(--radius) - 2px);
@@ -50,8 +50,10 @@
     --color-popover-foreground: var(--popover-foreground);
 
     --color-primary: var(--primary);
+    --color-primary-deep: var(--primary-deep);
     --color-primary-foreground: var(--primary-foreground);
     --color-brand-gold: var(--brand-gold);
+    --color-brand-gold-soft: var(--brand-gold-soft);
     --color-brand-gold-foreground: var(--brand-gold-foreground);
 
     --color-secondary: var(--secondary);
@@ -94,6 +96,10 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+
+    --shadow-card: var(--prism-shadow-card);
+    --shadow-card-hover: var(--prism-shadow-card-hover);
+    --shadow-elevated: var(--prism-shadow-elevated);
 
     --animate-spin-slow: spin 8s linear infinite;
 }
@@ -180,8 +186,58 @@
             'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco,
             Consolas, monospace;
         --font-display:
-            'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
-            'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+            'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia,
+            'Times New Roman', serif;
+    }
+
+    .prism-canvas {
+        background-color: var(--background);
+    }
+
+    .prism-surface {
+        background-color: var(--card);
+        box-shadow: var(--prism-shadow-card);
+    }
+
+    .prism-surface-interactive {
+        background-color: var(--card);
+        box-shadow: var(--prism-shadow-card);
+        transition:
+            border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+            background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+            box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .prism-surface-interactive:hover {
+        box-shadow: var(--prism-shadow-card-hover);
+    }
+
+    .prism-enter {
+        animation: prism-fade-up 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .prism-stagger-1 {
+        animation-delay: 40ms;
+    }
+
+    .prism-stagger-2 {
+        animation-delay: 80ms;
+    }
+
+    .prism-stagger-3 {
+        animation-delay: 120ms;
+    }
+
+    .prism-stagger-4 {
+        animation-delay: 160ms;
+    }
+
+    .prism-stagger-5 {
+        animation-delay: 200ms;
+    }
+
+    .prism-stagger-6 {
+        animation-delay: 240ms;
     }
 
     .scrollbar-thin {
@@ -204,97 +260,125 @@
 }
 
 :root {
-    --background: #fbf8f7;
-    --foreground: #23171b;
+    --background: #f4efe8;
+    --foreground: #1c1716;
     --calendar-picker-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.85' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4'/%3E%3Cpath d='M16 2v4'/%3E%3Crect x='3.5' y='4.5' width='17' height='16.5' rx='2.25'/%3E%3Cpath d='M3.5 10h17'/%3E%3C/svg%3E");
-    --card: #fffdfc;
-    --card-foreground: #23171b;
-    --popover: #fffdfc;
-    --popover-foreground: #23171b;
-    --primary: #7a1538;
-    --primary-foreground: #ffffff;
-    --brand-gold: #9a6b00;
-    --brand-gold-foreground: #ffffff;
-    --secondary: #f4efed;
-    --secondary-foreground: #2d1d22;
-    --muted: #f4efed;
-    --muted-foreground: #6f5d63;
-    --accent: #f8edcf;
-    --accent-foreground: #4a2d00;
-    --destructive: #b42318;
-    --destructive-foreground: #ffffff;
-    --border: #e4d8dc;
-    --input: #d5c5ca;
-    --ring: #7a1538;
-    --surface-elevated: #ffffff;
-    --input-background: #fffdfc;
-    --table-border: #eadfe3;
-    --control-disabled: #ede6e8;
-    --status-success: #15803d;
-    --status-warning: #b45309;
-    --status-danger: #b42318;
-    --status-info: #0369a1;
-    --chart-1: #7a1538;
-    --chart-2: #0f766e;
-    --chart-3: #9a6b00;
-    --chart-4: #2563eb;
-    --chart-5: #7c3aed;
+    --card: #fbf9f5;
+    --card-foreground: #1c1716;
+    --popover: #fbf9f5;
+    --popover-foreground: #1c1716;
+    --primary: #6f142f;
+    --primary-deep: #530d22;
+    --primary-foreground: #faf7f2;
+    --brand-gold: #865913;
+    --brand-gold-soft: #d6b166;
+    --brand-gold-foreground: #faf7f2;
+    --secondary: #eae3d8;
+    --secondary-foreground: #261e1c;
+    --muted: #ece5db;
+    --muted-foreground: #5f5550;
+    --accent: #efe7d8;
+    --accent-foreground: #3b280e;
+    --destructive: #a62621;
+    --destructive-foreground: #faf7f2;
+    --border: #ddd4c7;
+    --input: #cfc3b3;
+    --ring: #6f142f;
+    --surface-elevated: #fdfbf8;
+    --input-background: #fdfbf8;
+    --table-border: #e4dcd0;
+    --control-disabled: #e6dfd5;
+    --status-success: #1f6b47;
+    --status-warning: #9a5b13;
+    --status-danger: #a62621;
+    --status-info: #1f5c87;
+    --chart-1: #6f142f;
+    --chart-2: #246a5c;
+    --chart-3: #9a6919;
+    --chart-4: #2d5a8c;
+    --chart-5: #5e4c7c;
     --radius: 0.625rem; /* 10px */
-    --sidebar-background: #fffdfc;
-    --sidebar-foreground: #23171b;
-    --sidebar-primary: #7a1538;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f8edcf;
-    --sidebar-accent-foreground: #4a2d00;
-    --sidebar-border: #e4d8dc;
-    --sidebar-ring: #7a1538;
-    --sidebar: #fffdfc;
+    --prism-card-space: 1rem;
+    --prism-menu-item: 2.75rem;
+    --prism-shadow-card: 0 1px 2px rgb(28 23 22 / 0.04);
+    --prism-shadow-card-hover:
+        0 4px 12px -4px rgb(28 23 22 / 0.08), 0 1px 2px rgb(28 23 22 / 0.04);
+    --prism-shadow-elevated:
+        0 12px 32px -12px rgb(28 23 22 / 0.14),
+        0 2px 6px -2px rgb(28 23 22 / 0.06);
+    --prism-shadow-primary-btn:
+        0 1px 2px rgb(28 23 22 / 0.14), inset 0 1px 0 rgb(250 247 242 / 0.12);
+    --sidebar-background: #efeae2;
+    --sidebar-foreground: #1c1716;
+    --sidebar-primary: #6f142f;
+    --sidebar-primary-foreground: #faf7f2;
+    --sidebar-accent: #e5ddd0;
+    --sidebar-accent-foreground: #1c1716;
+    --sidebar-border: #dbd1c3;
+    --sidebar-ring: #6f142f;
+    --sidebar: #efeae2;
+}
+
+@media (min-width: 640px) {
+    :root {
+        --prism-card-space: 1.5rem;
+        --prism-menu-item: 0px;
+    }
 }
 
 .dark {
-    --background: #140f11;
-    --foreground: #f9f2f4;
-    --card: #21181c;
-    --card-foreground: #f9f2f4;
-    --popover: #21181c;
-    --popover-foreground: #f9f2f4;
-    --primary: #d26a84;
-    --primary-foreground: #1a0e12;
-    --brand-gold: #e4b94f;
-    --brand-gold-foreground: #211600;
-    --secondary: #2c2226;
-    --secondary-foreground: #f7eff1;
-    --muted: #2c2226;
-    --muted-foreground: #b7a5ab;
-    --accent: #3a2c19;
-    --accent-foreground: #f6d77c;
-    --destructive: #f87171;
-    --destructive-foreground: #2b0a0a;
-    --border: #49363d;
-    --input: #5a414a;
-    --ring: #e08aa0;
-    --surface-elevated: #2a1f24;
-    --input-background: #1b1316;
-    --table-border: #3d2c32;
-    --control-disabled: #261d20;
-    --status-success: #4ade80;
-    --status-warning: #fbbf24;
-    --status-danger: #f87171;
-    --status-info: #38bdf8;
-    --chart-1: #e08aa0;
-    --chart-2: #5eead4;
-    --chart-3: #f6c453;
-    --chart-4: #60a5fa;
-    --chart-5: #c4b5fd;
-    --sidebar-background: #100c0e;
-    --sidebar-foreground: #e9dfe2;
-    --sidebar-primary: #d26a84;
-    --sidebar-primary-foreground: #1a0e12;
-    --sidebar-accent: #3a2c19;
-    --sidebar-accent-foreground: #f6d77c;
-    --sidebar-border: #49363d;
-    --sidebar-ring: #e08aa0;
-    --sidebar: #100c0e;
+    --background: #141110;
+    --foreground: #f1ebe2;
+    --card: #1c1817;
+    --card-foreground: #f1ebe2;
+    --popover: #231e1c;
+    --popover-foreground: #f1ebe2;
+    --primary: #d88997;
+    --primary-deep: #b86675;
+    --primary-foreground: #191213;
+    --brand-gold: #d6ae5a;
+    --brand-gold-soft: #e2c27a;
+    --brand-gold-foreground: #1c1508;
+    --secondary: #26211f;
+    --secondary-foreground: #efe8df;
+    --muted: #26211f;
+    --muted-foreground: #a99e95;
+    --accent: #2f271d;
+    --accent-foreground: #ebd096;
+    --destructive: #e06c65;
+    --destructive-foreground: #220b0a;
+    --border: #332c29;
+    --input: #453c38;
+    --ring: #d88997;
+    --surface-elevated: #231e1c;
+    --input-background: #171413;
+    --table-border: #2c2623;
+    --control-disabled: #221d1c;
+    --status-success: #5cb88a;
+    --status-warning: #d9a74a;
+    --status-danger: #e06c65;
+    --status-info: #6ca4cc;
+    --chart-1: #c96f80;
+    --chart-2: #5ca89a;
+    --chart-3: #d6ae5a;
+    --chart-4: #6d96c4;
+    --chart-5: #9d8ec4;
+    --prism-shadow-card: 0 1px 2px rgb(0 0 0 / 0.24);
+    --prism-shadow-card-hover:
+        0 6px 16px -6px rgb(0 0 0 / 0.4), 0 1px 2px rgb(0 0 0 / 0.28);
+    --prism-shadow-elevated:
+        0 16px 36px -14px rgb(0 0 0 / 0.56), 0 2px 8px -2px rgb(0 0 0 / 0.34);
+    --prism-shadow-primary-btn:
+        0 1px 2px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(250 247 242 / 0.1);
+    --sidebar-background: #100e0d;
+    --sidebar-foreground: #e8e1d7;
+    --sidebar-primary: #d88997;
+    --sidebar-primary-foreground: #191213;
+    --sidebar-accent: #27211f;
+    --sidebar-accent-foreground: #f1ebe2;
+    --sidebar-border: #2c2623;
+    --sidebar-ring: #d88997;
+    --sidebar: #100e0d;
 }
 
 @layer base {
@@ -309,8 +393,73 @@
     * {
         @apply border-border outline-ring/50;
     }
+
+    html {
+        font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+        font-optical-sizing: auto;
+        -webkit-tap-highlight-color: transparent;
+    }
+
     body {
         @apply bg-background text-foreground;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
+
+    button:not(:disabled),
+    a[href],
+    [role='button']:not([aria-disabled='true']),
+    summary {
+        touch-action: manipulation;
+    }
+
+    table,
+    input[type='number'],
+    time {
+        font-variant-numeric: tabular-nums;
+    }
+
+    input:not([type='checkbox'], [type='radio']),
+    textarea {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    @supports (-webkit-touch-callout: none) {
+        input:is([type='date'], [type='datetime-local'], [type='time']) {
+            -webkit-appearance: none;
+            appearance: none;
+        }
+    }
+
+    input::-webkit-date-and-time-value {
+        text-align: left;
+    }
+
+    p,
+    dd,
+    li {
+        overflow-wrap: break-word;
+    }
+
+    @media (max-width: 639.98px) {
+        input:not(
+            .sr-only,
+            [aria-hidden='true'],
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='hidden'],
+            [type='color'],
+            [data-input-otp]
+        ),
+        select {
+            min-height: 2.75rem;
+        }
     }
 
     ::selection {
@@ -399,6 +548,115 @@
     }
 }
 
+@keyframes prism-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes prism-orbit-slow {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes prism-orbit-reverse {
+    from {
+        transform: rotate(360deg);
+    }
+    to {
+        transform: rotate(0deg);
+    }
+}
+
+@keyframes prism-float-slow {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -8px, 0);
+    }
+}
+
+@keyframes prism-float-alt {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    50% {
+        transform: translate3d(0, 9px, 0) rotate(6deg);
+    }
+}
+
+@keyframes prism-spin-settle {
+    0% {
+        transform: scale(1) rotate(0deg);
+    }
+    45% {
+        transform: scale(1.08) rotate(190deg);
+    }
+    100% {
+        transform: scale(1) rotate(360deg);
+    }
+}
+
+.prism-orbit-ring {
+    animation: prism-orbit-slow 34s linear infinite;
+}
+
+.prism-orbit-ring-reverse {
+    animation: prism-orbit-reverse 24s linear infinite;
+}
+
+.prism-float-watermark {
+    animation: prism-float-slow 6.5s ease-in-out infinite;
+}
+
+.prism-float-alt {
+    animation: prism-float-alt 8.5s ease-in-out infinite;
+}
+
+.prism-spin-once {
+    animation: prism-spin-settle 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.prism-deck-enter-active,
+.prism-deck-leave-active {
+    transition:
+        opacity 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.prism-deck-enter-from {
+    opacity: 0;
+    transform: translateY(5px);
+    filter: blur(2px);
+}
+
+.prism-deck-leave-to {
+    opacity: 0;
+    transform: translateY(-4px);
+    filter: blur(2px);
+}
+
+.prism-feature-card {
+    background-image: radial-gradient(
+        180px circle at var(--card-x, 50%) var(--card-y, 0%),
+        rgba(239, 208, 125, 0.16),
+        transparent 72%
+    );
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -408,138 +666,116 @@
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
+
+    .prism-surface-interactive:hover {
+        transform: none !important;
+    }
 }
 
+/* Shared page rhythm. Lives in the components layer so utilities can adjust it. */
 @layer components {
-    .fc {
-        --fc-border-color: color-mix(
-            in srgb,
-            var(--color-border) 80%,
-            transparent
-        );
-        --fc-button-bg-color: var(--color-primary);
-        --fc-button-border-color: var(--color-primary);
-        --fc-button-hover-bg-color: color-mix(
-            in srgb,
-            var(--color-primary) 90%,
-            white
-        );
-        --fc-button-hover-border-color: color-mix(
-            in srgb,
-            var(--color-primary) 90%,
-            white
-        );
-        --fc-button-active-bg-color: color-mix(
-            in srgb,
-            var(--color-primary) 85%,
-            black
-        );
-        --fc-button-active-border-color: color-mix(
-            in srgb,
-            var(--color-primary) 85%,
-            black
-        );
-        --fc-page-bg-color: transparent;
-        --fc-neutral-bg-color: color-mix(
-            in srgb,
-            var(--color-muted) 50%,
-            transparent
-        );
-        --fc-list-event-hover-bg-color: color-mix(
-            in srgb,
-            var(--color-accent) 60%,
-            transparent
-        );
-        --fc-event-bg-color: var(--color-primary);
-        --fc-event-border-color: var(--color-primary);
-        --fc-event-text-color: var(--color-primary-foreground);
-        --fc-today-bg-color: color-mix(
-            in srgb,
-            var(--color-primary) 8%,
-            transparent
-        );
+    .prism-page {
+        @apply mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-5 p-3 sm:gap-6 sm:p-6 lg:p-8;
     }
 
-    .dark .fc {
-        --fc-today-bg-color: color-mix(
-            in srgb,
-            var(--color-primary) 12%,
-            transparent
-        );
+    .prism-page-header {
+        @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4;
     }
 
-    .fc .fc-toolbar {
-        @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between;
+    .prism-actions {
+        @apply flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center;
     }
 
-    .fc .fc-toolbar-title {
-        @apply text-base font-semibold sm:text-lg;
+    /* Short header actions share a row on phones and still fill the width. */
+    @media (max-width: 639.98px) {
+        .prism-page-header > .prism-actions {
+            flex-direction: row;
+            flex-wrap: wrap;
+        }
+
+        .prism-page-header > .prism-actions > * {
+            flex: 1 1 auto;
+        }
     }
 
-    .fc .fc-button {
-        @apply rounded-lg border-none px-3.5 py-2 text-sm font-medium shadow-none transition-colors;
+    .prism-toolbar {
+        @apply flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center;
     }
 
-    .fc .fc-button-primary:not(:disabled).fc-button-active,
-    .fc .fc-button-primary:not(:disabled):active {
-        @apply shadow-inner;
+    .prism-panel {
+        @apply min-w-0 rounded-xl border border-border bg-card text-card-foreground shadow-card;
     }
 
-    .fc .fc-daygrid-day-frame {
-        @apply min-h-28;
+    .prism-panel-body {
+        @apply p-4 sm:p-6;
     }
 
-    .fc .fc-daygrid-event {
-        @apply rounded-md px-1.5 py-0.5 text-[11px] leading-tight font-semibold tracking-wide;
+    .prism-section-title {
+        @apply text-base leading-snug font-semibold text-foreground;
     }
 
-    .fc .fc-col-header-cell-cushion,
-    .fc .fc-daygrid-day-number {
-        @apply px-2 py-2 text-xs font-medium sm:text-sm;
+    .prism-icon-box {
+        @apply flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/60 text-primary;
     }
 
-    .fc .fc-day-today {
-        @apply bg-primary/5;
+    .prism-pill {
+        @apply inline-flex w-fit shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs leading-5 font-medium whitespace-nowrap tabular-nums;
     }
 
-    .fc .fc-daygrid-day-top {
-        @apply pb-1;
+    .prism-table-scroll {
+        @apply relative w-full max-w-full min-w-0 overflow-x-auto overscroll-x-contain;
+        -webkit-overflow-scrolling: touch;
+        /* Edge shadows hint that more columns are available. */
+        background:
+            linear-gradient(to right, var(--card) 30%, transparent) left /
+                2.5rem 100% no-repeat local,
+            linear-gradient(to left, var(--card) 30%, transparent) right /
+                2.5rem 100% no-repeat local,
+            radial-gradient(
+                    farthest-side at 0 50%,
+                    color-mix(in srgb, var(--foreground) 18%, transparent),
+                    transparent
+                )
+                left / 0.75rem 100% no-repeat scroll,
+            radial-gradient(
+                    farthest-side at 100% 50%,
+                    color-mix(in srgb, var(--foreground) 18%, transparent),
+                    transparent
+                )
+                right / 0.75rem 100% no-repeat scroll;
+        scrollbar-color: color-mix(in srgb, var(--foreground) 35%, transparent)
+            transparent;
     }
 
-    .fc .fc-scrollgrid-section-header th {
+    .prism-table-scroll > table {
+        @apply w-full text-sm;
+    }
+
+    .prism-table-scroll th {
+        @apply text-xs font-semibold whitespace-nowrap text-muted-foreground;
+    }
+
+    .prism-table-scroll thead {
         @apply bg-muted/50;
     }
 
-    .fc .fc-day-other .fc-daygrid-day-top {
-        @apply opacity-40;
+    .prism-scroll-area {
+        @apply max-h-[28rem] overflow-y-auto overscroll-contain;
     }
 
-    .fc .fc-daygrid-day-number {
-        @apply text-foreground;
+    .prism-field {
+        @apply min-h-11 w-full min-w-0 rounded-lg border border-input bg-input-background px-3 py-2 text-base text-foreground shadow-2xs transition-colors outline-none placeholder:text-muted-foreground hover:border-primary/40 focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-9 md:text-sm;
     }
 
-    .fc .fc-col-header-cell-cushion {
-        @apply text-muted-foreground;
-    }
+    @media print {
+        .prism-page {
+            max-width: none;
+            padding: 0;
+        }
 
-    .fc .fc-scrollgrid {
-        @apply border-border/60;
-    }
-
-    .fc .fc-scrollgrid-section-body td,
-    .fc .fc-scrollgrid-section-header th {
-        @apply border-border/40;
-    }
-
-    .fc .fc-daygrid-day {
-        @apply transition-colors;
-    }
-
-    .fc .fc-daygrid-day:hover {
-        @apply bg-muted/40;
-    }
-
-    .fc .fc-day-today .fc-daygrid-day-number {
-        @apply font-semibold text-primary;
+        .prism-scroll-area {
+            max-height: none;
+            overflow: visible;
+        }
     }
 }

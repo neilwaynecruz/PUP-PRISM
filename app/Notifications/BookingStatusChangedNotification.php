@@ -32,41 +32,74 @@ class BookingStatusChangedNotification extends Notification implements ShouldQue
         return NotificationEventType::BookingStatusChanged->value;
     }
 
-    public function toMail(object $_notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        $status = match ($this->action) {
-            'approved' => __('approved'),
-            'rejected' => __('rejected'),
-            default => __('updated'),
+        $this->booking->loadMissing(['asset.product:id,name']);
+
+        $recipientName = isset($notifiable->name) && is_string($notifiable->name) && trim($notifiable->name) !== ''
+            ? $notifiable->name
+            : __('Requester');
+        $assetTag = $this->booking->asset->tag_code ?? __('Unknown asset');
+        $assetName = $this->booking->asset?->product?->name;
+        $url = route('inventory.bookings.show', $this->booking->id);
+
+        [$subject, $headline, $statusLabel, $tone, $intro] = match ($this->action) {
+            'approved' => [
+                __('Booking approved — :tag', ['tag' => $assetTag]),
+                __('Your equipment booking is approved'),
+                __('Approved'),
+                'success',
+                __('Your equipment reservation has been approved. Please coordinate pickup and return according to your scheduled dates below.'),
+            ],
+            'rejected' => [
+                __('Booking not approved — :tag', ['tag' => $assetTag]),
+                __('Your equipment booking was not approved'),
+                __('Not Approved'),
+                'warning',
+                __('Your equipment booking request could not be approved for the requested schedule. You may submit a new request for another available date or contact the Property Office.'),
+            ],
+            default => [
+                __('Booking status updated — :tag', ['tag' => $assetTag]),
+                __('Your equipment booking was updated'),
+                __('Updated'),
+                'info',
+                __('There has been an update to your equipment booking in PRISM.'),
+            ],
         };
 
-        $subject = match ($this->action) {
-            'approved' => __('Your booking request has been approved'),
-            'rejected' => __('Your booking request has been rejected'),
-            default => __('Your booking request status changed'),
-        };
+        $schedule = $this->booking->start_at && $this->booking->end_at
+            ? sprintf(
+                '%s to %s',
+                $this->booking->start_at->format('M d, Y · g:i A'),
+                $this->booking->end_at->format('M d, Y · g:i A T'),
+            )
+            : null;
 
-        $assetTag = $this->booking->asset->tag_code ?? 'Unknown asset';
-        $url = route('inventory.bookings.index');
-
-        $message = (new MailMessage)
+        return (new MailMessage)
             ->subject($subject)
-            ->line(__('Your booking for asset :tag has been :status.', [
-                'tag' => $assetTag,
-                'status' => $status,
-            ]));
-
-        if ($this->action === 'approved') {
-            $message->line(__('Booked from :start to :end', [
-                'start' => $this->booking->start_at?->format('Y-m-d H:i') ?? '',
-                'end' => $this->booking->end_at?->format('Y-m-d H:i') ?? '',
-            ]));
-        }
-
-        $message->action(__('View bookings'), $url)
-            ->line(__('This is an automated message from the inventory system.'));
-
-        return $message;
+            ->greeting(__('Hello :name,', ['name' => $recipientName]))
+            ->action(__('View Booking Details'), $url)
+            ->view(['mail.prism-message', 'mail.prism-message-text'], [
+                'eyebrow' => __('Booking Update'),
+                'tone' => $tone,
+                'preheader' => __('Booking #:id for :tag is now :status.', ['id' => $this->booking->id, 'tag' => $assetTag, 'status' => $statusLabel]),
+                'headline' => $headline,
+                'introLines' => [$intro],
+                'detailsHeading' => __('Booking Details'),
+                'details' => [
+                    __('Booking Number') => '#'.$this->booking->id,
+                    __('Asset') => $assetName ? "{$assetName} ({$assetTag})" : $assetTag,
+                    __('Status') => $statusLabel,
+                    __('Schedule') => $schedule,
+                ],
+                'noticeTitle' => $this->action === 'rejected' && filled($this->booking->purpose)
+                    ? __('Submitted Purpose')
+                    : null,
+                'notice' => $this->action === 'rejected' && filled($this->booking->purpose)
+                    ? $this->booking->purpose
+                    : null,
+                'preferencesUrl' => route('notification-preferences.edit'),
+            ]);
     }
 
     /**

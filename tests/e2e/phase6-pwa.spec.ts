@@ -131,7 +131,7 @@ test.describe('Phase 6 PWA safety', () => {
             await expect(page.getByText('You are offline')).toBeVisible();
             await expect(
                 page.getByText(
-                    'Reconnect before submitting changes. PRISM does not save new inventory work while offline.',
+                    'Reconnect to the internet before you submit changes. PRISM cannot save your work while you are offline.',
                 ),
             ).toBeVisible();
 
@@ -312,7 +312,7 @@ test.describe('Phase 6 PWA safety', () => {
         await page.goto('/inventory/forecasting');
         await expect(
             page.getByRole('heading', {
-                name: 'Forecasting & Inventory Optimization',
+                name: 'Forecasting',
             }),
         ).toBeVisible();
 

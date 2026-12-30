@@ -115,7 +115,7 @@ class InventoryService
         ?string $idempotencyKey = null,
     ): PurchaseOrder {
         if ($lines === []) {
-            throw new \InvalidArgumentException('No line items provided for receipt.');
+            throw new \InvalidArgumentException('Add at least one item to receive.');
         }
 
         // Serialize identical requests so concurrent retries cannot both pass the
@@ -134,7 +134,7 @@ class InventoryService
                     ->findOrFail($purchaseOrder->id);
 
                 if (! $lockedPo->canReceive()) {
-                    throw new \RuntimeException('Only sent or partially received purchase orders can accept receipts.');
+                    throw new \RuntimeException('You can only receive items for sent or partially received purchase orders.');
                 }
 
                 // 2. Lock all affected purchase order lines in strictly ascending ID order to avoid deadlocks
@@ -184,7 +184,7 @@ class InventoryService
                     $line = $lockedLines->get($lineId);
 
                     if (! $line) {
-                        throw new \RuntimeException("Purchase order line #{$lineId} does not belong to this purchase order.");
+                        throw new \RuntimeException("Item #{$lineId} is not part of this purchase order.");
                     }
 
                     $product = $lockedProducts->get($line->product_id);
@@ -196,11 +196,11 @@ class InventoryService
                     $receivedQuantity = $this->resolveReceivedQuantity($line, $linePayload, $product);
 
                     if ($receivedQuantity <= 0) {
-                        throw new \RuntimeException("Received quantity must be greater than zero for product {$product->sku}.");
+                        throw new \RuntimeException("The quantity received for {$product->sku} must be more than zero.");
                     }
 
                     if ($receivedQuantity > $remainingQty) {
-                        throw new \RuntimeException("Receipt exceeds remaining quantity for product {$product->sku}.");
+                        throw new \RuntimeException("You entered more than the remaining quantity for {$product->sku}.");
                     }
 
                     // If asset, check tag uniqueness against database
@@ -208,7 +208,7 @@ class InventoryService
                         /** @var array<int, string> $tagCodes */
                         $tagCodes = $linePayload['tag_codes'] ?? [];
                         if (Asset::query()->whereIn('tag_code', $tagCodes)->exists()) {
-                            throw new \RuntimeException('One or more asset tag codes have already been registered.');
+                            throw new \RuntimeException('One or more asset tags are already in use.');
                         }
                     }
 
@@ -278,7 +278,7 @@ class InventoryService
             });
         } catch (LockTimeoutException $exception) {
             throw new \RuntimeException(
-                'Another receipt for this purchase order is still being processed. Wait a moment, then retry.',
+                'Another delivery for this purchase order is still being recorded. Wait a moment, then try again.',
                 previous: $exception,
             );
         }
@@ -322,7 +322,7 @@ class InventoryService
                     if ($tag !== '') {
                         if (isset($seenTags[$tag])) {
                             throw ValidationException::withMessages([
-                                "lines.{$lineIndex}.tag_codes.{$tagIndex}" => __('Duplicate asset tag code :tag in batch.', ['tag' => $tag]),
+                                "lines.{$lineIndex}.tag_codes.{$tagIndex}" => __('Asset tag :tag is entered more than once.', ['tag' => $tag]),
                             ]);
                         }
                         $seenTags[$tag] = true;
@@ -333,7 +333,7 @@ class InventoryService
                     if ($serial !== null) {
                         if (isset($seenSerials[$serial])) {
                             throw ValidationException::withMessages([
-                                "lines.{$lineIndex}.serial_numbers.{$serialIndex}" => __('Duplicate serial number :serial in batch.', ['serial' => $serial]),
+                                "lines.{$lineIndex}.serial_numbers.{$serialIndex}" => __('Serial number :serial is entered more than once.', ['serial' => $serial]),
                             ]);
                         }
                         $seenSerials[$serial] = true;
@@ -427,7 +427,7 @@ class InventoryService
                 RequisitionStatus::PartiallyIssued,
                 RequisitionStatus::Backordered,
             ], true)) {
-                throw new \RuntimeException('Only approved or partially fulfilled requisitions can be issued.');
+                throw new \RuntimeException('Only approved requests or requests with items still to release can be released.');
             }
 
             /** @var EloquentCollection<int, RequisitionLine> $lines */
@@ -443,22 +443,22 @@ class InventoryService
             $submittedLineIds = $submittedLines
                 ->map(function (array $line): int {
                     if (! array_key_exists('id', $line) || ! array_key_exists('qty_to_issue', $line)) {
-                        throw new \RuntimeException('Each requisition line submission must include an id and issue quantity.');
+                        throw new \RuntimeException('Each item needs a quantity to release.');
                     }
 
                     if ((int) $line['qty_to_issue'] < 0) {
-                        throw new \RuntimeException('Requisition issue quantities cannot be negative.');
+                        throw new \RuntimeException('The quantity to release cannot be negative.');
                     }
 
                     return (int) $line['id'];
                 });
 
             if ($submittedLineIds->duplicates()->isNotEmpty()) {
-                throw new \RuntimeException('Duplicate requisition line submissions are not allowed.');
+                throw new \RuntimeException('The same item was submitted more than once.');
             }
 
             if ($submittedLineIds->diff($lines->modelKeys())->isNotEmpty()) {
-                throw new \RuntimeException('A submitted requisition line does not belong to this requisition.');
+                throw new \RuntimeException('One of the items is not part of this request.');
             }
 
             /** @var array<int, int> $requestedQuantities */
@@ -483,7 +483,7 @@ class InventoryService
                     ?? throw (new ModelNotFoundException)->setModel(Product::class);
 
                 if ($product->type !== ProductType::Consumable) {
-                    throw new \RuntimeException('Only consumable requisition lines can be issued here.');
+                    throw new \RuntimeException('Only supplies can be released here.');
                 }
 
                 $qty = array_key_exists($line->id, $requestedQuantities)
@@ -491,7 +491,7 @@ class InventoryService
                     : $line->remainingQuantity();
 
                 if ($qty > $line->remainingQuantity()) {
-                    throw new \RuntimeException("Issue quantity exceeds the remaining quantity for SKU {$product->sku}.");
+                    throw new \RuntimeException("You cannot release more than the remaining quantity of {$product->sku}.");
                 }
 
                 if ($qty > 0) {
@@ -558,7 +558,7 @@ class InventoryService
                 $availableOnHand = (int) $stock->on_hand_qty - $committedByOthers;
 
                 if ($stock->on_hand_qty < $qty || $availableOnHand < $qty) {
-                    throw new \RuntimeException("Insufficient stock for SKU {$product->sku}.");
+                    throw new \RuntimeException("Not enough stock for {$product->sku}.");
                 }
 
                 $runningOnHand = (int) $stock->on_hand_qty;
@@ -595,14 +595,14 @@ class InventoryService
                         ->exists();
 
                     if ($totalLotRemaining >= $qty && $hasExpiredLots) {
-                        throw new \RuntimeException("Insufficient unexpired stock for SKU {$product->sku}. Expired lots cannot be issued.");
+                        throw new \RuntimeException("Not enough unexpired stock for {$product->sku}. Expired batches cannot be released.");
                     }
 
-                    throw new \RuntimeException("Unable to allocate lots for SKU {$product->sku}.");
+                    throw new \RuntimeException("We couldn't find enough stock in batches for {$product->sku}.");
                 }
 
                 if (($unexpiredAvailable - $committedByOthers) < $qty) {
-                    throw new \RuntimeException("Insufficient stock for SKU {$product->sku}. Remaining unexpired stock is committed to approved requisitions.");
+                    throw new \RuntimeException("Not enough stock for {$product->sku}. The remaining unexpired stock is reserved for other approved requests.");
                 }
 
                 foreach ($lots as $lot) {
@@ -637,7 +637,7 @@ class InventoryService
                 }
 
                 if ($remaining !== 0) {
-                    throw new \RuntimeException("Unable to allocate lots for SKU {$product->sku}.");
+                    throw new \RuntimeException("We couldn't find enough stock in batches for {$product->sku}.");
                 }
 
                 $stock->decrement('on_hand_qty', $qty);
@@ -667,7 +667,7 @@ class InventoryService
             }
 
             if (! $issuedAnyQuantity && ! $markAsBackordered) {
-                throw new \RuntimeException('No requisition quantities were selected for issuance.');
+                throw new \RuntimeException('Enter a quantity to release for at least one item.');
             }
 
             $hasRemainingQuantities = $lines->contains(
@@ -785,18 +785,18 @@ class InventoryService
         }
 
         if ($line->adjustment_movement_id !== null) {
-            throw new \RuntimeException('This count discrepancy has already been posted.');
+            throw new \RuntimeException('This difference has already been applied.');
         }
 
         if (($line->stock_lot_id === null && $line->asset_id === null) || $line->variance_qty === null || $line->counted_qty === null) {
-            throw new \RuntimeException('This count line does not contain a postable count variance.');
+            throw new \RuntimeException('This item has no difference that can be applied.');
         }
 
         $product = Product::query()->whereKey($line->product_id)->lockForUpdate()->firstOrFail();
 
         if ($line->asset_id !== null && $line->stock_lot_id === null) {
             if ($product->type !== ProductType::Asset) {
-                throw new \RuntimeException('Only tagged asset count lines can update asset status.');
+                throw new \RuntimeException('Only counted assets with an asset tag can have their status updated.');
             }
 
             /** @var Asset $asset */
@@ -808,7 +808,7 @@ class InventoryService
 
             $qtyDelta = (int) $line->variance_qty;
             if ($qtyDelta === 0) {
-                throw new \RuntimeException('This count line has no variance to apply.');
+                throw new \RuntimeException('This item has no difference to apply.');
             }
 
             if ($qtyDelta < 0) {
@@ -852,7 +852,7 @@ class InventoryService
         }
 
         if ($product->type !== ProductType::Consumable) {
-            throw new \RuntimeException('Only consumable count lines can change stock quantities.');
+            throw new \RuntimeException('Only supplies can have their stock quantity changed.');
         }
 
         $stock = ProductStock::query()->where('product_id', $product->id)->lockForUpdate()->firstOrFail();
@@ -868,13 +868,13 @@ class InventoryService
         $qtyAfter = $qtyBefore + $qtyDelta;
 
         if ($qtyAfter < 0) {
-            throw new \RuntimeException("The approved variance would reduce SKU {$product->sku} below zero.");
+            throw new \RuntimeException("Applying this difference would take {$product->sku} below zero.");
         }
 
         $movementLot = $countedLot;
         if ($qtyDelta < 0) {
             if ((int) $countedLot->qty_remaining < abs($qtyDelta)) {
-                throw new \RuntimeException("Lot {$countedLot->reference_no} no longer has enough stock for this variance. Request a recount.");
+                throw new \RuntimeException("Batch {$countedLot->reference_no} no longer has enough stock for this difference. Request a recount.");
             }
 
             $countedLot->decrement('qty_remaining', abs($qtyDelta));
@@ -1065,7 +1065,7 @@ class InventoryService
 
         if ($serialNumbers !== [] && count($serialNumbers) !== count($tagCodes)) {
             throw ValidationException::withMessages([
-                'serial_numbers' => __('Provide one optional serial-number entry for each asset tag.'),
+                'serial_numbers' => __('Provide one serial number entry for each asset tag. You can leave entries blank.'),
             ]);
         }
 
@@ -1075,12 +1075,12 @@ class InventoryService
             $tagCode = trim((string) $rawTag);
             if ($tagCode === '') {
                 throw ValidationException::withMessages([
-                    "tag_codes.{$index}" => __('Asset tag codes cannot be blank.'),
+                    "tag_codes.{$index}" => __('Asset tags cannot be blank.'),
                 ]);
             }
             if (in_array($tagCode, $normalizedTags, true)) {
                 throw ValidationException::withMessages([
-                    "tag_codes.{$index}" => __('Duplicate asset tag code :tag in submission.', ['tag' => $tagCode]),
+                    "tag_codes.{$index}" => __('Asset tag :tag is entered more than once.', ['tag' => $tagCode]),
                 ]);
             }
             $normalizedTags[] = $tagCode;
@@ -1089,7 +1089,7 @@ class InventoryService
             $serialNumber = is_string($rawSerial) && trim($rawSerial) !== '' ? trim($rawSerial) : null;
             if ($serialNumber !== null && in_array($serialNumber, $normalizedSerials, true)) {
                 throw ValidationException::withMessages([
-                    "serial_numbers.{$index}" => __('Duplicate serial number :serial in submission.', ['serial' => $serialNumber]),
+                    "serial_numbers.{$index}" => __('Serial number :serial is entered more than once.', ['serial' => $serialNumber]),
                 ]);
             }
             $normalizedSerials[] = $serialNumber;
@@ -1102,7 +1102,7 @@ class InventoryService
 
         if ($existingTags !== []) {
             throw ValidationException::withMessages([
-                'tag_codes' => __('Duplicate asset tag code(s) already exist: :tags', ['tags' => implode(', ', $existingTags)]),
+                'tag_codes' => __('These asset tags are already in use: :tags', ['tags' => implode(', ', $existingTags)]),
             ]);
         }
 
@@ -1115,7 +1115,7 @@ class InventoryService
 
             if ($existingSerials !== []) {
                 throw ValidationException::withMessages([
-                    'serial_numbers' => __('Serial number(s) already exist: :serials', ['serials' => implode(', ', $existingSerials)]),
+                    'serial_numbers' => __('These serial numbers are already in use: :serials', ['serials' => implode(', ', $existingSerials)]),
                 ]);
             }
         }
@@ -1141,12 +1141,12 @@ class InventoryService
 
                 if ($serialNumber !== null && Asset::query()->where('serial_number', $serialNumber)->exists()) {
                     throw ValidationException::withMessages([
-                        "serial_numbers.{$index}" => __('The serial number :serial has already been registered.', ['serial' => $serialNumber]),
+                        "serial_numbers.{$index}" => __('Serial number :serial is already in use.', ['serial' => $serialNumber]),
                     ]);
                 }
 
                 throw ValidationException::withMessages([
-                    "tag_codes.{$index}" => __('The asset tag code :tag has already been registered.', ['tag' => $tagCode]),
+                    "tag_codes.{$index}" => __('Asset tag :tag is already in use.', ['tag' => $tagCode]),
                 ]);
             }
 
@@ -1231,7 +1231,7 @@ class InventoryService
         $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
 
         if ($product->type !== ProductType::Consumable) {
-            throw new \RuntimeException('Only consumable products support stock adjustments and cycle counts.');
+            throw new \RuntimeException('Only supplies support stock adjustments and stock counts.');
         }
 
         $stock = ProductStock::query()->firstOrCreate(
@@ -1244,7 +1244,7 @@ class InventoryService
         $qtyAfter = $qtyBefore + $qtyDelta;
 
         if ($qtyAfter < 0) {
-            throw new \RuntimeException("Adjustment would reduce SKU {$product->sku} below zero.");
+            throw new \RuntimeException("This adjustment would take {$product->sku} below zero.");
         }
 
         if ($qtyDelta > 0) {
@@ -1323,7 +1323,7 @@ class InventoryService
             }
 
             if ($remaining > 0) {
-                throw new \RuntimeException("Unable to allocate stock lots for SKU {$product->sku}.");
+                throw new \RuntimeException("We couldn't find enough stock in batches for {$product->sku}.");
             }
 
             $stock->decrement('on_hand_qty', abs($qtyDelta));

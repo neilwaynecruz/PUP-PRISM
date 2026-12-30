@@ -37,7 +37,7 @@ class CycleCountRequest extends FormRequest
                 $product = Product::query()->find($this->integer('product_id'));
 
                 if ($product?->type?->value !== 'consumable') {
-                    $validator->errors()->add('product_id', __('Only consumable products can be cycle-counted through this workflow.'));
+                    $validator->errors()->add('product_id', __('You can only record stock counts for supplies here.'));
                 }
             },
         ];

@@ -18,6 +18,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import { index, show, store } from '@/routes/inventory/counts';
 
 const QrScannerDialog = defineAsyncComponent(
@@ -74,10 +75,7 @@ function todayInManila(): string {
 defineOptions({
     name: 'InventoryCountIndexPage',
     layout: {
-        breadcrumbs: [
-            { title: 'Inventory', href: index() },
-            { title: 'Physical counts', href: index() },
-        ],
+        breadcrumbs: [{ title: 'Physical counts', href: index() }],
     },
 });
 
@@ -138,7 +136,7 @@ function selectScannedItem(value: string): void {
             form.location_id !== '' &&
             asset.current_location?.id !== Number(form.location_id)
         ) {
-            scanFeedback.value = `${asset.tag_code} is recorded at another location and was not selected.`;
+            scanFeedback.value = `${asset.tag_code} is at another location, so it was not selected.`;
 
             return;
         }
@@ -147,7 +145,7 @@ function selectScannedItem(value: string): void {
             form.asset_ids.push(asset.id);
         }
 
-        scanFeedback.value = `${asset.tag_code} was added to this count.`;
+        scanFeedback.value = `${asset.tag_code} added to this count.`;
 
         return;
     }
@@ -161,103 +159,91 @@ function selectScannedItem(value: string): void {
             form.product_ids.push(product.id);
         }
 
-        scanFeedback.value = `${product.sku} was added to this count.`;
+        scanFeedback.value = `${product.sku} added to this count.`;
 
         return;
     }
 
-    scanFeedback.value = `No countable product or asset matches “${value}”.`;
-}
-
-function statusLabel(value: string): string {
-    return value
-        .replaceAll('_', ' ')
-        .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    scanFeedback.value = `We couldn't find a supply or asset matching “${value}”.`;
 }
 
 function statusClass(value: string): string {
     if (['approved', 'completed'].includes(value)) {
-        return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+        return 'border-status-success/30 bg-status-success/10 text-status-success';
     }
 
     if (value === 'cancelled') {
-        return 'bg-rose-500/10 text-rose-700 dark:text-rose-300';
+        return 'border-status-danger/30 bg-status-danger/10 text-status-danger';
     }
 
     if (value === 'submitted') {
-        return 'bg-amber-500/10 text-amber-700 dark:text-amber-300';
+        return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
     }
 
-    return 'bg-sky-500/10 text-sky-700 dark:text-sky-300';
+    return 'border-status-info/30 bg-status-info/10 text-status-info';
 }
 </script>
 
 <template>
-    <Head title="Physical inventory counts" />
-    <div
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-6 p-4 sm:p-6 lg:p-8"
-    >
+    <Head title="Physical counts" />
+    <div class="prism-page">
         <Heading
             variant="small"
-            title="Physical inventory counts"
-            description="Record what is physically present, review any difference, and post approved stock corrections separately."
+            title="Physical counts"
+            description="Count the supplies and assets you have and compare them with PRISM records. Approved differences are applied to stock separately."
         />
 
-        <details
-            class="group rounded-2xl border border-border/70 bg-card shadow-sm"
-            open
-        >
+        <details class="group prism-panel" open>
             <summary
-                class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 font-semibold sm:px-5"
+                class="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:px-6 [&::-webkit-details-marker]:hidden"
             >
-                <span class="flex items-center gap-2"
-                    ><Plus aria-hidden="true" class="h-4 w-4" />Start a count
-                    session</span
+                <span class="flex min-w-0 items-center gap-2"
+                    ><Plus aria-hidden="true" class="size-4 shrink-0" />New
+                    count</span
                 >
                 <span
-                    class="text-xs font-normal text-muted-foreground group-open:hidden"
+                    class="shrink-0 text-xs font-normal whitespace-nowrap text-muted-foreground group-open:hidden"
                     >Open form</span
                 >
             </summary>
             <form
-                class="grid gap-5 border-t border-border/60 p-4 sm:p-5"
+                class="prism-panel-body grid grid-cols-1 gap-4 border-t border-border sm:gap-6"
                 @submit.prevent="submit"
             >
                 <div
-                    class="flex items-start gap-2.5 rounded-lg border border-sky-500/20 bg-sky-500/10 p-3 text-xs text-sky-900 dark:text-sky-200"
+                    class="flex items-start gap-2.5 rounded-lg border border-status-info/25 bg-status-info/10 p-3 text-sm text-foreground"
                 >
                     <Info
-                        class="mt-0.5 h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400"
+                        aria-hidden="true"
+                        class="mt-0.5 size-4 shrink-0 text-status-info"
                     />
-                    <span
-                        >Creating a session saves a system snapshot. Entering
-                        counts will not change official stock until an
-                        authorized reviewer approves the discrepancies.</span
+                    <span class="min-w-0"
+                        >When you start a count, PRISM saves the current stock
+                        levels. Your stock will not change until a reviewer
+                        approves the differences.</span
                     >
                 </div>
                 <div
-                    class="flex flex-col gap-3 rounded-xl border border-border/70 bg-muted/30 p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                 >
-                    <div class="flex items-center gap-3">
-                        <div
-                            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                        >
-                            <ScanLine class="h-4 w-4" />
+                    <div class="flex min-w-0 flex-1 items-center gap-3">
+                        <div class="prism-icon-box">
+                            <ScanLine aria-hidden="true" class="size-4" />
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <p class="text-sm font-semibold text-foreground">
-                                Scan a product or asset code
+                                Scan a supply or asset
                             </p>
                             <p class="text-xs text-muted-foreground">
-                                A matching SKU or asset tag will be selected
-                                automatically.
+                                We'll select the item with the matching product
+                                code or asset tag.
                             </p>
                         </div>
                     </div>
                     <QrScannerDialog
-                        button-label="Scan Count Item"
-                        title="Scan a product or asset"
-                        description="Scan a PRISM product label or asset tag. You can still use the search fields below."
+                        button-label="Scan QR code"
+                        title="Scan a supply or asset"
+                        description="Scan the QR code on a PRISM label or asset tag. You can also use the search fields on this form."
                         trigger-test-id="count-scanner-button"
                         @scanned="selectScannedItem"
                     />
@@ -266,67 +252,66 @@ function statusClass(value: string): string {
                     v-if="scanFeedback"
                     role="status"
                     aria-live="polite"
-                    class="rounded-md border border-border/60 bg-muted/40 px-3 py-1.5 text-xs font-medium text-foreground"
+                    class="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm font-medium wrap-break-word text-foreground"
                 >
                     {{ scanFeedback }}
                 </p>
-                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    <div class="grid gap-1.5">
-                        <label
-                            for="count-date"
-                            class="text-xs font-medium text-muted-foreground"
-                            >Counting date</label
+                <div
+                    class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                >
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                        <label for="count-date" class="text-sm font-medium"
+                            >Count date</label
                         >
                         <div class="relative">
                             <Calendar
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 id="count-date"
                                 v-model="form.counting_date"
                                 type="date"
                                 required
-                                class="h-10 rounded-lg pl-9 text-sm"
+                                class="rounded-lg pl-9"
                             />
                         </div>
                         <InputError :message="form.errors.counting_date" />
                     </div>
-                    <div class="grid gap-1.5">
-                        <label
-                            for="count-scope"
-                            class="text-xs font-medium text-muted-foreground"
-                            >Scope or area</label
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                        <label for="count-scope" class="text-sm font-medium"
+                            >Count name or area</label
                         >
                         <div class="relative">
                             <Compass
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <Input
                                 id="count-scope"
                                 v-model="form.scope"
                                 placeholder="Example: Main supply room"
                                 required
-                                class="h-10 rounded-lg pl-9 text-sm"
+                                class="rounded-lg pl-9"
                             />
                         </div>
                         <InputError :message="form.errors.scope" />
                     </div>
-                    <div class="grid gap-1.5">
-                        <label
-                            for="count-location"
-                            class="text-xs font-medium text-muted-foreground"
-                            >Physical location</label
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                        <label for="count-location" class="text-sm font-medium"
+                            >Location (optional)</label
                         >
                         <div class="relative">
                             <MapPin
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <select
                                 id="count-location"
                                 v-model="form.location_id"
-                                class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field truncate py-1 pr-8 pl-9"
                             >
-                                <option value="">No location selected</option>
+                                <option value="">Select a location</option>
                                 <option
                                     v-for="location in locations"
                                     :key="location.id"
@@ -338,20 +323,19 @@ function statusClass(value: string): string {
                         </div>
                         <InputError :message="form.errors.location_id" />
                     </div>
-                    <div class="grid gap-1.5">
-                        <label
-                            for="count-assigned"
-                            class="text-xs font-medium text-muted-foreground"
-                            >Assigned counter</label
+                    <div class="grid min-w-0 grid-cols-1 content-start gap-1.5">
+                        <label for="count-assigned" class="text-sm font-medium"
+                            >Assigned to</label
                         >
                         <div class="relative">
                             <User
-                                class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/60"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                             />
                             <select
                                 id="count-assigned"
                                 v-model="form.assigned_to"
-                                class="h-10 w-full rounded-lg border border-input bg-background pr-8 pl-9 text-sm text-foreground transition focus-visible:border-primary/50 focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none"
+                                class="prism-field truncate py-1 pr-8 pl-9"
                                 required
                             >
                                 <option value="" disabled>
@@ -370,87 +354,111 @@ function statusClass(value: string): string {
                     </div>
                 </div>
 
-                <div class="grid gap-4 lg:grid-cols-2">
-                    <fieldset class="rounded-xl border border-border/70 p-4">
+                <div class="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-6">
+                    <fieldset
+                        class="min-w-0 rounded-lg border border-border p-3 sm:p-4"
+                    >
                         <legend class="px-1 text-sm font-semibold">
-                            Consumable products
+                            Supplies
                         </legend>
                         <p class="mb-3 text-xs text-muted-foreground">
-                            Each stock lot with remaining quantity becomes a
-                            separate count line.
+                            Each batch still in stock is counted separately.
                         </p>
                         <label
-                            class="mb-3 grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="mb-3 grid grid-cols-1 gap-1.5 text-sm font-medium"
                         >
-                            Search products
+                            Search supplies
                             <Input
                                 v-model="productSearch"
-                                placeholder="Product name or SKU"
+                                placeholder="Name or product code"
                                 autocomplete="off"
+                                class="rounded-lg font-normal"
                             />
                         </label>
-                        <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
+                        <div
+                            class="max-h-56 space-y-2 overflow-y-auto pr-1 xl:max-h-72"
+                        >
                             <label
                                 v-for="product in filteredProducts"
                                 :key="product.id"
-                                class="flex min-h-11 items-center gap-3 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40"
+                                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/40"
                             >
                                 <input
                                     v-model="form.product_ids"
                                     type="checkbox"
                                     :value="product.id"
-                                    class="h-4 w-4 accent-primary"
+                                    class="size-4 shrink-0 accent-primary"
                                 />
-                                <span class="min-w-0 flex-1"
+                                <span class="min-w-0 flex-1 wrap-break-word"
                                     ><span class="block font-medium">{{
                                         product.name
                                     }}</span
-                                    ><span class="text-xs text-muted-foreground"
+                                    ><span
+                                        class="text-xs text-muted-foreground tabular-nums"
                                         >{{ product.sku }} ·
-                                        {{ product.countable_qty }} on
-                                        hand</span
+                                        {{ product.countable_qty }} in
+                                        stock</span
                                     ></span
                                 >
                             </label>
-                            <p
+                            <div
                                 v-if="filteredProducts.length === 0"
                                 class="py-5 text-center text-sm text-muted-foreground"
                             >
-                                No consumable stock lots are available to count.
-                            </p>
+                                <p class="font-medium text-foreground">
+                                    {{
+                                        products.length
+                                            ? 'No matching supplies'
+                                            : 'No supplies to count'
+                                    }}
+                                </p>
+                                <p class="mt-1">
+                                    {{
+                                        products.length
+                                            ? 'Try a different search or clear it.'
+                                            : 'Supplies appear here once they are in stock.'
+                                    }}
+                                </p>
+                            </div>
                         </div>
                     </fieldset>
 
-                    <fieldset class="rounded-xl border border-border/70 p-4">
+                    <fieldset
+                        class="min-w-0 rounded-lg border border-border p-3 sm:p-4"
+                    >
                         <legend class="px-1 text-sm font-semibold">
-                            Tagged assets
+                            Assets
                         </legend>
                         <p class="mb-3 text-xs text-muted-foreground">
-                            Record each selected asset as present or missing.
+                            You'll mark each asset you select as present or
+                            missing.
                         </p>
                         <label
-                            class="mb-3 grid gap-1 text-xs font-medium text-muted-foreground"
+                            class="mb-3 grid grid-cols-1 gap-1.5 text-sm font-medium"
                         >
                             Search assets
                             <Input
                                 v-model="assetSearch"
-                                placeholder="Asset tag or product name"
+                                placeholder="Search by name or asset tag"
                                 autocomplete="off"
+                                class="rounded-lg font-normal"
                             />
                         </label>
-                        <div class="max-h-56 space-y-2 overflow-y-auto pr-1">
+                        <div
+                            class="max-h-56 space-y-2 overflow-y-auto pr-1 xl:max-h-72"
+                        >
                             <label
                                 v-for="asset in filteredAssets"
                                 :key="asset.id"
-                                class="flex min-h-11 items-center gap-3 rounded-lg border border-border/60 px-3 py-2 text-sm hover:bg-muted/40"
+                                class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:bg-muted/40"
                             >
                                 <input
                                     v-model="form.asset_ids"
                                     type="checkbox"
                                     :value="asset.id"
-                                    class="h-4 w-4 accent-primary"
+                                    class="size-4 shrink-0 accent-primary"
                                 />
-                                <span class="min-w-0 flex-1"
+                                <span class="min-w-0 flex-1 wrap-break-word"
                                     ><span class="block font-medium"
                                         >{{ asset.tag_code }} ·
                                         {{ asset.product.name }}</span
@@ -458,85 +466,105 @@ function statusClass(value: string): string {
                                         class="text-xs text-muted-foreground"
                                         >{{
                                             asset.current_location?.name ??
-                                            'No recorded location'
+                                            'No location recorded'
                                         }}</span
                                     ></span
                                 >
                             </label>
-                            <p
+                            <div
                                 v-if="filteredAssets.length === 0"
                                 class="py-5 text-center text-sm text-muted-foreground"
                             >
-                                No active tagged assets are available.
-                            </p>
+                                <p class="font-medium text-foreground">
+                                    {{
+                                        assets.length
+                                            ? 'No matching assets'
+                                            : 'No assets to count'
+                                    }}
+                                </p>
+                                <p class="mt-1">
+                                    {{
+                                        assets.length
+                                            ? 'Try a different search or clear your filters.'
+                                            : 'Active assets appear here once they are added.'
+                                    }}
+                                </p>
+                            </div>
                         </div>
                     </fieldset>
                 </div>
                 <InputError
                     :message="form.errors.product_ids || form.errors.asset_ids"
                 />
-                <label class="grid gap-1.5 text-sm font-medium"
-                    >Remarks
+                <label class="grid grid-cols-1 gap-1.5 text-sm font-medium"
+                    >Notes (optional)
                     <textarea
                         v-model="form.remarks"
                         rows="3"
-                        placeholder="Optional instructions for the counting team"
-                        class="w-full min-w-0 rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+                        placeholder="Instructions for the person counting"
+                        class="prism-field font-normal"
                     />
                 </label>
-                <div class="flex justify-end">
+                <div class="prism-actions sm:justify-end">
                     <Button type="submit" :disabled="form.processing">{{
-                        form.processing
-                            ? 'Creating session…'
-                            : 'Create Count Session'
+                        form.processing ? 'Starting…' : 'Start count'
                     }}</Button>
                 </div>
             </form>
         </details>
 
-        <section aria-labelledby="count-history-title" class="space-y-3">
+        <section
+            aria-labelledby="count-history-title"
+            class="min-w-0 space-y-4"
+        >
             <div>
-                <h2 id="count-history-title" class="text-lg font-semibold">
-                    Count sessions
+                <h2 id="count-history-title" class="prism-section-title">
+                    Count history
                 </h2>
                 <p class="text-sm text-muted-foreground">
-                    Track counting progress, discrepancies, review, and
-                    completion.
+                    Open a count to see its progress and review any differences.
                 </p>
             </div>
             <div
                 v-if="sessions.data.length"
-                class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
             >
                 <Link
                     v-for="session in sessions.data"
                     :key="session.id"
                     :href="show(session.id)"
-                    class="group flex flex-col justify-between rounded-xl border border-border/70 bg-card p-5 shadow-xs transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="group prism-panel prism-panel-body flex flex-col justify-between transition duration-200 hover:border-primary/40 hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                    <div>
-                        <div class="flex items-center justify-between gap-2">
-                            <AdminCodeBadge :value="session.reference_no" />
+                    <div class="min-w-0">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <AdminCodeBadge
+                                :value="session.reference_no"
+                                class="max-w-full wrap-anywhere"
+                            />
                             <span
-                                class="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold"
+                                class="prism-pill"
                                 :class="statusClass(session.status)"
                             >
                                 <span
-                                    class="h-1.5 w-1.5 rounded-full bg-current"
+                                    class="size-1.5 rounded-full bg-current"
                                 />
                                 {{ statusLabel(session.status) }}
                             </span>
                         </div>
                         <h3
-                            class="mt-3 line-clamp-1 font-semibold text-foreground transition-colors group-hover:text-primary"
+                            class="mt-3 truncate font-semibold text-foreground transition-colors group-hover:text-primary"
+                            :title="session.scope"
                         >
                             {{ session.scope }}
                         </h3>
                         <p
-                            class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"
+                            class="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground tabular-nums"
                         >
                             <Calendar
-                                class="h-3 w-3 text-muted-foreground/70"
+                                aria-hidden="true"
+                                class="size-3 shrink-0"
                             />
                             {{ formatDisplayDate(session.counting_date) }}
                         </p>
@@ -544,12 +572,19 @@ function statusClass(value: string): string {
                         <!-- Progress Bar -->
                         <div class="mt-4 space-y-1.5">
                             <div
-                                class="flex justify-between text-xs text-muted-foreground"
+                                class="flex flex-wrap justify-between gap-x-2 text-xs text-muted-foreground"
                             >
                                 <span>Progress</span>
-                                <span class="font-medium text-foreground">
-                                    {{ session.counted_lines_count }} /
-                                    {{ session.lines_count }} lines
+                                <span
+                                    class="font-medium text-foreground tabular-nums"
+                                >
+                                    {{ session.counted_lines_count }} of
+                                    {{ session.lines_count }}
+                                    {{
+                                        session.lines_count === 1
+                                            ? 'item'
+                                            : 'items'
+                                    }}
                                 </span>
                             </div>
                             <div
@@ -566,25 +601,26 @@ function statusClass(value: string): string {
                     </div>
 
                     <dl
-                        class="mt-4 grid grid-cols-2 gap-2 border-t border-border/40 pt-3 text-xs"
+                        class="mt-4 grid grid-cols-2 gap-2 border-t border-border pt-3 text-xs"
                     >
-                        <div>
-                            <dt class="text-muted-foreground">Discrepancies</dt>
+                        <div class="min-w-0">
+                            <dt class="text-muted-foreground">Differences</dt>
                             <dd
-                                class="mt-0.5 font-semibold"
+                                class="mt-0.5 font-semibold tabular-nums"
                                 :class="
                                     session.discrepancy_lines_count > 0
-                                        ? 'text-amber-600 dark:text-amber-400'
+                                        ? 'text-status-warning'
                                         : 'text-foreground'
                                 "
                             >
                                 {{ session.discrepancy_lines_count }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="min-w-0">
                             <dt class="text-muted-foreground">Location</dt>
                             <dd
                                 class="mt-0.5 truncate font-medium text-foreground"
+                                :title="session.location?.name"
                             >
                                 {{ session.location?.name ?? 'Not specified' }}
                             </dd>
@@ -594,16 +630,16 @@ function statusClass(value: string): string {
             </div>
             <div
                 v-else
-                class="rounded-xl border border-dashed border-border p-10 text-center"
+                class="rounded-xl border border-dashed border-border px-4 py-10 text-center sm:p-10"
             >
                 <ClipboardCheck
                     aria-hidden="true"
-                    class="mx-auto h-9 w-9 text-muted-foreground/60"
+                    class="mx-auto size-9 text-muted-foreground"
                 />
                 <h3 class="mt-3 font-semibold">No physical counts yet</h3>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    Create a session when your team is ready to compare physical
-                    items with PRISM records.
+                    Start your first count to compare what you have with PRISM
+                    records.
                 </p>
             </div>
             <AdminPagination :links="sessions.links" />

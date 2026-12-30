@@ -28,9 +28,11 @@ test('a failed OCR interface download explains recovery and keeps asset search u
         await route.abort('failed');
     });
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    await expect(page.getByRole('alert')).toContainText('could not load');
+    await expect(page.getByRole('alert')).toContainText(
+        "couldn't open the text scanner",
+    );
     expect(intercepted).toBe(true);
     await page.locator('#asset-search').fill('AST-E2E-0001');
     await expect(page).toHaveURL(/search=AST-E2E-0001/);
@@ -45,9 +47,9 @@ test('invalid image types, empty files and oversized photos have actionable erro
     await loginAs(page, 'admin@e2e.test');
     await page.goto('/inventory/assets');
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
 
     for (const sample of [
         {
@@ -90,7 +92,7 @@ test('invalid image types, empty files and oversized photos have actionable erro
     );
     await dialog.locator('#ocr-identifier').fill('AST-E2E-0001');
     await expect(
-        dialog.getByRole('button', { name: 'Search existing assets' }),
+        dialog.getByRole('button', { name: 'Search assets' }),
     ).toBeEnabled();
 });
 
@@ -101,9 +103,9 @@ test('mobile keyboard users stay inside the OCR dialog and can submit manual loo
     await loginAs(page, 'admin@e2e.test');
     await page.goto('/inventory/assets');
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     await dialog.locator('#ocr-identifier').focus();
 
     for (const key of [
@@ -153,9 +155,9 @@ test('cancelling while OCR initializes releases the worker and does not reuse st
         });
     });
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     const modelRequested = page.waitForRequest(
         (request) =>
             request.url().endsWith('/ocr/eng.traineddata') &&
@@ -172,19 +174,17 @@ test('cancelling while OCR initializes releases the worker and does not reuse st
         buffer: await labelImage(page, 'AST-E2E-0001'),
     });
     await modelRequested;
-    await dialog
-        .getByRole('button', { name: 'Cancel and use manual search' })
-        .click();
+    await dialog.getByRole('button', { name: 'Cancel scan' }).click();
     await expect(dialog).toBeHidden();
     releaseModel?.();
     await modelResponded;
     await expect.poll(() => page.workers().length).toBe(0);
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
     await expect(dialog.locator('#ocr-identifier')).toHaveValue('');
     await expect(
-        dialog.getByText('Detected text', { exact: false }),
+        dialog.getByText('Scanned text', { exact: false }),
     ).toHaveCount(0);
     await expect(dialog.locator('#asset-label-photo')).toBeEnabled();
 });
@@ -221,10 +221,10 @@ test('actual local OCR reads tag and serial fixtures, requires review, and suppo
 
     for (const text of ['AST-E2E-0001', 'SN-PRISM-901']) {
         await page
-            .getByRole('button', { name: 'Read printed tag', exact: true })
+            .getByRole('button', { name: 'Scan text from label', exact: true })
             .click();
         const dialog = page.getByRole('dialog', {
-            name: 'Read printed asset tag',
+            name: 'Scan text from label',
         });
         const started = Date.now();
         await dialog.locator('#asset-label-photo').setInputFiles({
@@ -246,9 +246,7 @@ test('actual local OCR reads tag and serial fixtures, requires review, and suppo
         await dialog.getByRole('button', { name: text, exact: true }).click();
         await expect(dialog.locator('#ocr-identifier')).toHaveValue(text);
         await dialog.locator('#ocr-identifier').fill('AST-E2E-0001');
-        await dialog
-            .getByRole('button', { name: 'Search existing assets' })
-            .click();
+        await dialog.getByRole('button', { name: 'Search assets' }).click();
         await expect(page).toHaveURL(/search=AST-E2E-0001/);
         await expect(
             page.getByRole('link').filter({ hasText: 'AST-E2E-0001' }),
@@ -273,27 +271,29 @@ test('unreadable and invalid images recover to editable manual search with no-ma
     await loginAs(page, 'admin@e2e.test');
     await page.goto('/inventory/assets');
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     await dialog.locator('#asset-label-photo').setInputFiles({
         name: 'invalid.png',
         mimeType: 'image/png',
         buffer: Buffer.from('not an image'),
     });
-    await expect(dialog.getByRole('alert')).toContainText('could not be read');
+    await expect(dialog.getByRole('alert')).toContainText(
+        "couldn't scan this image",
+    );
     await dialog.locator('#asset-label-photo').setInputFiles({
         name: 'blank.png',
         mimeType: 'image/png',
         buffer: await labelImage(page, ''),
     });
-    await expect(dialog.getByRole('alert')).toContainText('No readable text');
+    await expect(dialog.getByRole('alert')).toContainText(
+        "couldn't find any text",
+    );
     await dialog.locator('#ocr-identifier').fill('NO-SUCH-ASSET');
-    await dialog
-        .getByRole('button', { name: 'Search existing assets' })
-        .click();
+    await dialog.getByRole('button', { name: 'Search assets' }).click();
     await expect(
-        page.getByRole('heading', { name: 'No assets found' }),
+        page.getByRole('heading', { name: 'No matching assets' }),
     ).toBeVisible();
     await page.locator('#asset-search').fill('AST-E2E-000');
     await expect(page).toHaveURL(/search=AST-E2E-000/);
@@ -314,16 +314,16 @@ test('OCR failure preserves manual input and dialog fits both themes on phones, 
         route.fulfill({ status: 503, body: 'Unavailable' }),
     );
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     await dialog.locator('#asset-label-photo').setInputFiles({
         name: 'label.png',
         mimeType: 'image/png',
         buffer: await labelImage(page, 'AST-E2E-0001'),
     });
     await expect(dialog.getByRole('alert')).toContainText(
-        'language model is unavailable',
+        'Text scanning is unavailable',
     );
 
     for (const width of [320, 390, 834, 1440]) {
@@ -363,7 +363,7 @@ test('OCR failure preserves manual input and dialog fits both themes on phones, 
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(
-        page.getByRole('button', { name: 'Read printed tag', exact: true }),
+        page.getByRole('button', { name: 'Scan text from label', exact: true }),
     ).toBeFocused();
     await page.locator('#asset-search').fill('AST-E2E-0001');
     await expect(page).toHaveURL(/search=AST-E2E-0001/);
@@ -405,9 +405,9 @@ test('closing QR dialog during permission request releases the late camera strea
     await loginAs(page, 'admin@e2e.test');
     await page.goto('/inventory/assets');
     await page
-        .getByRole('button', { name: 'Scan asset QR code', exact: true })
+        .getByRole('button', { name: 'Scan QR code', exact: true })
         .click();
-    await expect(page.getByText('Requesting camera access…')).toBeVisible();
+    await expect(page.getByText('Waiting for camera access…')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.evaluate(() =>
         (window as Window & { releaseCamera?: () => void }).releaseCamera?.(),
@@ -430,10 +430,10 @@ test('closing QR dialog during permission request releases the late camera strea
         });
     });
     await page
-        .getByRole('button', { name: 'Scan asset QR code', exact: true })
+        .getByRole('button', { name: 'Scan QR code', exact: true })
         .click();
     await expect(page.getByRole('alert')).toContainText(
-        'Camera access was blocked. Allow camera permission or enter the code manually.',
+        'Camera access is blocked. Allow camera access in your browser settings, or enter the code yourself.',
     );
     await page.keyboard.press('Escape');
     await page.locator('#asset-search').fill('AST-E2E-0001');

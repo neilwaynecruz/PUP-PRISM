@@ -34,7 +34,7 @@ class AssetTransferService
                     ->first();
 
                 if (! $targetPosition instanceof Position) {
-                    throw new \RuntimeException('Select an active custodian position for the destination.');
+                    throw new \RuntimeException('Select an active position to be responsible for the asset at the destination.');
                 }
             }
 
@@ -61,14 +61,14 @@ class AssetTransferService
                 throw new \RuntimeException('Only pending transfers can be approved.');
             }
             if ($transfer->initiated_by === $approver->id) {
-                throw new \RuntimeException('A transfer must be approved by someone other than the requester.');
+                throw new \RuntimeException('Someone other than the person who requested this transfer must approve it.');
             }
 
             $asset = Asset::query()->whereKey($transfer->asset_id)->lockForUpdate()->firstOrFail();
             $destination = Location::query()->whereKey($transfer->to_location_id)->lockForUpdate()->firstOrFail();
             if ($asset->current_location_id !== $transfer->from_location_id
                 || $asset->position_id !== $transfer->from_position_id) {
-                throw new \RuntimeException('The asset location or assignment changed after this request was created. Create a new transfer.');
+                throw new \RuntimeException('The asset\'s location or assignment changed after this transfer was requested. Start a new transfer.');
             }
             $this->integrity->ensureCanTransfer($asset, $destination, $transfer->id);
 

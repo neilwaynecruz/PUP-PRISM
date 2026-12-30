@@ -31,7 +31,7 @@ async function readPdf(
         dialog.getByRole('button', { name: text, exact: true }),
     ).toBeVisible();
     await expect(
-        dialog.getByRole('img', { name: /Rendered PDF page/ }),
+        dialog.getByRole('img', { name: /Preview of PDF page/ }),
     ).toBeVisible();
 }
 
@@ -46,9 +46,9 @@ test('Assets reads selected PDF pages locally, clears superseded text and requir
         }
     });
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     expect(requests).toEqual([]);
     const started = Date.now();
     await readPdf(
@@ -65,7 +65,7 @@ test('Assets reads selected PDF pages locally, clears superseded text and requir
     await expect(dialog.locator('pre')).toHaveCount(0);
     await expect(dialog.locator('#ocr-identifier')).toHaveValue('');
     await dialog
-        .getByRole('button', { name: 'Read selected PDF page', exact: true })
+        .getByRole('button', { name: 'Scan this page', exact: true })
         .click();
     await dialog
         .getByRole('button', { name: 'AST-E2E-0002', exact: true })
@@ -78,7 +78,7 @@ test('Assets reads selected PDF pages locally, clears superseded text and requir
         animations: 'disabled',
     });
     await dialog
-        .getByRole('button', { name: 'Search existing assets', exact: true })
+        .getByRole('button', { name: 'Search assets', exact: true })
         .click();
     await expect(page).toHaveURL(/search=AST-E2E-0002/);
     await expect(
@@ -99,7 +99,7 @@ test('Receiving reads a scanned PDF serial without replacing the institutional t
     await page.getByTestId('receiving-sku-input').fill('AST-E2E-001');
     await page.getByTestId('receiving-tag-codes-input').fill('PDF-RCV-TAG');
     await page
-        .getByRole('button', { name: 'Read serial number', exact: true })
+        .getByRole('button', { name: 'Scan serial number', exact: true })
         .click();
     const jpeg = await page.evaluate(() => {
         const canvas = document.createElement('canvas');
@@ -120,7 +120,7 @@ test('Receiving reads a scanned PDF serial without replacing the institutional t
         return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
     });
     const dialog = page.getByRole('dialog', {
-        name: 'Read serial for PDF-RCV-TAG',
+        name: 'Scan serial number for PDF-RCV-TAG',
     });
     await readPdf(
         dialog,
@@ -131,10 +131,12 @@ test('Receiving reads a scanned PDF serial without replacing the institutional t
         .getByRole('button', { name: 'SN-PDF-ABC', exact: true })
         .click();
     await dialog
-        .getByRole('button', { name: 'Apply reviewed serial', exact: true })
+        .getByRole('button', { name: 'Use serial number', exact: true })
         .click();
     await expect(
-        page.getByLabel('Manufacturer serial for PDF-RCV-TAG', { exact: true }),
+        page.getByLabel('Serial number for PDF-RCV-TAG (optional)', {
+            exact: true,
+        }),
     ).toHaveValue('SN-PDF-ABC');
     await expect(page.getByTestId('receiving-tag-codes-input')).toHaveValue(
         'PDF-RCV-TAG',
@@ -148,12 +150,12 @@ for (const workflow of ['maintenance', 'transfer'] as const) {
         await page.goto('/inventory/assets');
         await page
             .getByRole('button', {
-                name: `Find ${workflow} asset from label`,
+                name: `Scan tag for ${workflow}`,
                 exact: true,
             })
             .click();
         const dialog = page.getByRole('dialog', {
-            name: 'Read printed asset tag',
+            name: 'Scan text from label',
         });
         await readPdf(dialog, 'AST-E2E-0001');
         await dialog
@@ -161,7 +163,7 @@ for (const workflow of ['maintenance', 'transfer'] as const) {
             .click();
         await dialog
             .getByRole('button', {
-                name: 'Search existing assets',
+                name: 'Search assets',
                 exact: true,
             })
             .click();
@@ -182,17 +184,17 @@ test('Handover PDF lookup fills candidate search without initiating handover', a
 }) => {
     await page.goto('/inventory/handover');
     await page
-        .getByRole('button', { name: 'Find asset from label', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Find handover asset from label',
+        name: 'Scan text from label',
     });
     await readPdf(dialog, 'AST-E2E-0001');
     await dialog
         .getByRole('button', { name: 'AST-E2E-0001', exact: true })
         .click();
     await dialog
-        .getByRole('button', { name: 'Search existing assets', exact: true })
+        .getByRole('button', { name: 'Search assets', exact: true })
         .click();
     await expect(page.getByTestId('handover-asset-options')).toContainText(
         'AST-E2E-0001',
@@ -214,17 +216,17 @@ test('Physical Counts PDF lookup stays inside session scope and never supplies a
     await page.locator('#count-assigned').selectOption(assignee!);
     await page.getByRole('checkbox').filter({ visible: true }).first().check();
     await page
-        .getByRole('button', { name: 'Create Count Session', exact: true })
+        .getByRole('button', { name: 'Start count', exact: true })
         .click();
     await expect(page).toHaveURL(/\/inventory\/counts\/\d+$/);
     await page
         .getByRole('button', {
-            name: 'Find count item from label',
+            name: 'Scan text from label',
             exact: true,
         })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Find count item from label',
+        name: 'Scan text from label',
         exact: true,
     });
     await readPdf(dialog, 'OUTSIDE-SESSION');
@@ -232,13 +234,13 @@ test('Physical Counts PDF lookup stays inside session scope and never supplies a
         .getByRole('button', { name: 'OUTSIDE-SESSION', exact: true })
         .click();
     await dialog
-        .getByRole('button', { name: 'Find session item', exact: true })
+        .getByRole('button', { name: 'Find item', exact: true })
         .click();
     await expect(page.getByRole('status')).toContainText(
-        'No matching item in this session',
+        'No matching items in this count',
     );
     await page
-        .getByRole('button', { name: 'Show all items', exact: true })
+        .getByRole('button', { name: 'Clear search', exact: true })
         .click();
     await expect(page.locator('input[type="number"]').first()).toHaveValue('');
 });
@@ -248,10 +250,10 @@ test('Procurement renders PDF text for reviewed source fields, not financial ext
 }, info) => {
     await page.goto('/inventory/purchase-orders/create');
     await page
-        .getByRole('button', { name: 'Read procurement document', exact: true })
+        .getByRole('button', { name: 'Scan text from document', exact: true })
         .click();
     const dialog = page.getByRole('dialog', {
-        name: 'Review procurement document',
+        name: 'Review scanned document',
     });
     await dialog.locator('#asset-label-photo').setInputFiles({
         name: 'invoice-fixture.pdf',
@@ -277,7 +279,7 @@ test('Procurement renders PDF text for reviewed source fields, not financial ext
         animations: 'disabled',
     });
     await dialog
-        .getByRole('button', { name: 'Review draft matches', exact: true })
+        .getByRole('button', { name: 'Find matches', exact: true })
         .click();
     await expect(page.getByTestId('procurement-ocr-draft')).toContainText(
         'INV-PRISM-ABC',
@@ -292,9 +294,9 @@ test('Malformed, empty, oversized and over-limit PDFs preserve manual recovery',
 }) => {
     await page.goto('/inventory/assets');
     await page
-        .getByRole('button', { name: 'Read printed tag', exact: true })
+        .getByRole('button', { name: 'Scan text from label', exact: true })
         .click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
 
     for (const sample of [
         {
@@ -310,7 +312,7 @@ test('Malformed, empty, oversized and over-limit PDFs preserve manual recovery',
             buffer: textPdf(
                 Array.from({ length: 21 }, () => ['TOO-MANY-PAGES']),
             ),
-            error: 'at most 20 pages',
+            error: '20 pages or fewer',
         },
     ]) {
         await dialog.locator('#asset-label-photo').setInputFiles({
@@ -324,7 +326,7 @@ test('Malformed, empty, oversized and over-limit PDFs preserve manual recovery',
 
     await dialog.locator('#ocr-identifier').fill('AST-E2E-0001');
     await dialog
-        .getByRole('button', { name: 'Search existing assets', exact: true })
+        .getByRole('button', { name: 'Search assets', exact: true })
         .click();
     await expect(
         page.getByRole('link').filter({ hasText: 'AST-E2E-0001' }),
@@ -366,11 +368,11 @@ test('Closing PDF review terminates its worker and clears the document before re
         };
     });
     const trigger = page.getByRole('button', {
-        name: 'Read printed tag',
+        name: 'Scan text from label',
         exact: true,
     });
     await trigger.click();
-    const dialog = page.getByRole('dialog', { name: 'Read printed asset tag' });
+    const dialog = page.getByRole('dialog', { name: 'Scan text from label' });
     await readPdf(dialog, 'AST-E2E-0001');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();

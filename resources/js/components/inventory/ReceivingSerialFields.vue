@@ -10,34 +10,35 @@ const id = useId();
 <template>
     <div
         v-if="tags.length"
-        class="grid min-w-0 gap-3 rounded-lg border border-border p-3"
+        class="grid min-w-0 grid-cols-1 gap-4 rounded-lg border border-border p-3 sm:p-4"
     >
         <p class="text-sm text-muted-foreground">
-            Manufacturer serial numbers are optional and separate from
-            institutional tags. Verify each serial against its physical item.
+            Serial numbers are optional and separate from asset tags. Check each
+            one against the actual item.
         </p>
         <div
             v-for="(tag, index) in tags"
             :key="`${tag}-${index}`"
-            class="grid min-w-0 gap-2"
+            class="grid min-w-0 grid-cols-1 gap-2"
         >
-            <label :for="`${id}-${index}`" class="text-sm font-medium break-all"
-                >Manufacturer serial for {{ tag }}</label
+            <label
+                :for="`${id}-${index}`"
+                class="text-sm font-medium wrap-break-word"
+                >Serial number for {{ tag }} (optional)</label
             >
             <Input
                 :id="`${id}-${index}`"
                 v-model="serials[tag]"
                 :maxlength="120"
-                class="min-h-11"
                 autocomplete="off"
             />
             <OcrAssistButton
-                label="Read serial number"
-                :title="`Read serial for ${tag}`"
-                description="Review the manufacturer's serial number. This does not change the institutional asset tag or submit a receipt."
-                field-label="Manufacturer serial number (editable)"
-                submit-label="Apply reviewed serial"
-                help="Only this asset's optional serial field changes. Verify the physical label before confirming the receipt."
+                label="Scan serial number"
+                :title="`Scan serial number for ${tag}`"
+                description="Check the serial number from the label. This won't change the asset tag or receive the item."
+                field-label="Serial number"
+                submit-label="Use serial number"
+                help="Only the serial number for this asset will change. Check it against the actual label before you receive the item."
                 @reviewed="serials[tag] = $event.slice(0, 120)"
             />
         </div>

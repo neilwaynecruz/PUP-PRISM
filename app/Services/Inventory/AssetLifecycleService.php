@@ -28,7 +28,7 @@ class AssetLifecycleService
         return DB::transaction(function () use ($user, $payload): AssetLifecycleEvent {
             $asset = Asset::query()->whereKey($payload['asset_id'])->lockForUpdate()->firstOrFail();
             if (AssetLifecycleEvent::query()->where('asset_id', $asset->id)->where('status', ApprovalStatus::Pending->value)->lockForUpdate()->exists()) {
-                throw new \RuntimeException('This asset already has a lifecycle change waiting for review.');
+                throw new \RuntimeException('This asset already has a status change waiting for review.');
             }
 
             $eventType = AssetLifecycleEventType::from($payload['event_type']);
@@ -70,10 +70,10 @@ class AssetLifecycleService
         return DB::transaction(function () use ($approver, $event): AssetLifecycleEvent {
             $event = AssetLifecycleEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             if ($event->status !== ApprovalStatus::Pending) {
-                throw new \RuntimeException('Only pending lifecycle changes can be approved.');
+                throw new \RuntimeException('Only pending status changes can be approved.');
             }
             if ($event->initiated_by === $approver->id) {
-                throw new \RuntimeException('A lifecycle change must be approved by someone other than the requester.');
+                throw new \RuntimeException('Someone other than the person who requested this change must approve it.');
             }
 
             $asset = Asset::query()->whereKey($event->asset_id)->lockForUpdate()->firstOrFail();
@@ -87,7 +87,7 @@ class AssetLifecycleService
             }
             if ($event->event_type === AssetLifecycleEventType::ConditionChange
                 && $this->integrity->hasInProgressMaintenance($asset, lock: true)) {
-                throw new \RuntimeException('Complete or cancel the active in-progress maintenance record before changing this asset condition.');
+                throw new \RuntimeException('Complete or cancel the maintenance in progress before changing this asset\'s condition.');
             }
 
             $nextStatus = $asset->status;
@@ -122,7 +122,7 @@ class AssetLifecycleService
         return DB::transaction(function () use ($reviewer, $event, $notes): AssetLifecycleEvent {
             $event = AssetLifecycleEvent::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
             if ($event->status !== ApprovalStatus::Pending) {
-                throw new \RuntimeException('Only pending lifecycle changes can be rejected.');
+                throw new \RuntimeException('Only pending status changes can be rejected.');
             }
 
             $event->forceFill(['status' => ApprovalStatus::Rejected, 'approved_by' => $reviewer->id, 'approved_at' => now(), 'notes' => $notes])->save();

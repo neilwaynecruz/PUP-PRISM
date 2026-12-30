@@ -10,18 +10,16 @@ test.describe('Phase 7 optimized workflows', () => {
         await page.goto('/inventory/requisitions');
 
         await page
-            .getByRole('button', { name: 'Browse Catalog', exact: true })
+            .getByRole('button', { name: 'Browse products', exact: true })
             .click();
         const dialog = page.getByRole('dialog', {
-            name: 'Browse products for requisition',
+            name: 'Browse products for this request',
         });
 
         await expect(dialog).toBeVisible();
-        await expect(
-            dialog.getByText('consumable products only'),
-        ).toBeVisible();
+        await expect(dialog.getByText('Supplies only')).toBeVisible();
         await dialog
-            .getByRole('searchbox', { name: 'Search the product catalog' })
+            .getByRole('searchbox', { name: 'Search products' })
             .fill('  copy   paper ');
         await expect(
             dialog.getByText('Multipurpose Copy Paper, A4, 80 gsm'),
@@ -49,19 +47,19 @@ test.describe('Phase 7 optimized workflows', () => {
             .first()
             .click();
         const confirmation = page.getByRole('dialog', {
-            name: 'Print labels for filtered products?',
+            name: 'Print labels for all matching products?',
         });
 
         await expect(confirmation).toBeVisible();
         await confirmation
-            .getByRole('button', { name: 'Continue to label preview' })
+            .getByRole('button', { name: 'Preview labels' })
             .click();
         await expect(page).toHaveURL(/\/inventory\/products\/labels\/sheet/);
         await expect(
-            page.getByRole('heading', { name: 'Bulk QR Label Printing' }),
+            page.getByRole('heading', { name: 'Print QR labels' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('checkbox', { name: 'Include product SKU' }),
+            page.getByRole('checkbox', { name: 'Include product code' }),
         ).toBeChecked();
         await expect(
             page.getByRole('checkbox', { name: 'Include product name' }),
@@ -174,12 +172,12 @@ test.describe('Phase 7 optimized workflows', () => {
         });
         await page
             .getByRole('button', {
-                name: 'Browse Catalog',
+                name: 'Browse products',
                 exact: true,
             })
             .click();
         const dialog = page.getByRole('dialog', {
-            name: 'Browse products for requisition',
+            name: 'Browse products for this request',
         });
         await expect(dialog).toBeVisible();
         await expect(

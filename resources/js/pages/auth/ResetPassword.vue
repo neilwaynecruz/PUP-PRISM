@@ -11,8 +11,9 @@ import { update } from '@/routes/password';
 
 defineOptions({
     layout: {
-        title: 'Reset password',
-        description: 'Please enter your new password below',
+        title: 'Choose a new password',
+        description:
+            'Enter a new password for your account, then type it again to confirm.',
     },
 });
 
@@ -33,38 +34,34 @@ const inputEmail = ref(props.email);
         :reset-on-success="['password', 'password_confirmation']"
         v-slot="{ errors, processing }"
     >
-        <div class="grid gap-6">
+        <div class="grid gap-5">
             <div class="grid gap-2">
-                <Label for="email">Email</Label>
+                <Label for="email">Email address</Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
                     autocomplete="email"
                     v-model="inputEmail"
-                    class="mt-1 block w-full"
+                    class="h-12 w-full"
                     readonly
                     :aria-invalid="Boolean(errors.email)"
                     :aria-describedby="
                         errors.email ? 'reset-email-error' : undefined
                     "
                 />
-                <InputError
-                    id="reset-email-error"
-                    :message="errors.email"
-                    class="mt-2"
-                />
+                <InputError id="reset-email-error" :message="errors.email" />
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">Password</Label>
+                <Label for="password">New password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
+                    class="h-12 w-full"
                     autofocus
-                    placeholder="Password"
+                    placeholder="Enter a new password"
                     :aria-invalid="Boolean(errors.password)"
                     :aria-describedby="
                         errors.password ? 'reset-password-error' : undefined
@@ -82,8 +79,8 @@ const inputEmail = ref(props.email);
                     id="password_confirmation"
                     name="password_confirmation"
                     autocomplete="new-password"
-                    class="mt-1 block w-full"
-                    placeholder="Confirm password"
+                    class="h-12 w-full"
+                    placeholder="Enter your new password again"
                     :aria-invalid="Boolean(errors.password_confirmation)"
                     :aria-describedby="
                         errors.password_confirmation
@@ -99,12 +96,12 @@ const inputEmail = ref(props.email);
 
             <Button
                 type="submit"
-                class="mt-4 w-full"
+                class="mt-1 h-12 w-full rounded-lg text-sm font-semibold"
                 :disabled="processing"
                 data-test="reset-password-button"
             >
                 <Spinner v-if="processing" />
-                Reset password
+                {{ processing ? 'Resetting password…' : 'Reset password' }}
             </Button>
         </div>
     </Form>

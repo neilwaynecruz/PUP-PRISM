@@ -27,7 +27,7 @@ class AttachmentController extends Controller
         } catch (\RuntimeException $exception) {
             return back()->withErrors(['file' => $exception->getMessage()]);
         }
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The supporting document has been uploaded.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Document uploaded.')]);
 
         return back();
     }
@@ -60,7 +60,7 @@ class AttachmentController extends Controller
             return back()->withErrors(['attachment' => $exception->getMessage()]);
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('The document has been removed from active use.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Document removed.')]);
 
         return back();
     }

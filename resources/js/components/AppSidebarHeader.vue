@@ -25,36 +25,38 @@ function openGlobalSearch(): void {
 
 <template>
     <header
-        class="relative flex h-14 shrink-0 items-center justify-between gap-3 border-b border-sidebar-border/50 bg-card/50 px-5 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 md:px-4"
+        class="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card/90 px-3 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12 sm:gap-3 sm:px-6 md:rounded-t-xl lg:px-8"
     >
         <div
             v-if="isNavigating"
-            class="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-primary/10"
+            class="absolute inset-x-0 top-0 h-0.5 overflow-hidden bg-primary/15"
         >
-            <div class="h-full w-1/3 animate-pulse rounded-full bg-primary" />
+            <div
+                class="h-full w-1/3 animate-pulse bg-primary motion-reduce:animate-none"
+            />
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2.5">
             <SidebarTrigger
-                class="-ml-1 text-muted-foreground transition-colors hover:text-foreground"
+                class="-ml-1 rounded-lg text-muted-foreground transition-colors hover:bg-primary/8 hover:text-primary"
             />
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex shrink-0 items-center gap-2">
             <div
                 v-if="isNavigating"
                 role="status"
                 aria-live="polite"
-                class="hidden items-center gap-2 rounded-full border border-primary/15 bg-background/95 px-3 py-1 text-xs font-medium text-foreground shadow-sm backdrop-blur md:inline-flex"
+                class="hidden items-center gap-2 rounded-full border border-primary/20 bg-card/95 px-3 py-1 text-xs font-medium whitespace-nowrap text-foreground shadow-sm backdrop-blur lg:inline-flex"
             >
                 <LoaderCircle
                     aria-hidden="true"
                     class="h-3.5 w-3.5 animate-spin text-primary motion-reduce:animate-none"
                 />
-                <span>
+                <span class="max-w-48 truncate">
                     {{
                         pendingLabel
                             ? `Opening ${pendingLabel}…`
@@ -69,14 +71,16 @@ function openGlobalSearch(): void {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="inline-flex items-center gap-2 rounded-lg border-dashed"
+                class="inline-flex min-w-11 items-center gap-2 rounded-lg border-border/80 bg-background/75 text-muted-foreground shadow-2xs hover:border-primary/40 hover:bg-card hover:text-foreground sm:min-w-0 dark:bg-surface-elevated/70"
                 @click="openGlobalSearch"
             >
-                <Search aria-hidden="true" class="h-4 w-4" />
-                <span class="hidden sm:inline">Search</span>
-                <span
-                    class="hidden rounded bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground md:inline-flex"
-                    >Ctrl+K</span
+                <Search aria-hidden="true" class="h-4 w-4 text-primary/80" />
+                <span class="sr-only text-xs font-medium sm:not-sr-only"
+                    >Search</span
+                >
+                <kbd
+                    class="hidden rounded-md border border-border/80 bg-muted/80 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-muted-foreground lg:inline-flex"
+                    >Ctrl+K</kbd
                 >
             </Button>
         </div>

@@ -7,7 +7,6 @@ import {
     Building2,
     Calendar,
     CheckCircle2,
-    FileSpreadsheet,
     Minus,
     Package,
     Plus,
@@ -36,6 +35,7 @@ import {
     manilaCalendarDate,
 } from '@/lib/dateFormatting';
 import type { ProcurementOcrDraft } from '@/lib/ocrReview';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     create as purchaseOrdersCreate,
     index as purchaseOrdersIndex,
@@ -81,9 +81,8 @@ defineOptions({
     name: 'InventoryPurchaseOrderCreatePage',
     layout: {
         breadcrumbs: [
-            { title: 'Inventory', href: purchaseOrdersIndex() },
-            { title: 'Purchase Orders', href: purchaseOrdersIndex() },
-            { title: 'New', href: purchaseOrdersCreate() },
+            { title: 'Purchase orders', href: purchaseOrdersIndex() },
+            { title: 'Add', href: purchaseOrdersCreate() },
         ],
     },
 });
@@ -131,7 +130,7 @@ function addDocumentNote(): void {
     }
 
     documentNotice.value =
-        'Reviewed source reference added to draft notes. Delivery date, quantities, prices, and tax were not changed.';
+        'Document details added to your notes. The delivery date, quantities, prices, and tax were not changed.';
 }
 const quickEntryQty = ref(1);
 const showQuickSuggestions = ref(false);
@@ -261,7 +260,7 @@ function addOrIncrementProduct(
         product.supplier_id !== currentSupplierId
     ) {
         showNotice(
-            `${product.sku} (${product.name}) is assigned to ${product.supplier ?? 'another supplier'} and cannot be mixed into this supplier's PO.`,
+            `${product.name} (${product.sku}) comes from ${product.supplier ?? 'another supplier'}. Add it to a separate purchase order for that supplier.`,
             'warning',
         );
 
@@ -279,7 +278,7 @@ function addOrIncrementProduct(
             Math.max(0, Number(existingLine.qty_ordered) || 0) + qty;
         existingLine.qty_ordered = String(nextQty);
         showNotice(
-            `Updated ${product.sku} — quantity increased to ${nextQty}.`,
+            `Quantity for ${product.name} increased to ${nextQty}.`,
             'success',
         );
 
@@ -308,7 +307,7 @@ function addOrIncrementProduct(
         });
     }
 
-    showNotice(`Added ${product.sku} (${product.name}) × ${qty}.`, 'success');
+    showNotice(`${product.name} added (quantity: ${qty}).`, 'success');
 }
 
 function handleQuickAdd(): void {
@@ -316,7 +315,7 @@ function handleQuickAdd(): void {
 
     if (!match) {
         showNotice(
-            `No active product matched "${quickEntryQuery.value.trim()}". Try browsing the catalog.`,
+            `No active product matches "${quickEntryQuery.value.trim()}". Try a different search or browse products.`,
             'warning',
         );
 
@@ -344,7 +343,7 @@ function handleScannedCode(rawCode: string): void {
 
     if (!product) {
         showNotice(
-            `Scanned code "${cleaned}" did not match any active product SKU.`,
+            `No active product has the product code "${cleaned}".`,
             'warning',
         );
 
@@ -437,7 +436,7 @@ function onProductChange(index: number): void {
 
         if (product) {
             showNotice(
-                `${product.sku} was already on line ${duplicateIndex + 1}. Merged quantity to ${mergedQty}.`,
+                `${product.name} was already on this order. We combined the quantities for a total of ${mergedQty}.`,
                 'info',
             );
         }
@@ -537,68 +536,49 @@ function submitPurchaseOrder(): void {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6">
-        <Head title="New Purchase Order" />
+    <div class="prism-page">
+        <Head title="New purchase order" />
 
-        <!-- Header Banner -->
-        <div
-            class="relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-        >
-            <div
-                class="pointer-events-none absolute -top-16 -right-16 size-52 rounded-full bg-primary/5 blur-2xl"
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="New purchase order"
+                description="Select a supplier, add the products you need, and save the order as a draft. You can review it before sending."
             />
-            <div
-                class="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-                <div class="flex items-start gap-3.5">
-                    <div
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-2xs"
-                    >
-                        <FileSpreadsheet class="size-5" />
-                    </div>
-                    <Heading
-                        title="New purchase order"
-                        description="Create a draft supplier purchase order by searching, scanning, or browsing products."
-                    />
-                </div>
-                <Button
-                    as-child
-                    variant="outline"
-                    class="w-full shrink-0 sm:w-auto"
+            <div class="prism-actions">
+                <Button as-child variant="outline"
+                    ><Link :href="purchaseOrdersIndex()"
+                        ><ArrowLeft class="size-4" />Back to purchase
+                        orders</Link
+                    ></Button
                 >
-                    <Link :href="purchaseOrdersIndex()">
-                        <ArrowLeft class="mr-1.5 size-4" />
-                        Back to purchase orders
-                    </Link>
-                </Button>
             </div>
         </div>
 
         <form
-            class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]"
+            class="grid min-w-0 grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_340px]"
             @submit.prevent="submitPurchaseOrder"
         >
             <!-- Left Main Column -->
-            <div class="flex flex-col gap-6">
+            <div class="flex min-w-0 flex-col gap-5 sm:gap-6">
                 <section
-                    class="grid min-w-0 gap-3 rounded-2xl border border-border bg-card p-5"
+                    class="prism-panel prism-panel-body grid grid-cols-1 gap-3"
                     aria-labelledby="procurement-ocr-title"
                 >
-                    <h2 id="procurement-ocr-title" class="font-semibold">
-                        Procurement document assistance
+                    <h2 id="procurement-ocr-title" class="prism-section-title">
+                        Fill in from a document
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        Read a quotation, invoice, or delivery-receipt image.
-                        Review fields, then explicitly match existing records.
-                        Selected PDF pages and images are supported. No table,
-                        price, or quantity extraction.
+                        Scan text from an image or PDF of a quotation, invoice,
+                        or delivery receipt. You choose which details to use.
+                        Prices and quantities are not scanned.
                     </p>
                     <OcrAssistButton
-                        label="Read procurement document"
-                        title="Review procurement document"
-                        description="Review source text and correct suggested fields. Ambiguous dates must be corrected; nothing creates or submits an order."
-                        submit-label="Review draft matches"
-                        help="Only draft suggestions are returned. Match existing suppliers and products, then complete the normal purchase-order workflow."
+                        label="Scan text from document"
+                        title="Review scanned document"
+                        description="Check the scanned text and correct any mistakes. Unclear dates must be fixed. This step does not create or send an order."
+                        submit-label="Find matches"
+                        help="These are only suggestions. Next, choose the matching supplier and products, then finish the purchase order as usual."
                         document
                         @document="
                             procurementDraft = $event;
@@ -607,24 +587,18 @@ function submitPurchaseOrder(): void {
                     />
                     <div
                         v-if="procurementDraft"
-                        class="grid min-w-0 gap-3"
+                        class="grid min-w-0 grid-cols-1 gap-3 rounded-lg border border-border bg-muted/20 p-4"
                         data-testid="procurement-ocr-draft"
                     >
-                        <p class="text-sm break-words">
-                            Reviewed
-                            {{
-                                procurementDraft.documentType.replaceAll(
-                                    '_',
-                                    ' ',
-                                )
-                            }}
-                            · Reference:
-                            {{ procurementDraft.reference || 'unresolved' }} ·
+                        <p class="text-sm wrap-break-word">
+                            {{ statusLabel(procurementDraft.documentType) }} ·
+                            Reference number:
+                            {{ procurementDraft.reference || 'Not found' }} ·
                             Document date:
                             {{
                                 formatDisplayDate(
                                     procurementDraft.documentDate,
-                                    'unresolved',
+                                    'Not found',
                                 )
                             }}
                         </p>
@@ -635,14 +609,17 @@ function submitPurchaseOrder(): void {
                             "
                             type="button"
                             variant="outline"
-                            class="min-h-11 whitespace-normal"
+                            class="h-auto min-h-11 max-w-full whitespace-normal sm:justify-self-start"
                             @click="addDocumentNote"
-                            >Add reviewed reference to order notes</Button
+                            >Add document details to notes</Button
                         >
-                        <p class="text-sm">
-                            Supplier text:
-                            {{ procurementDraft.supplier || 'unresolved' }}.
-                            Choose a matching supplier explicitly:
+                        <p class="text-sm wrap-break-word">
+                            Supplier on document:
+                            {{
+                                procurementDraft.supplier || 'Not found'
+                            }}.<template v-if="documentSuppliers.length">
+                                Select the matching supplier:</template
+                            >
                         </p>
                         <div class="flex flex-wrap gap-2">
                             <Button
@@ -650,11 +627,11 @@ function submitPurchaseOrder(): void {
                                 :key="supplier.id"
                                 type="button"
                                 variant="outline"
-                                class="min-h-11 max-w-full whitespace-normal"
+                                class="h-auto min-h-11 max-w-full whitespace-normal"
                                 @click="
                                     form.supplier_id = String(supplier.id);
                                     documentNotice =
-                                        'Supplier selected. Review the order lines before saving.';
+                                        'Supplier selected. Review the items before saving.';
                                 "
                                 >{{ supplier.name }}</Button
                             >
@@ -663,29 +640,31 @@ function submitPurchaseOrder(): void {
                             v-if="!documentSuppliers.length"
                             class="text-sm text-muted-foreground"
                         >
-                            No supplier match. Use the supplier selector below;
-                            no supplier has been created.
+                            No matching supplier. Select one below. We did not
+                            add a new supplier.
                         </p>
                         <Button
                             v-if="procurementDraft.productCode"
                             type="button"
                             variant="outline"
-                            class="min-h-11 whitespace-normal"
+                            class="h-auto min-h-11 max-w-full whitespace-normal sm:justify-self-start"
                             @click="
                                 quickEntryQuery = procurementDraft.productCode;
                                 showQuickSuggestions = true;
                                 documentNotice =
-                                    'Product search filled. Select the correct catalog item; no line was added.';
+                                    'Product code entered in the search below. Select the correct product to add it.';
                             "
-                            >Search reviewed code:
-                            {{ procurementDraft.productCode }}</Button
+                            ><span class="min-w-0 wrap-break-word"
+                                >Search for product code
+                                {{ procurementDraft.productCode }}</span
+                            ></Button
                         >
                         <Button
                             type="button"
                             variant="ghost"
-                            class="min-h-11"
+                            class="h-auto min-h-11 whitespace-normal sm:justify-self-start"
                             @click="procurementDraft = null"
-                            >Discard document suggestions</Button
+                            >Discard suggestions</Button
                         >
                     </div>
                     <p
@@ -697,32 +676,28 @@ function submitPurchaseOrder(): void {
                     </p>
                 </section>
                 <!-- Section 1: Supplier & Order Parameters -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-                >
+                <section class="prism-panel prism-panel-body">
                     <div
-                        class="mb-5 flex items-center gap-2.5 border-b border-border/60 pb-3.5"
+                        class="mb-4 flex items-center gap-3 border-b border-border pb-4 sm:mb-6"
                     >
-                        <div
-                            class="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                        >
+                        <div class="prism-icon-box">
                             <Building2 class="size-4" />
                         </div>
-                        <div>
-                            <h2
-                                class="text-base font-semibold tracking-tight text-foreground"
-                            >
-                                Supplier &amp; delivery schedule
+                        <div class="min-w-0">
+                            <h2 class="prism-section-title">
+                                Supplier and delivery
                             </h2>
-                            <p class="text-xs text-muted-foreground">
-                                Select an active vendor and configure target
-                                delivery and tax adjustments.
+                            <p class="mt-0.5 text-sm text-muted-foreground">
+                                Select a supplier and enter the expected
+                                delivery date and any tax.
                             </p>
                         </div>
                     </div>
 
-                    <div class="grid gap-4 md:grid-cols-3">
-                        <div class="grid min-w-0 content-start gap-2">
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2 sm:col-span-2"
+                        >
                             <Label for="supplier_id" class="font-medium">
                                 Supplier
                                 <span class="text-destructive">*</span>
@@ -731,9 +706,9 @@ function submitPurchaseOrder(): void {
                                 id="supplier_id"
                                 v-model="form.supplier_id"
                                 required
-                                class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                class="prism-field truncate sm:h-9 sm:py-1"
                             >
-                                <option value="">Select supplier</option>
+                                <option value="">Select a supplier</option>
                                 <option
                                     v-for="supplier in suppliers"
                                     :key="supplier.id"
@@ -745,44 +720,49 @@ function submitPurchaseOrder(): void {
                             <InputError :message="form.errors.supplier_id" />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-2">
-                            <div
-                                class="flex items-center justify-between gap-2"
-                            >
-                                <Label
-                                    for="expected_delivery_at"
-                                    class="font-medium"
-                                >
-                                    Expected delivery date
-                                </Label>
-                                <button
-                                    v-if="selectedSupplier"
-                                    type="button"
-                                    class="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
-                                    @click="applyLeadTimeDate"
-                                >
-                                    <Sparkles class="size-3" />
-                                    <span>
-                                        +{{
-                                            selectedSupplier.lead_time_days ??
-                                            7
-                                        }}d lead time
-                                    </span>
-                                </button>
-                            </div>
-                            <Input
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label
+                                for="expected_delivery_at"
+                                class="font-medium"
+                                >Expected delivery date (optional)</Label
+                            ><Input
                                 id="expected_delivery_at"
                                 v-model="form.expected_delivery_at"
                                 type="date"
-                            />
+                            /><button
+                                v-if="selectedSupplier"
+                                type="button"
+                                class="inline-flex min-h-11 items-center gap-1.5 justify-self-start rounded-lg text-left text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-8"
+                                @click="applyLeadTimeDate"
+                            >
+                                <Sparkles class="size-3.5 shrink-0" /><span
+                                    >Set to
+                                    {{
+                                        selectedSupplier.lead_time_days &&
+                                        selectedSupplier.lead_time_days > 0
+                                            ? selectedSupplier.lead_time_days
+                                            : 7
+                                    }}
+                                    {{
+                                        selectedSupplier.lead_time_days === 1
+                                            ? 'day'
+                                            : 'days'
+                                    }}
+                                    from today</span
+                                >
+                            </button>
                             <InputError
                                 :message="form.errors.expected_delivery_at"
                             />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
                             <Label for="tax" class="font-medium">
-                                Tax / shipping adjustment (PHP)
+                                Tax or shipping in PHP (optional)
                             </Label>
                             <Input
                                 id="tax"
@@ -790,6 +770,7 @@ function submitPurchaseOrder(): void {
                                 type="number"
                                 min="0"
                                 step="0.01"
+                                class="tabular-nums"
                             />
                             <InputError :message="form.errors.tax" />
                         </div>
@@ -798,29 +779,38 @@ function submitPurchaseOrder(): void {
                     <!-- Selected Supplier Metadata Strip -->
                     <div
                         v-if="selectedSupplier"
-                        class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-border/60 bg-muted/25 px-4 py-2.5 text-xs"
+                        class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-border bg-muted/25 px-4 py-3 text-sm"
                     >
-                        <div class="flex items-center gap-1.5">
-                            <span class="text-muted-foreground">Vendor:</span>
+                        <div
+                            class="flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word"
+                        >
+                            <span class="text-muted-foreground">Supplier:</span>
                             <span class="font-semibold text-foreground">{{
                                 selectedSupplier.name
                             }}</span>
                         </div>
                         <div
                             v-if="selectedSupplier.contact_person"
-                            class="flex items-center gap-1.5"
+                            class="flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word"
                         >
-                            <span class="text-muted-foreground">Contact:</span>
+                            <span class="text-muted-foreground"
+                                >Contact person:</span
+                            >
                             <span class="font-medium text-foreground">{{
                                 selectedSupplier.contact_person
                             }}</span>
                         </div>
                         <div
                             v-if="selectedSupplier.payment_terms"
-                            class="flex items-center gap-1.5"
+                            class="flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word"
                         >
-                            <span class="text-muted-foreground">Terms:</span>
-                            <Badge variant="outline" class="h-5 text-[11px]">
+                            <span class="text-muted-foreground"
+                                >Payment terms:</span
+                            >
+                            <Badge
+                                variant="outline"
+                                class="max-w-full whitespace-normal"
+                            >
                                 {{ selectedSupplier.payment_terms }}
                             </Badge>
                         </div>
@@ -829,91 +819,86 @@ function submitPurchaseOrder(): void {
                                 selectedSupplier.lead_time_days !== null &&
                                 selectedSupplier.lead_time_days !== undefined
                             "
-                            class="flex items-center gap-1.5"
+                            class="flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word"
                         >
                             <span class="text-muted-foreground"
-                                >Lead time:</span
+                                >Delivery time:</span
                             >
-                            <span class="font-medium text-foreground"
-                                >{{
-                                    selectedSupplier.lead_time_days
-                                }}
-                                day(s)</span
+                            <span
+                                class="font-medium text-foreground tabular-nums"
+                                >{{ selectedSupplier.lead_time_days }}
+                                {{
+                                    selectedSupplier.lead_time_days === 1
+                                        ? 'day'
+                                        : 'days'
+                                }}</span
                             >
                         </div>
                     </div>
                 </section>
 
                 <!-- Section 2: Multi-Method Product Selection & Line Items -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-                >
+                <section class="prism-panel prism-panel-body">
                     <div
-                        class="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-4 border-b border-border pb-4"
                     >
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                            >
+                        <div class="flex min-w-0 items-center gap-3">
+                            <div class="prism-icon-box">
                                 <Package class="size-4" />
                             </div>
-                            <div>
-                                <h2
-                                    class="text-base font-semibold tracking-tight text-foreground"
-                                >
-                                    Order line items
-                                </h2>
-                                <p class="text-xs text-muted-foreground">
-                                    Add products by name search, manual SKU, QR
-                                    scan, or catalog browser.
+                            <div class="min-w-0">
+                                <h2 class="prism-section-title">Items</h2>
+                                <p class="mt-0.5 text-sm text-muted-foreground">
+                                    Search for products, scan a QR code, or
+                                    browse the product list.
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <div class="prism-actions">
                             <Button
                                 type="button"
                                 variant="secondary"
                                 size="sm"
-                                class="gap-1.5"
+                                class="sm:min-h-11"
                                 @click="isCatalogOpen = true"
                             >
                                 <BookOpen class="size-4" />
-                                Browse Catalog
+                                Browse products
                             </Button>
                             <QrScannerDialog
-                                button-label="Scan QR Code"
+                                button-label="Scan QR code"
                                 button-size="sm"
                                 title="Scan product QR code"
-                                description="Scan a product SKU label to add or increment it on this purchase order."
+                                description="Scan a product label to add the product to this order or increase its quantity."
                                 @scanned="handleScannedCode"
                             />
                             <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                class="sm:min-h-11"
                                 @click="addLine"
                             >
-                                <Plus class="mr-1 size-4" />
-                                Add blank row
+                                <Plus class="size-4" />
+                                Add item
                             </Button>
                         </div>
                     </div>
 
                     <!-- Quick Search / Manual SKU Entry Bar -->
                     <div
-                        class="mt-4 rounded-xl border border-primary/20 bg-primary/[0.03] p-3.5"
+                        class="mt-4 rounded-lg border border-primary/20 bg-primary/[0.03] p-3 sm:p-4"
                     >
                         <Label
                             for="po-quick-product-entry"
-                            class="text-xs font-semibold text-foreground"
-                        >
-                            Quick product lookup (Search by name or enter SKU)
+                            class="font-medium text-foreground"
+                            >Search products
                         </Label>
                         <div
-                            class="mt-1.5 flex flex-col gap-2 sm:flex-row sm:items-center"
+                            class="mt-2 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center"
                         >
-                            <div class="relative flex-1">
+                            <div class="relative min-w-0 sm:min-w-56 sm:flex-1">
                                 <Search
                                     class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
                                 />
@@ -921,8 +906,8 @@ function submitPurchaseOrder(): void {
                                     id="po-quick-product-entry"
                                     v-model="quickEntryQuery"
                                     type="search"
-                                    placeholder="Type product name or SKU (e.g. Copy Paper or CON-001) and press Enter…"
-                                    class="bg-background pl-9"
+                                    placeholder="Name or product code"
+                                    class="pl-9"
                                     autocomplete="off"
                                     @focus="showQuickSuggestions = true"
                                     @input="showQuickSuggestions = true"
@@ -936,18 +921,18 @@ function submitPurchaseOrder(): void {
                                         showQuickSuggestions &&
                                         quickSuggestions.length > 0
                                     "
-                                    class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-lg"
+                                    class="absolute z-30 mt-1 max-h-72 w-full overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
                                 >
                                     <div
-                                        class="px-2 py-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase"
+                                        class="px-2 py-1 text-xs font-medium text-muted-foreground"
                                     >
-                                        Matching active products
+                                        Matching products
                                     </div>
                                     <button
                                         v-for="item in quickSuggestions"
                                         :key="item.id"
                                         type="button"
-                                        class="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition hover:bg-muted"
+                                        class="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted"
                                         @mousedown.prevent="
                                             selectQuickSuggestion(item)
                                         "
@@ -957,31 +942,31 @@ function submitPurchaseOrder(): void {
                                                 class="flex flex-wrap items-center gap-1.5"
                                             >
                                                 <span
-                                                    class="truncate font-semibold text-foreground"
+                                                    class="max-w-full min-w-0 truncate font-semibold text-foreground"
+                                                    :title="item.name"
                                                     >{{ item.name }}</span
                                                 >
                                                 <Badge
                                                     variant="outline"
-                                                    class="h-4 px-1.5 font-mono text-[10px]"
+                                                    class="max-w-full font-mono"
                                                 >
                                                     {{ item.sku }}
                                                 </Badge>
                                                 <Badge
                                                     v-if="item.type === 'asset'"
                                                     variant="secondary"
-                                                    class="h-4 px-1.5 text-[10px]"
                                                 >
                                                     Asset
                                                 </Badge>
                                             </div>
                                             <div
-                                                class="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground"
+                                                class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground tabular-nums"
                                             >
                                                 <span v-if="item.category">
                                                     {{ item.category }}
                                                 </span>
-                                                <span>
-                                                    Stock:
+                                                <span
+                                                    >In stock:
                                                     <strong
                                                         class="text-foreground"
                                                         >{{
@@ -1010,18 +995,17 @@ function submitPurchaseOrder(): void {
                                             </div>
                                         </div>
                                         <span
-                                            class="shrink-0 rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary"
-                                        >
-                                            + Add
+                                            class="shrink-0 rounded-lg bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+                                            >Add
                                         </span>
                                     </button>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-2">
+                            <div class="flex min-w-0 items-center gap-2">
                                 <div class="w-24 shrink-0">
                                     <Label for="po-quick-qty" class="sr-only">
-                                        Quick add quantity
+                                        Quantity to add
                                     </Label>
                                     <Input
                                         id="po-quick-qty"
@@ -1029,18 +1013,19 @@ function submitPurchaseOrder(): void {
                                         type="number"
                                         min="1"
                                         max="1000000"
-                                        class="bg-background text-center"
-                                        placeholder="Qty"
+                                        class="px-1 text-center tabular-nums"
+                                        placeholder="Quantity"
+                                        title="Quantity"
                                     />
                                 </div>
                                 <Button
                                     type="button"
                                     variant="default"
-                                    class="shrink-0"
+                                    class="min-w-0 flex-1 px-2 sm:flex-none sm:px-4"
                                     @click="handleQuickAdd"
                                 >
-                                    <Plus class="mr-1.5 size-4" />
-                                    Add to PO
+                                    <Plus class="size-4" />
+                                    Add to order
                                 </Button>
                             </div>
                         </div>
@@ -1050,11 +1035,11 @@ function submitPurchaseOrder(): void {
                             v-if="actionNotice"
                             role="status"
                             aria-live="polite"
-                            class="mt-2.5 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+                            class="mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-sm font-medium"
                             :class="{
-                                'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300':
+                                'border-status-success/30 bg-status-success/10 text-status-success':
                                     actionNotice.type === 'success',
-                                'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300':
+                                'border-status-warning/30 bg-status-warning/10 text-status-warning':
                                     actionNotice.type === 'warning',
                                 'border-primary/30 bg-primary/10 text-primary':
                                     actionNotice.type === 'info',
@@ -1062,10 +1047,13 @@ function submitPurchaseOrder(): void {
                         >
                             <AlertCircle
                                 v-if="actionNotice.type === 'warning'"
-                                class="size-4 shrink-0"
-                            />
-                            <CheckCircle2 v-else class="size-4 shrink-0" />
-                            <span>{{ actionNotice.text }}</span>
+                                class="mt-0.5 size-4 shrink-0"
+                            /><CheckCircle2
+                                v-else
+                                class="mt-0.5 size-4 shrink-0"
+                            /><span class="min-w-0 wrap-break-word">{{
+                                actionNotice.text
+                            }}</span>
                         </div>
                     </div>
 
@@ -1076,38 +1064,38 @@ function submitPurchaseOrder(): void {
                         <div
                             v-for="(line, index) in form.lines"
                             :key="index"
-                            class="rounded-xl border border-border/70 bg-background p-4 shadow-2xs transition hover:border-border"
+                            class="@container min-w-0 rounded-lg border border-border bg-background p-3 sm:p-4"
                         >
                             <!-- Line Card Header Bar -->
                             <div
-                                class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-2.5"
+                                class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3"
                             >
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <Badge
-                                        variant="outline"
-                                        class="h-5 px-2 font-mono text-[11px] font-semibold"
-                                    >
-                                        Line #{{ index + 1 }}
+                                <div
+                                    class="flex min-w-0 flex-wrap items-center gap-2"
+                                >
+                                    <Badge variant="outline"
+                                        >Item {{ index + 1 }}
                                     </Badge>
                                     <template
                                         v-if="findProductById(line.product_id)"
                                     >
                                         <Badge
                                             variant="outline"
-                                            class="h-5 px-1.5 font-mono text-[10px]"
+                                            class="max-w-full font-mono"
+                                            title="Product code"
                                         >
                                             {{
                                                 findProductById(line.product_id)
                                                     ?.sku
                                             }}
                                         </Badge>
-                                        <Badge
-                                            variant="secondary"
-                                            class="h-5 px-1.5 text-[10px] capitalize"
-                                        >
-                                            {{
-                                                findProductById(line.product_id)
-                                                    ?.type ?? 'item'
+                                        <Badge variant="secondary"
+                                            >{{
+                                                statusLabel(
+                                                    findProductById(
+                                                        line.product_id,
+                                                    )?.type ?? 'item',
+                                                )
                                             }}
                                         </Badge>
                                         <span
@@ -1115,18 +1103,16 @@ function submitPurchaseOrder(): void {
                                                 findProductById(line.product_id)
                                                     ?.category
                                             "
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            •
+                                            class="min-w-0 text-xs wrap-break-word text-muted-foreground"
+                                            >•
                                             {{
                                                 findProductById(line.product_id)
                                                     ?.category
                                             }}
                                         </span>
                                         <span
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            • On hand:
+                                            class="text-xs text-muted-foreground tabular-nums"
+                                            >• In stock:
                                             <strong
                                                 :class="
                                                     (findProductById(
@@ -1135,7 +1121,7 @@ function submitPurchaseOrder(): void {
                                                     (findProductById(
                                                         line.product_id,
                                                     )?.reorder_threshold ?? 0)
-                                                        ? 'text-amber-600 dark:text-amber-400'
+                                                        ? 'text-status-warning'
                                                         : 'text-foreground'
                                                 "
                                             >
@@ -1153,23 +1139,25 @@ function submitPurchaseOrder(): void {
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    class="h-7 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                    class="text-destructive hover:bg-destructive/10 hover:text-destructive"
                                     @click="removeLine(index)"
                                 >
-                                    <Trash2 class="mr-1 size-3.5" />
+                                    <Trash2 class="size-4" />
                                     Remove
                                 </Button>
                             </div>
 
                             <!-- 4-Column Line Fields Grid -->
-                            <div class="grid gap-3 md:grid-cols-12">
+                            <div
+                                class="grid grid-cols-1 gap-4 @md:grid-cols-2 @4xl:grid-cols-12"
+                            >
                                 <!-- Product Select -->
                                 <div
-                                    class="grid min-w-0 content-start gap-1.5 md:col-span-5"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5 @md:col-span-2 @4xl:col-span-4"
                                 >
                                     <Label
                                         :for="`po-line-product-${index}`"
-                                        class="text-xs font-semibold"
+                                        class="text-sm font-medium"
                                     >
                                         Product
                                     </Label>
@@ -1178,16 +1166,18 @@ function submitPurchaseOrder(): void {
                                         :id="`po-line-product-${index}`"
                                         v-model="line.product_id"
                                         required
-                                        class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                        class="prism-field truncate sm:h-9 sm:py-1"
                                         @change="onProductChange(index)"
                                     >
-                                        <option value="">Select product</option>
+                                        <option value="">
+                                            Select a product
+                                        </option>
                                         <option
                                             v-for="product in filteredProducts"
                                             :key="product.id"
                                             :value="String(product.id)"
                                         >
-                                            {{ product.sku }} -
+                                            {{ product.sku }} –
                                             {{ product.name }}
                                         </option>
                                     </select>
@@ -1203,20 +1193,19 @@ function submitPurchaseOrder(): void {
 
                                 <!-- Quantity Ordered with Steppers -->
                                 <div
-                                    class="grid min-w-0 content-start gap-1.5 md:col-span-3"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5 @md:col-span-2 @4xl:col-span-3"
                                 >
                                     <Label
                                         :for="`po-line-qty-${index}`"
-                                        class="text-xs font-semibold"
+                                        class="text-sm font-medium"
                                     >
-                                        Qty ordered
+                                        Quantity
                                     </Label>
                                     <div class="flex items-center gap-1">
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
                                             aria-label="Decrease quantity"
                                             @click="adjustLineQty(index, -1)"
                                         >
@@ -1229,13 +1218,12 @@ function submitPurchaseOrder(): void {
                                             min="1"
                                             max="1000000"
                                             required
-                                            class="min-w-0 px-2 text-center font-medium"
+                                            class="min-w-0 px-2 text-center font-medium tabular-nums"
                                         />
                                         <Button
                                             type="button"
                                             variant="outline"
                                             size="icon"
-                                            class="size-9 shrink-0"
                                             aria-label="Increase quantity"
                                             @click="adjustLineQty(index, 1)"
                                         >
@@ -1253,11 +1241,11 @@ function submitPurchaseOrder(): void {
 
                                 <!-- Unit Price -->
                                 <div
-                                    class="grid min-w-0 content-start gap-1.5 md:col-span-2"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5 @4xl:col-span-2"
                                 >
                                     <Label
                                         :for="`po-line-price-${index}`"
-                                        class="text-xs font-semibold"
+                                        class="text-sm font-medium"
                                     >
                                         Unit price (PHP)
                                     </Label>
@@ -1268,6 +1256,7 @@ function submitPurchaseOrder(): void {
                                         min="0"
                                         step="0.01"
                                         placeholder="0.00"
+                                        class="tabular-nums"
                                     />
                                     <InputError
                                         :message="
@@ -1280,15 +1269,14 @@ function submitPurchaseOrder(): void {
 
                                 <!-- Calculated Line Subtotal -->
                                 <div
-                                    class="grid min-w-0 content-start gap-1.5 md:col-span-2"
+                                    class="grid min-w-0 grid-cols-1 content-start gap-1.5 @4xl:col-span-3"
                                 >
                                     <span
-                                        class="text-xs font-semibold text-muted-foreground"
-                                    >
-                                        Line subtotal
+                                        class="text-sm leading-snug font-medium text-muted-foreground"
+                                        >Subtotal
                                     </span>
                                     <div
-                                        class="flex h-9 items-center truncate rounded-md border border-border/60 bg-muted/30 px-3 font-mono text-xs font-semibold text-foreground"
+                                        class="flex min-h-11 items-center rounded-lg border border-border bg-muted/30 px-3 py-1 font-mono text-sm font-semibold wrap-anywhere text-foreground tabular-nums sm:min-h-9"
                                     >
                                         {{ formatMoney(lineSubtotal(line)) }}
                                     </div>
@@ -1299,19 +1287,17 @@ function submitPurchaseOrder(): void {
                 </section>
 
                 <!-- Section 3: Notes -->
-                <section
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-                >
-                    <div class="grid gap-2">
-                        <Label for="notes" class="font-medium">
-                            Purchase order notes &amp; delivery instructions
+                <section class="prism-panel prism-panel-body">
+                    <div class="grid grid-cols-1 gap-2">
+                        <Label for="notes" class="font-medium"
+                            >Notes and delivery instructions (optional)
                         </Label>
                         <textarea
                             id="notes"
                             v-model="form.notes"
                             rows="3"
-                            placeholder="Include delivery gate instructions, budget reference code, or special packaging notes…"
-                            class="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            placeholder="e.g. delivery entrance, budget reference, or packaging instructions"
+                            class="prism-field"
                         />
                         <InputError :message="form.errors.notes" />
                     </div>
@@ -1319,108 +1305,111 @@ function submitPurchaseOrder(): void {
             </div>
 
             <!-- Right Sidebar: Sticky Order Summary -->
-            <aside class="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
-                <div
-                    class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-                >
-                    <div class="flex items-center justify-between gap-2">
-                        <h2
-                            class="text-sm font-semibold tracking-wider text-muted-foreground uppercase"
-                        >
-                            Order summary
-                        </h2>
-                        <Badge variant="outline">Draft PO</Badge>
+            <aside
+                class="flex min-w-0 flex-col gap-4 xl:sticky xl:top-6 xl:self-start"
+            >
+                <div class="prism-panel prism-panel-body">
+                    <div class="flex items-start justify-between gap-3">
+                        <h2 class="prism-section-title">Order summary</h2>
+                        <Badge variant="outline">Draft</Badge>
                     </div>
 
                     <dl
-                        class="mt-4 space-y-2.5 border-b border-border/60 pb-4 text-xs"
+                        class="mt-4 space-y-3 border-b border-border pb-4 text-sm"
                     >
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted-foreground">Supplier</dt>
-                            <dd class="truncate font-semibold text-foreground">
+                        <div class="flex items-start justify-between gap-3">
+                            <dt class="shrink-0 text-muted-foreground">
+                                Supplier
+                            </dt>
+                            <dd
+                                class="min-w-0 truncate font-semibold text-foreground"
+                                :title="selectedSupplier?.name"
+                            >
                                 {{ selectedSupplier?.name || 'Not selected' }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted-foreground">
+                        <div class="flex items-start justify-between gap-3">
+                            <dt class="shrink-0 text-muted-foreground">
                                 Expected delivery
                             </dt>
                             <dd
-                                class="inline-flex items-center gap-1 font-medium text-foreground"
+                                class="inline-flex items-center gap-1 text-right font-medium text-foreground tabular-nums"
                             >
                                 <Calendar
                                     v-if="form.expected_delivery_at"
-                                    class="size-3 text-muted-foreground"
+                                    class="size-3.5 shrink-0 text-muted-foreground"
                                 />
                                 {{
                                     formatDisplayDate(
                                         form.expected_delivery_at,
-                                        'Not scheduled',
+                                        'Not set',
                                     )
                                 }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted-foreground">
-                                Distinct products
+                        <div class="flex items-start justify-between gap-3">
+                            <dt class="shrink-0 text-muted-foreground">
+                                Items
                             </dt>
-                            <dd class="font-semibold text-foreground">
-                                {{ populatedLineCount }} line(s)
+                            <dd
+                                class="font-semibold text-foreground tabular-nums"
+                            >
+                                {{ populatedLineCount }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between gap-2">
-                            <dt class="text-muted-foreground">
-                                Total units ordered
+                        <div class="flex items-start justify-between gap-3">
+                            <dt class="shrink-0 text-muted-foreground">
+                                Total quantity
                             </dt>
-                            <dd class="font-semibold text-foreground">
-                                {{ totalUnitsOrdered }} unit(s)
+                            <dd
+                                class="font-semibold text-foreground tabular-nums"
+                            >
+                                {{ totalUnitsOrdered }}
                             </dd>
                         </div>
                     </dl>
 
-                    <dl class="mt-4 space-y-2 text-sm">
-                        <div class="flex items-center justify-between">
-                            <dt class="text-xs text-muted-foreground">
-                                Items subtotal
-                            </dt>
-                            <dd class="font-mono text-xs font-medium">
+                    <dl class="mt-4 space-y-3 text-sm">
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-x-3"
+                        >
+                            <dt class="text-muted-foreground">Subtotal</dt>
+                            <dd class="font-mono font-medium tabular-nums">
                                 {{ formatMoney(orderSubtotal) }}
                             </dd>
                         </div>
-                        <div class="flex items-center justify-between">
-                            <dt class="text-xs text-muted-foreground">
-                                Tax / adjustments
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-x-3"
+                        >
+                            <dt class="text-muted-foreground">
+                                Tax or shipping
                             </dt>
-                            <dd class="font-mono text-xs font-medium">
+                            <dd class="font-mono font-medium tabular-nums">
                                 {{ formatMoney(parsedTax) }}
                             </dd>
                         </div>
                         <div
-                            class="flex items-center justify-between border-t border-border/60 pt-3"
+                            class="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-3"
                         >
                             <dt class="font-semibold text-foreground">
                                 Estimated total
                             </dt>
                             <dd
-                                class="font-mono text-base font-bold text-primary"
+                                class="font-mono text-base font-bold text-primary tabular-nums"
                             >
                                 {{ formatMoney(orderGrandTotal) }}
                             </dd>
                         </div>
                     </dl>
 
-                    <div class="mt-5 flex flex-col gap-2.5">
+                    <div class="mt-6 flex flex-col gap-2">
                         <Button
                             type="submit"
                             :disabled="form.processing"
                             class="w-full"
                         >
-                            <CheckCircle2 class="mr-1.5 size-4" />
-                            {{
-                                form.processing
-                                    ? 'Creating purchase order…'
-                                    : 'Create draft purchase order'
-                            }}
+                            <CheckCircle2 class="size-4" />
+                            {{ form.processing ? 'Saving…' : 'Save draft' }}
                         </Button>
                         <Button
                             as-child
@@ -1438,8 +1427,8 @@ function submitPurchaseOrder(): void {
         <!-- Reusable Catalog Browser Modal -->
         <ProductSelectDialog
             v-model:open="isCatalogOpen"
-            title="Browse products for purchase order"
-            description="Search by product name or SKU, filter by category or type, and add items directly to your purchase order."
+            title="Browse products"
+            description="Search by name or product code, filter by category or type, and add products to this order."
             type-filter="all"
             :only-in-stock-default="false"
             :exclude-skus="selectedSkus"

@@ -36,6 +36,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import {
     acknowledge,
     assign,
@@ -152,17 +153,21 @@ onBeforeUnmount(() => {
 const statusTabs = computed(() => [
     {
         value: 'unacknowledged',
-        label: 'Needs review',
+        label: 'Open',
         count: props.summary.unacknowledged,
     },
     {
         value: 'acknowledged',
-        label: 'In progress',
+        label: 'Acknowledged',
         count: props.summary.acknowledged,
     },
-    { value: 'active', label: 'All open', count: props.summary.active },
+    {
+        value: 'active',
+        label: 'All unresolved',
+        count: props.summary.active,
+    },
     { value: 'resolved', label: 'Resolved', count: null },
-    { value: 'all', label: 'Everything', count: null },
+    { value: 'all', label: 'All statuses', count: null },
 ]);
 
 const hasFilters = computed(() =>
@@ -177,16 +182,35 @@ function clearFilters(): void {
 
 const typeLabels: Record<string, string> = {
     low_stock: 'Low stock',
-    expiring: 'Expiring lot',
-    forecast_stockout: 'Forecast stock-out',
+    expiring: 'Expiring soon',
+    forecast_stockout: 'Running out soon',
 };
 
 function typeLabel(value: string): string {
-    return (
-        typeLabels[value] ??
-        value.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
-    );
+    return typeLabels[value] ?? statusLabel(value);
 }
+
+const emptyState = computed(() => {
+    if (hasFilters.value) {
+        return {
+            title: 'No matching alerts',
+            description: 'Try a different search or clear your filters.',
+        };
+    }
+
+    const titles: Record<string, string> = {
+        unacknowledged: 'No open alerts',
+        acknowledged: 'No acknowledged alerts',
+        active: 'No unresolved alerts',
+        resolved: 'No resolved alerts yet',
+    };
+
+    return {
+        title: titles[status.value] ?? 'No alerts yet',
+        description:
+            'PRISM checks stock levels, expiry dates, and usage forecasts every day and adds new alerts here.',
+    };
+});
 
 const severityMeta: Record<
     Severity,
@@ -195,20 +219,19 @@ const severityMeta: Record<
     critical: {
         label: 'Critical',
         classes:
-            'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300',
-        stripe: 'before:bg-rose-500',
+            'border-status-danger/30 bg-status-danger/10 text-status-danger',
+        stripe: 'before:bg-status-danger',
     },
     high: {
         label: 'High',
         classes:
-            'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
-        stripe: 'before:bg-amber-500',
+            'border-status-warning/30 bg-status-warning/10 text-status-warning',
+        stripe: 'before:bg-status-warning',
     },
     medium: {
         label: 'Medium',
-        classes:
-            'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
-        stripe: 'before:bg-sky-500',
+        classes: 'border-status-info/25 bg-status-info/10 text-status-info',
+        stripe: 'before:bg-status-info',
     },
 };
 
@@ -222,19 +245,18 @@ function stateOf(alert: AlertRow): 'open' | 'progress' | 'resolved' {
 
 const stateMeta = {
     open: {
-        label: 'Needs review',
+        label: 'Open',
         classes:
-            'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
+            'border-status-warning/30 bg-status-warning/10 text-status-warning',
     },
     progress: {
-        label: 'In progress',
-        classes:
-            'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+        label: 'Acknowledged',
+        classes: 'border-status-info/25 bg-status-info/10 text-status-info',
     },
     resolved: {
         label: 'Resolved',
         classes:
-            'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+            'border-status-success/25 bg-status-success/10 text-status-success',
     },
 };
 
@@ -263,13 +285,13 @@ function formatAge(value: string | null): string {
     );
 
     if (minutes < 60) {
-        return `${minutes} min ago`;
+        return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`;
     }
 
     const hours = Math.round(minutes / 60);
 
     if (hours < 48) {
-        return `${hours} hr ago`;
+        return hours === 1 ? '1 hour ago' : `${hours} hours ago`;
     }
 
     return `${Math.round(hours / 24)} days ago`;
@@ -336,61 +358,57 @@ function submitResolve(): void {
 <template>
     <Head title="Alerts" />
 
-    <div
-        class="mx-auto flex w-full max-w-400 flex-col gap-6 p-4 sm:p-6 lg:p-8"
-        data-testid="alerts-page"
-    >
-        <div
-            class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
-        >
+    <div class="prism-page" data-testid="alerts-page">
+        <div class="prism-page-header">
             <Heading
                 variant="small"
-                title="Inventory alerts"
-                description="Review low-stock, expiring-lot, and forecast alerts. Acknowledge an alert, assign an owner, then resolve it once the issue is handled."
+                title="Alerts"
+                description="Review stock and expiry alerts. Acknowledge an alert, assign it to someone, and resolve it once the problem is handled."
             />
             <div
-                class="inline-flex w-fit items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1.5 text-xs text-muted-foreground shadow-xs"
+                class="prism-pill border-border bg-card px-3 py-1 text-muted-foreground shadow-2xs"
             >
-                <BellRing class="h-3.5 w-3.5 text-primary" />
+                <BellRing aria-hidden="true" class="size-3.5 text-primary" />
                 {{ summary.resolved_this_week }} resolved in the last 7 days
             </div>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <button
                 type="button"
-                class="rounded-xl border border-amber-500/30 bg-card p-4 text-left shadow-sm transition hover:border-amber-500/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="min-w-0 cursor-pointer rounded-xl border border-status-warning/30 bg-card p-4 text-left shadow-card transition hover:border-status-warning/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-5"
                 :class="{
-                    'ring-2 ring-amber-500/40': status === 'unacknowledged',
+                    'ring-2 ring-status-warning/40':
+                        status === 'unacknowledged',
                 }"
                 @click="status = 'unacknowledged'"
             >
-                <div class="flex items-center justify-between">
-                    <span
-                        class="text-xs font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300"
-                        >Needs review</span
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-status-warning"
+                        >Open</span
                     >
-                    <AlertTriangle class="h-4 w-4 text-amber-500" />
+                    <AlertTriangle class="h-4 w-4 text-status-warning" />
                 </div>
                 <div class="mt-2 text-3xl font-semibold tabular-nums">
                     {{ summary.unacknowledged }}
                 </div>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    Not yet acknowledged by anyone.
+                    No one has acknowledged these yet.
                 </p>
             </button>
             <button
                 type="button"
-                class="rounded-xl border border-sky-500/25 bg-card p-4 text-left shadow-sm transition hover:border-sky-500/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                :class="{ 'ring-2 ring-sky-500/40': status === 'acknowledged' }"
+                class="min-w-0 cursor-pointer rounded-xl border border-status-info/25 bg-card p-4 text-left shadow-card transition hover:border-status-info/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-5"
+                :class="{
+                    'ring-2 ring-status-info/40': status === 'acknowledged',
+                }"
                 @click="status = 'acknowledged'"
             >
-                <div class="flex items-center justify-between">
-                    <span
-                        class="text-xs font-semibold tracking-wide text-sky-700 uppercase dark:text-sky-300"
-                        >In progress</span
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-status-info"
+                        >Acknowledged</span
                     >
-                    <Clock3 class="h-4 w-4 text-sky-500" />
+                    <Clock3 class="h-4 w-4 text-status-info" />
                 </div>
                 <div class="mt-2 text-3xl font-semibold tabular-nums">
                     {{ summary.acknowledged }}
@@ -401,7 +419,7 @@ function submitResolve(): void {
             </button>
             <button
                 type="button"
-                class="rounded-xl border border-primary/25 bg-card p-4 text-left shadow-sm transition hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="min-w-0 cursor-pointer rounded-xl border border-primary/25 bg-card p-4 text-left shadow-card transition hover:border-primary/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-5"
                 :class="{
                     'ring-2 ring-primary/40':
                         currentUserId !== null &&
@@ -412,9 +430,8 @@ function submitResolve(): void {
                     assignedTo = currentUserId ? String(currentUserId) : '';
                 "
             >
-                <div class="flex items-center justify-between">
-                    <span
-                        class="text-xs font-semibold tracking-wide text-primary uppercase"
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-primary"
                         >Assigned to me</span
                     >
                     <UserCheck class="h-4 w-4 text-primary" />
@@ -423,16 +440,12 @@ function submitResolve(): void {
                     {{ summary.assigned_to_me }}
                 </div>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    Open alerts you are responsible for.
+                    Unresolved alerts you are responsible for.
                 </p>
             </button>
-            <div
-                class="rounded-xl border border-border/60 bg-card p-4 shadow-sm"
-            >
-                <div
-                    class="text-xs font-semibold tracking-wide text-muted-foreground uppercase"
-                >
-                    Open by type
+            <div class="prism-panel p-4 sm:p-5">
+                <div class="text-sm font-semibold text-muted-foreground">
+                    Unresolved by type
                 </div>
                 <ul
                     v-if="Object.keys(summary.active_by_type).length"
@@ -444,13 +457,15 @@ function submitResolve(): void {
                     >
                         <button
                             type="button"
-                            class="flex w-full items-center justify-between rounded-md px-1.5 py-0.5 text-left hover:bg-muted/60"
+                            class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1 text-left hover:bg-muted/60 sm:min-h-8"
                             @click="
                                 type = String(alertType);
                                 status = 'active';
                             "
                         >
-                            <span>{{ typeLabel(String(alertType)) }}</span>
+                            <span class="min-w-0 truncate">{{
+                                typeLabel(String(alertType))
+                            }}</span>
                             <span class="font-semibold tabular-nums">{{
                                 count
                             }}</span>
@@ -458,14 +473,14 @@ function submitResolve(): void {
                     </li>
                 </ul>
                 <p v-else class="mt-2 text-sm text-muted-foreground">
-                    No open alerts.
+                    No unresolved alerts.
                 </p>
             </div>
         </div>
 
-        <div class="rounded-xl border border-border/60 bg-card shadow-sm">
+        <div class="prism-panel overflow-hidden">
             <div
-                class="flex gap-1 overflow-x-auto border-b border-border/60 px-3 pt-3"
+                class="flex flex-wrap gap-x-1 border-b border-border px-2 pt-2 sm:px-3"
                 role="tablist"
                 aria-label="Alert status"
             >
@@ -475,7 +490,7 @@ function submitResolve(): void {
                     type="button"
                     role="tab"
                     :aria-selected="status === tab.value"
-                    class="-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium transition-colors"
+                    class="-mb-px inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors sm:min-h-10"
                     :class="
                         status === tab.value
                             ? 'border-primary text-primary'
@@ -486,26 +501,24 @@ function submitResolve(): void {
                     {{ tab.label }}
                     <span
                         v-if="tab.count !== null"
-                        class="rounded-full bg-muted px-1.5 py-0.5 text-[11px] tabular-nums"
+                        class="rounded-full bg-muted px-1.5 py-0.5 text-xs tabular-nums"
                         >{{ tab.count }}</span
                     >
                 </button>
             </div>
 
-            <div
-                class="grid gap-3 p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-[2fr_1fr_1fr_auto]"
-            >
+            <div class="prism-toolbar p-4">
                 <Input
                     v-model="search"
                     type="search"
                     aria-label="Search alerts"
-                    placeholder="Search by message, product name, or SKU"
-                    class="h-10 rounded-lg sm:col-span-2 lg:col-span-1"
+                    placeholder="Search by message, product, or product code"
+                    class="sm:min-w-64 sm:flex-[2_1_18rem]"
                 />
                 <select
                     v-model="type"
                     aria-label="Alert type"
-                    class="h-10 rounded-lg border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none"
+                    class="prism-field sm:w-auto sm:min-w-44 sm:flex-1"
                 >
                     <option value="">All types</option>
                     <option
@@ -519,9 +532,9 @@ function submitResolve(): void {
                 <select
                     v-model="assignedTo"
                     aria-label="Assigned to"
-                    class="h-10 rounded-lg border border-input bg-background px-3 text-sm shadow-xs focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none"
+                    class="prism-field sm:w-auto sm:min-w-44 sm:flex-1"
                 >
-                    <option value="">Anyone</option>
+                    <option value="">All people</option>
                     <option value="-1">Unassigned</option>
                     <option
                         v-for="operator in operators"
@@ -532,57 +545,45 @@ function submitResolve(): void {
                         }}{{ operator.id === currentUserId ? ' (you)' : '' }}
                     </option>
                 </select>
-                <Button
-                    v-if="hasFilters"
-                    variant="ghost"
-                    class="h-10"
-                    @click="clearFilters"
-                >
-                    Clear
+                <Button v-if="hasFilters" variant="ghost" @click="clearFilters">
+                    Clear filters
                 </Button>
             </div>
 
             <div
                 v-if="alerts.data.length === 0"
-                class="flex flex-col items-center gap-2 border-t border-border/60 px-4 py-14 text-center"
+                class="flex flex-col items-center gap-2 border-t border-border px-4 py-12 text-center"
             >
-                <CheckCircle2 class="h-8 w-8 text-emerald-500/70" />
-                <p class="text-sm font-medium">
-                    {{
-                        status === 'unacknowledged' && !hasFilters
-                            ? 'Nothing needs review right now.'
-                            : 'No alerts match these filters.'
-                    }}
-                </p>
-                <p class="text-xs text-muted-foreground">
-                    New alerts are generated daily from stock levels, lot expiry
-                    dates, and demand forecasts.
+                <CheckCircle2
+                    aria-hidden="true"
+                    class="size-8 text-status-success"
+                />
+                <p class="prism-section-title">{{ emptyState.title }}</p>
+                <p class="max-w-md text-sm text-muted-foreground">
+                    {{ emptyState.description }}
                 </p>
             </div>
 
-            <ul
-                v-else
-                class="divide-y divide-border/60 border-t border-border/60"
-            >
+            <ul v-else class="divide-y divide-border border-t border-border">
                 <li
                     v-for="alert in alerts.data"
                     :key="alert.id"
-                    class="relative px-4 py-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1"
+                    class="relative py-4 pr-4 pl-5 before:absolute before:inset-y-0 before:left-0 before:w-1 sm:pr-6 sm:pl-7"
                     :class="[
                         alert.is_active
                             ? severityMeta[alert.severity].stripe
-                            : 'opacity-80 before:bg-emerald-500/60',
+                            : 'bg-muted/30 before:bg-status-success/60',
                     ]"
                     data-testid="alert-row"
                 >
                     <div
-                        class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between"
+                        class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between"
                     >
                         <div class="min-w-0 flex-1 space-y-1.5">
                             <div class="flex flex-wrap items-center gap-1.5">
                                 <span
                                     v-if="alert.is_active"
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                                    class="prism-pill"
                                     :class="
                                         severityMeta[alert.severity].classes
                                     "
@@ -590,29 +591,31 @@ function submitResolve(): void {
                                     {{ severityMeta[alert.severity].label }}
                                 </span>
                                 <span
-                                    class="inline-flex rounded-full border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-semibold text-foreground/80"
+                                    class="prism-pill border-border bg-muted/50 text-foreground"
                                 >
                                     {{ typeLabel(alert.type) }}
                                 </span>
                                 <span
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                                    class="prism-pill"
                                     :class="stateMeta[stateOf(alert)].classes"
                                 >
                                     {{ stateMeta[stateOf(alert)].label }}
                                 </span>
-                                <span class="text-xs text-muted-foreground">
-                                    · {{ formatAge(alert.detected_at) }}
+                                <span
+                                    class="text-xs whitespace-nowrap text-muted-foreground"
+                                >
+                                    {{ formatAge(alert.detected_at) }}
                                 </span>
                             </div>
 
-                            <p class="text-sm text-foreground">
+                            <p class="text-sm wrap-break-word text-foreground">
                                 {{ alert.message }}
                             </p>
 
                             <div
-                                class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
+                                class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs wrap-break-word text-muted-foreground tabular-nums"
                             >
-                                <span v-if="alert.product">
+                                <span v-if="alert.product" class="min-w-0">
                                     <Link
                                         :href="productShow(alert.product.id)"
                                         class="font-medium text-foreground/90 underline-offset-2 hover:text-primary hover:underline"
@@ -629,12 +632,12 @@ function submitResolve(): void {
                                         alert.product?.on_hand_qty !== undefined
                                     "
                                 >
-                                    On hand:
+                                    In stock:
                                     <span
                                         class="font-semibold tabular-nums"
                                         :class="
                                             alert.product.on_hand_qty <= 0
-                                                ? 'text-rose-600 dark:text-rose-400'
+                                                ? 'text-status-danger'
                                                 : 'text-foreground/90'
                                         "
                                         >{{ alert.product.on_hand_qty }}</span
@@ -645,14 +648,14 @@ function submitResolve(): void {
                                             null
                                         "
                                     >
-                                        / reorder at
+                                        · Reorder level:
                                         {{
                                             alert.product.reorder_threshold
                                         }}</template
                                     >
                                 </span>
                                 <span v-if="alert.stock_lot?.expires_at">
-                                    Lot
+                                    Batch
                                     {{
                                         alert.stock_lot.reference_no ??
                                         `#${alert.stock_lot.id}`
@@ -669,7 +672,7 @@ function submitResolve(): void {
                                     ({{ alert.stock_lot.qty_remaining }} left)
                                 </span>
                                 <span>
-                                    Owner:
+                                    Assigned to:
                                     <span
                                         class="font-medium text-foreground/90"
                                         >{{
@@ -682,28 +685,30 @@ function submitResolve(): void {
                         </div>
 
                         <div
-                            class="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end"
+                            class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center xl:shrink-0 xl:justify-end"
                         >
                             <Button
                                 v-if="alert.is_active && !alert.acknowledged_at"
                                 size="sm"
-                                class="rounded-lg"
                                 :disabled="processingAlertId === alert.id"
                                 data-testid="alert-acknowledge-button"
                                 @click="acknowledgeAlert(alert)"
                             >
-                                <Eye class="mr-1.5 h-3.5 w-3.5" />
+                                <Eye aria-hidden="true" class="size-4" />
                                 Acknowledge
                             </Button>
                             <Button
                                 v-else-if="alert.is_active"
                                 size="sm"
-                                class="rounded-lg bg-emerald-600 text-white hover:bg-emerald-600/90"
+                                class="border-status-success bg-status-success text-background hover:border-status-success hover:bg-status-success/90 dark:border-status-success dark:bg-status-success dark:text-background dark:hover:border-status-success dark:hover:bg-status-success/90"
                                 :disabled="processingAlertId === alert.id"
                                 data-testid="alert-resolve-button"
                                 @click="openResolveDialog(alert)"
                             >
-                                <CheckCircle2 class="mr-1.5 h-3.5 w-3.5" />
+                                <CheckCircle2
+                                    aria-hidden="true"
+                                    class="size-4"
+                                />
                                 Resolve
                             </Button>
 
@@ -712,22 +717,30 @@ function submitResolve(): void {
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        class="rounded-lg"
                                         :disabled="
                                             processingAlertId === alert.id
                                         "
                                         data-testid="alert-assign-button"
                                     >
-                                        <UserPlus class="mr-1.5 h-3.5 w-3.5" />
+                                        <UserPlus
+                                            aria-hidden="true"
+                                            class="size-4"
+                                        />
                                         {{
                                             alert.assigned_to
                                                 ? 'Reassign'
                                                 : 'Assign'
                                         }}
-                                        <ChevronDown class="ml-1 h-3.5 w-3.5" />
+                                        <ChevronDown
+                                            aria-hidden="true"
+                                            class="size-4"
+                                        />
                                     </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" class="w-60">
+                                <DropdownMenuContent
+                                    align="end"
+                                    class="max-h-80 w-64 max-w-[calc(100vw-2rem)] overflow-y-auto"
+                                >
                                     <DropdownMenuLabel class="text-xs">
                                         Assign to an Admin or Supply Head
                                     </DropdownMenuLabel>
@@ -744,7 +757,10 @@ function submitResolve(): void {
                                         "
                                     >
                                         <div class="min-w-0">
-                                            <div class="truncate text-sm">
+                                            <div
+                                                class="truncate text-sm"
+                                                :title="operator.name"
+                                            >
                                                 {{ operator.name
                                                 }}{{
                                                     operator.id ===
@@ -754,7 +770,8 @@ function submitResolve(): void {
                                                 }}
                                             </div>
                                             <div
-                                                class="truncate text-[11px] text-muted-foreground"
+                                                class="truncate text-xs text-muted-foreground"
+                                                :title="operator.email"
                                             >
                                                 {{ operator.email }}
                                             </div>
@@ -766,13 +783,13 @@ function submitResolve(): void {
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                class="rounded-lg"
                                 :aria-expanded="expandedAlertIds.has(alert.id)"
                                 @click="toggleDetails(alert.id)"
                             >
                                 History
                                 <ChevronDown
-                                    class="ml-1 h-3.5 w-3.5 transition-transform"
+                                    aria-hidden="true"
+                                    class="size-4 transition-transform"
                                     :class="{
                                         'rotate-180': expandedAlertIds.has(
                                             alert.id,
@@ -785,15 +802,15 @@ function submitResolve(): void {
 
                     <div
                         v-if="expandedAlertIds.has(alert.id)"
-                        class="mt-3 grid gap-4 rounded-lg border border-border/60 bg-muted/30 p-3 text-xs sm:grid-cols-[1fr_auto]"
+                        class="mt-4 grid grid-cols-1 gap-4 rounded-lg border border-border bg-muted/30 p-4 text-sm sm:grid-cols-[minmax(0,1fr)_auto] sm:text-xs"
                     >
-                        <ol class="space-y-2">
+                        <ol class="min-w-0 space-y-2 wrap-break-word">
                             <li class="flex gap-2">
                                 <span
-                                    class="mt-1 h-2 w-2 shrink-0 rounded-full bg-amber-500"
+                                    class="mt-1 h-2 w-2 shrink-0 rounded-full bg-status-warning"
                                 />
                                 <span>
-                                    <span class="font-semibold">Detected</span>
+                                    <span class="font-semibold">Created</span>
                                     · {{ formatDate(alert.detected_at) }}
                                 </span>
                             </li>
@@ -802,7 +819,7 @@ function submitResolve(): void {
                                     class="mt-1 h-2 w-2 shrink-0 rounded-full"
                                     :class="
                                         alert.acknowledged_at
-                                            ? 'bg-sky-500'
+                                            ? 'bg-status-info'
                                             : 'bg-border'
                                     "
                                 />
@@ -812,7 +829,8 @@ function submitResolve(): void {
                                     >
                                     by
                                     {{
-                                        alert.acknowledged_by?.name ?? 'Unknown'
+                                        alert.acknowledged_by?.name ??
+                                        'an unknown user'
                                     }}
                                     · {{ formatDate(alert.acknowledged_at) }}
                                 </span>
@@ -825,7 +843,7 @@ function submitResolve(): void {
                                     class="mt-1 h-2 w-2 shrink-0 rounded-full"
                                     :class="
                                         alert.resolved_at
-                                            ? 'bg-emerald-500'
+                                            ? 'bg-status-success'
                                             : 'bg-border'
                                     "
                                 />
@@ -836,8 +854,8 @@ function submitResolve(): void {
                                         {{ alert.resolved_by.name }}</template
                                     >
                                     <template v-else>
-                                        automatically when stock
-                                        recovered</template
+                                        automatically when stock was
+                                        restored</template
                                     >
                                     · {{ formatDate(alert.resolved_at) }}
                                     <span
@@ -851,21 +869,27 @@ function submitResolve(): void {
                                 >
                             </li>
                         </ol>
-                        <div v-if="alert.product" class="flex flex-col gap-1.5">
+                        <div v-if="alert.product" class="flex flex-col gap-1">
                             <Link
                                 :href="productShow(alert.product.id)"
-                                class="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                                class="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline sm:min-h-8"
                             >
-                                <ExternalLink class="h-3 w-3" />
-                                Open product record
+                                <ExternalLink
+                                    aria-hidden="true"
+                                    class="size-3.5 shrink-0"
+                                />
+                                View product details
                             </Link>
                             <Link
                                 v-if="alert.type !== 'expiring'"
                                 :href="forecastShow(alert.product.id)"
-                                class="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                                class="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary hover:underline sm:min-h-8"
                             >
-                                <ExternalLink class="h-3 w-3" />
-                                View demand forecast
+                                <ExternalLink
+                                    aria-hidden="true"
+                                    class="size-3.5 shrink-0"
+                                />
+                                View usage forecast
                             </Link>
                         </div>
                     </div>
@@ -878,22 +902,23 @@ function submitResolve(): void {
         <Dialog v-model:open="resolveDialogOpen">
             <DialogContent class="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>Resolve alert</DialogTitle>
-                    <DialogDescription>
+                    <DialogTitle>Resolve this alert?</DialogTitle>
+                    <DialogDescription class="wrap-break-word">
                         {{ selectedAlert?.message }}
+                        <span class="mt-2 block"
+                            >The alert will move to the Resolved tab.</span
+                        >
                     </DialogDescription>
                 </DialogHeader>
-                <div class="grid gap-2">
-                    <Label for="resolution-notes"
-                        >What was done? (optional)</Label
-                    >
+                <div class="grid min-w-0 gap-2">
+                    <Label for="resolution-notes">Notes (optional)</Label>
                     <textarea
                         id="resolution-notes"
                         v-model="resolveForm.resolution_notes"
                         rows="4"
                         maxlength="2000"
-                        class="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:border-ring focus:ring-2 focus:ring-ring/20 focus:outline-none"
-                        placeholder="e.g. Purchase order PO-2026-0042 raised for 200 units."
+                        class="prism-field"
+                        placeholder="Describe what was done, for example: Created a purchase order for 200 units."
                     />
                     <InputError
                         :message="resolveForm.errors.resolution_notes"
@@ -908,11 +933,7 @@ function submitResolve(): void {
                         data-testid="alert-resolve-confirm"
                         @click="submitResolve"
                     >
-                        {{
-                            resolveForm.processing
-                                ? 'Resolving…'
-                                : 'Resolve alert'
-                        }}
+                        {{ resolveForm.processing ? 'Resolving…' : 'Resolve' }}
                     </Button>
                 </DialogFooter>
             </DialogContent>

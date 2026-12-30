@@ -20,145 +20,171 @@ defineProps<{
     pendingRequisitionsCount: number;
     pendingBookingsCount: number;
 }>();
+
+function pluralize(count: number, singular: string, plural: string): string {
+    return `${count} ${count === 1 ? singular : plural}`;
+}
+
+const cardClass =
+    'flex min-w-0 flex-col justify-between rounded-lg border border-border bg-background/60 p-4 transition-colors hover:border-foreground/25';
+const linkClass =
+    'inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary underline decoration-primary/35 underline-offset-4 transition-colors hover:decoration-primary sm:min-h-8 sm:text-xs';
 </script>
 
 <template>
-    <div class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs">
+    <div class="prism-panel prism-panel-body">
         <div
-            class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            class="mb-4 flex flex-col gap-2 border-b border-border pb-4 sm:mb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-4"
         >
-            <div class="flex items-center gap-3">
-                <div
-                    class="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/15 text-primary ring-1 ring-primary/20"
+            <div class="min-w-0">
+                <p class="text-xs font-semibold tracking-wide text-brand-gold">
+                    Next steps
+                </p>
+                <h2
+                    class="mt-1 font-display text-xl font-normal tracking-tight text-foreground"
                 >
-                    <Sparkles class="h-5 w-5" />
-                </div>
-                <div>
-                    <h2 class="text-base font-semibold text-foreground">
-                        Recommended actions
-                    </h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Review items that may need action based on stock levels
-                        and pending work.
-                    </p>
-                </div>
+                    Recommended actions
+                </h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Check these items based on current stock and pending
+                    approvals.
+                </p>
             </div>
             <div
-                class="rounded-2xl border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-medium text-primary"
+                class="inline-flex shrink-0 items-center gap-2 text-xs font-medium text-muted-foreground"
             >
-                Based on current system records
+                <Sparkles aria-hidden="true" class="h-3.5 w-3.5 text-primary" />
+                <span>Based on current records</span>
             </div>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <!-- Observation 1: Low Stock -->
-            <div
-                class="rounded-2xl border border-l-2 border-border/70 border-l-amber-500/70 bg-muted/20 p-4 transition-[border-color,background-color,box-shadow] hover:border-amber-500/35 hover:bg-amber-500/5 hover:shadow-xs"
-            >
+        <div class="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-3">
+            <!-- Low stock -->
+            <div :class="cardClass">
                 <div class="flex gap-3">
-                    <div
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300"
-                    >
-                        <AlertTriangle class="h-4.5 w-4.5" />
+                    <div class="prism-icon-box bg-card text-status-warning">
+                        <AlertTriangle aria-hidden="true" class="h-4 w-4" />
                     </div>
                     <div class="min-w-0 flex-1">
                         <div class="text-sm font-semibold text-foreground">
-                            Reorder Consumables
+                            Restock supplies
                         </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            <span class="font-medium text-foreground">{{
-                                lowStockCount > 0 && firstLowStockName
-                                    ? firstLowStockName
-                                    : 'No low-stock items'
-                            }}</span>
-                            {{
-                                lowStockCount > 0
-                                    ? ' is running below reorder threshold.'
-                                    : ' detected right now.'
-                            }}
-                        </p>
-                        <Link
-                            :href="productsIndex()"
-                            class="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-500/25 dark:text-amber-200"
+                        <p
+                            class="mt-1 text-sm leading-relaxed wrap-break-word text-muted-foreground"
                         >
-                            Adjust Stock
-                            <TrendingUp class="h-3.5 w-3.5" />
-                        </Link>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Observation 2: Near Expiry -->
-            <div
-                class="rounded-2xl border border-l-2 border-border/70 border-l-rose-500/70 bg-muted/20 p-4 transition-[border-color,background-color,box-shadow] hover:border-rose-500/35 hover:bg-rose-500/5 hover:shadow-xs"
-            >
-                <div class="flex gap-3">
-                    <div
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/20 dark:text-rose-300"
-                    >
-                        <Calendar class="h-4.5 w-4.5" />
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-sm font-semibold text-foreground">
-                            Near-Expiry Warning
-                        </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            <span class="font-medium text-foreground"
-                                >{{ nearExpiryBatchCount }} batch(es)</span
-                            >
-                            {{
-                                nearExpiryBatchCount > 0
-                                    ? ' expire within 30 days.'
-                                    : ' are expiring within 30 days.'
-                            }}
-                        </p>
-                        <Link
-                            :href="handoverIndex()"
-                            class="mt-3 inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-1 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-500/25 dark:text-rose-200"
-                        >
-                            Initiate Handover
-                            <Clock3 class="h-3.5 w-3.5" />
-                        </Link>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Observation 3: Pending Approvals -->
-            <div
-                class="rounded-2xl border border-l-2 border-border/70 border-l-primary/70 bg-muted/20 p-4 transition-[border-color,background-color,box-shadow] hover:border-primary/35 hover:bg-primary/5 hover:shadow-xs"
-            >
-                <div class="flex gap-3">
-                    <div
-                        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-600 ring-1 ring-blue-500/20 dark:text-blue-300"
-                    >
-                        <Activity class="h-4.5 w-4.5" />
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="text-sm font-semibold text-foreground">
-                            Pending Action Items
-                        </div>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            You have
-                            <span class="font-medium text-foreground"
-                                >{{
-                                    pendingRequisitionsCount
+                            <template v-if="lowStockCount > 0">
+                                <span class="font-medium text-foreground">{{
+                                    firstLowStockName ?? 'A supply'
+                                }}</span>
+                                {{
+                                    lowStockCount > 1
+                                        ? ` and ${pluralize(lowStockCount - 1, 'other supply', 'other supplies')} are at or below their reorder level.`
+                                        : ' is at or below its reorder level.'
                                 }}
-                                requisitions</span
+                            </template>
+                            <template v-else>
+                                All supplies are above their reorder level.
+                            </template>
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-2 sm:mt-3 sm:pl-13">
+                    <Link :href="productsIndex()" :class="linkClass">
+                        Browse products
+                        <TrendingUp aria-hidden="true" class="h-3.5 w-3.5" />
+                    </Link>
+                </div>
+            </div>
+
+            <!-- Near expiry -->
+            <div :class="cardClass">
+                <div class="flex gap-3">
+                    <div class="prism-icon-box bg-card text-destructive">
+                        <Calendar aria-hidden="true" class="h-4 w-4" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold text-foreground">
+                            Check expiring stock
+                        </div>
+                        <p
+                            class="mt-1 text-sm leading-relaxed text-muted-foreground"
+                        >
+                            <template v-if="nearExpiryBatchCount > 0">
+                                <span
+                                    class="font-medium text-foreground tabular-nums"
+                                    >{{
+                                        pluralize(
+                                            nearExpiryBatchCount,
+                                            'batch',
+                                            'batches',
+                                        )
+                                    }}</span
+                                >
+                                {{
+                                    nearExpiryBatchCount === 1
+                                        ? 'expires'
+                                        : 'expire'
+                                }}
+                                within 30 days.
+                            </template>
+                            <template v-else>
+                                No batches expire within 30 days.
+                            </template>
+                        </p>
+                    </div>
+                </div>
+                <div class="mt-2 sm:mt-3 sm:pl-13">
+                    <Link :href="handoverIndex()" :class="linkClass">
+                        Start a handover
+                        <Clock3 aria-hidden="true" class="h-3.5 w-3.5" />
+                    </Link>
+                </div>
+            </div>
+
+            <!-- Pending approvals -->
+            <div :class="cardClass">
+                <div class="flex gap-3">
+                    <div class="prism-icon-box bg-card">
+                        <Activity aria-hidden="true" class="h-4 w-4" />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div class="text-sm font-semibold text-foreground">
+                            Review pending approvals
+                        </div>
+                        <p
+                            class="mt-1 text-sm leading-relaxed text-muted-foreground"
+                        >
+                            You have
+                            <span
+                                class="font-medium text-foreground tabular-nums"
+                                >{{
+                                    pluralize(
+                                        pendingRequisitionsCount,
+                                        'request',
+                                        'requests',
+                                    )
+                                }}</span
                             >
                             and
-                            <span class="font-medium text-foreground"
-                                >{{ pendingBookingsCount }} bookings</span
+                            <span
+                                class="font-medium text-foreground tabular-nums"
+                                >{{
+                                    pluralize(
+                                        pendingBookingsCount,
+                                        'booking',
+                                        'bookings',
+                                    )
+                                }}</span
                             >
-                            awaiting review.
+                            waiting for review.
                         </p>
-                        <Link
-                            :href="requisitionsIndex()"
-                            class="mt-3 inline-flex items-center gap-1 rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-500/25 dark:text-blue-200"
-                        >
-                            Approve Requisitions
-                            <ClipboardList class="h-3.5 w-3.5" />
-                        </Link>
                     </div>
+                </div>
+                <div class="mt-2 sm:mt-3 sm:pl-13">
+                    <Link :href="requisitionsIndex()" :class="linkClass">
+                        Review requests
+                        <ClipboardList aria-hidden="true" class="h-3.5 w-3.5" />
+                    </Link>
                 </div>
             </div>
         </div>

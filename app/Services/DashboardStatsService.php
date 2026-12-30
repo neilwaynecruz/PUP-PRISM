@@ -68,19 +68,25 @@ class DashboardStatsService
         $from = isset($range['from']) ? CarbonImmutable::parse($range['from'])->startOfDay() : CarbonImmutable::now()->startOfMonth();
         $to = isset($range['to']) ? CarbonImmutable::parse($range['to'])->endOfDay() : CarbonImmutable::now()->endOfDay();
 
+        $assetConditionSummary = $this->assetConditionSummary();
+        $movementTrends = $this->combinedMovementTrends($from, $to);
+
         return [
             'alerts' => $this->activeAlerts(),
             'forecastSummary' => $this->getForecastSummary(),
             'lowStock' => $this->lowStockProducts(),
             'unserviceableAssets' => $this->unserviceableAssets(),
-            'assetStatusCounts' => $this->assetStatusCounts(),
-            'receivingTrends' => $this->movementTrends('receive', $from, $to),
-            'issuingTrends' => $this->movementTrends('issue', $from, $to),
+            'assetStatusCounts' => [
+                AssetStatus::Unserviceable->value => $assetConditionSummary[AssetStatus::Unserviceable->value] ?? 0,
+                AssetStatus::Condemned->value => $assetConditionSummary[AssetStatus::Condemned->value] ?? 0,
+            ],
+            'receivingTrends' => $movementTrends['receive'],
+            'issuingTrends' => $movementTrends['issue'],
             'requisitionSummary' => $this->requisitionSummary($from, $to),
             'bookingSummary' => $this->bookingSummary($from, $to),
             'purchaseOrderSummary' => $this->purchaseOrderSummary($from, $to),
             'supplierPerformance' => $this->supplierPerformance(),
-            'assetConditionSummary' => $this->assetConditionSummary(),
+            'assetConditionSummary' => $assetConditionSummary,
             'recentlyDeleted' => $this->recentlyDeleted(),
             'kpiSummary' => $this->kpiSummary(),
             'nearExpiryLots' => $this->nearExpiryLots(),
@@ -131,6 +137,32 @@ class DashboardStatsService
      * }
      */
     public function getForecastSummary(): array
+    {
+        return $this->cache->remember('forecast_summary', ['from' => null, 'to' => null], fn (): array => $this->buildForecastSummary());
+    }
+
+    /**
+     * @return array{
+     *     forecast_date: string|null,
+     *     last_generated_at: string|null,
+     *     urgent_count: int,
+     *     at_risk_count: int,
+     *     average_confidence: float|null,
+     *     items: list<array{
+     *         product_id: int,
+     *         product_name: string,
+     *         sku: string,
+     *         current_on_hand_qty: int,
+     *         reorder_point_qty: int,
+     *         predicted_daily_consumption: float,
+     *         predicted_days_until_stockout: int|null,
+     *         predicted_stockout_date: string|null,
+     *         recommended_reorder_qty: int,
+     *         confidence_score: float|null
+     *     }>
+     * }
+     */
+    private function buildForecastSummary(): array
     {
         $latestForecastDate = ForecastSnapshot::query()->max('forecast_date');
 
@@ -275,23 +307,9 @@ class DashboardStatsService
     }
 
     /**
-     * @return array<string, int>
+     * @return array{receive: array{labels: list<string>, data: list<int>}, issue: array{labels: list<string>, data: list<int>}}
      */
-    private function assetStatusCounts(): array
-    {
-        return Asset::query()
-            ->whereIn('status', [AssetStatus::Unserviceable, AssetStatus::Condemned])
-            ->select('status', DB::raw('CAST(COUNT(*) AS INTEGER) as aggregate'))
-            ->groupBy('status')
-            ->pluck('aggregate', 'status')
-            ->union([AssetStatus::Unserviceable->value => 0, AssetStatus::Condemned->value => 0])
-            ->toArray();
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function movementTrends(string $type, CarbonImmutable $from, CarbonImmutable $to): array
+    private function combinedMovementTrends(CarbonImmutable $from, CarbonImmutable $to): array
     {
         $maxRangeDays = max(1, (int) config('dashboard.max_range_days', 366));
         $effectiveFrom = $from->diffInDays($to) > $maxRangeDays
@@ -299,28 +317,47 @@ class DashboardStatsService
             : $from;
 
         $rows = StockMovement::query()
-            ->where('movement_type', $type)
+            ->whereIn('movement_type', ['receive', 'issue'])
             ->whereBetween('performed_at', [$effectiveFrom, $to])
-            ->select(DB::raw('DATE(performed_at) as date'), DB::raw('CAST(COUNT(*) AS INTEGER) as count'))
-            ->groupBy(DB::raw('DATE(performed_at)'))
+            ->select(
+                'movement_type',
+                DB::raw('DATE(performed_at) as date'),
+                DB::raw('CAST(COUNT(*) AS INTEGER) as count'),
+            )
+            ->groupBy('movement_type', DB::raw('DATE(performed_at)'))
             ->orderBy('date')
             ->get();
 
-        $dates = [];
+        $receiveDates = [];
+        $issueDates = [];
         $current = $effectiveFrom->copy();
 
         while ($current <= $to) {
-            $dates[$current->toDateString()] = 0;
+            $dateStr = $current->toDateString();
+            $receiveDates[$dateStr] = 0;
+            $issueDates[$dateStr] = 0;
             $current = $current->addDay();
         }
 
         foreach ($rows as $row) {
-            $dates[$row->getAttribute('date')] = (int) $row->getAttribute('count');
+            $dateKey = (string) $row->getAttribute('date');
+            $count = (int) $row->getAttribute('count');
+            if ($row->getAttribute('movement_type') === 'receive' && array_key_exists($dateKey, $receiveDates)) {
+                $receiveDates[$dateKey] = $count;
+            } elseif ($row->getAttribute('movement_type') === 'issue' && array_key_exists($dateKey, $issueDates)) {
+                $issueDates[$dateKey] = $count;
+            }
         }
 
         return [
-            'labels' => array_keys($dates),
-            'data' => array_values($dates),
+            'receive' => [
+                'labels' => array_keys($receiveDates),
+                'data' => array_values($receiveDates),
+            ],
+            'issue' => [
+                'labels' => array_keys($issueDates),
+                'data' => array_values($issueDates),
+            ],
         ];
     }
 
@@ -468,7 +505,7 @@ class DashboardStatsService
             ->with('deletedBy:id,name')
             ->orderByDesc('deleted_at')
             ->limit(5)
-            ->get(['id', 'name', 'deleted_at']);
+            ->get(['id', 'name', 'deleted_at', 'deleted_by']);
 
         $products = $deletedProducts
             ->map(fn (Product $product) => [
@@ -486,7 +523,7 @@ class DashboardStatsService
             ->with('deletedBy:id,name', 'asset:id,tag_code')
             ->orderByDesc('deleted_at')
             ->limit(5)
-            ->get(['id', 'asset_id', 'deleted_at']);
+            ->get(['id', 'asset_id', 'deleted_at', 'deleted_by']);
 
         $bookings = $deletedBookings
             ->map(fn (Booking $booking) => [
@@ -504,13 +541,13 @@ class DashboardStatsService
             ->with('deletedBy:id,name')
             ->orderByDesc('deleted_at')
             ->limit(5)
-            ->get(['id', 'deleted_at']);
+            ->get(['id', 'deleted_at', 'deleted_by']);
 
         $requisitions = $deletedRequisitions
             ->map(fn (Requisition $requisition) => [
                 'id' => $requisition->id,
                 'type' => 'requisition',
-                'name' => 'Requisition #'.$requisition->id,
+                'name' => 'Request #'.$requisition->id,
                 'deleted_at' => $this->formatDeletedAt($requisition->deleted_at),
                 '_sort_ts' => $requisition->deleted_at !== null ? CarbonImmutable::parse((string) $requisition->deleted_at)->getTimestamp() : 0,
                 'deleted_by' => $requisition->deletedBy->name ?? 'Unknown',
@@ -674,8 +711,8 @@ class DashboardStatsService
             ->with('product:id,sku,name')
             ->where('qty_remaining', '>', 0)
             ->whereNotNull('expires_at')
-            ->whereDate('expires_at', '>=', $today->toDateString())
-            ->whereDate('expires_at', '<=', $threshold->toDateString())
+            ->where('expires_at', '>=', $today->toDateString())
+            ->where('expires_at', '<=', $threshold->toDateString())
             ->orderBy('expires_at')
             ->limit(10)
             ->get(['id', 'product_id', 'qty_remaining', 'expires_at']);
@@ -703,7 +740,7 @@ class DashboardStatsService
             ->with('product:id,sku,name')
             ->where('qty_remaining', '>', 0)
             ->whereNotNull('expires_at')
-            ->whereDate('expires_at', '<', $today)
+            ->where('expires_at', '<', $today)
             ->orderBy('expires_at')
             ->limit(10)
             ->get(['id', 'product_id', 'qty_remaining', 'expires_at']);

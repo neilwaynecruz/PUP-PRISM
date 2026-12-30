@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, Link, router } from '@inertiajs/vue3';
 import {
-    Activity,
     ArrowDownRight,
     ArrowUpDown,
     ArrowUpRight,
@@ -45,6 +44,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { addCalendarDays, manilaCalendarDate } from '@/lib/dateFormatting';
+import { statusLabel } from '@/lib/statusLabels';
 import { index } from '@/routes/inventory/movements';
 
 type MovementRow = {
@@ -145,7 +145,7 @@ defineOptions({
     name: 'StockMovementIndexPage',
     layout: {
         breadcrumbs: [
-            { title: 'Movements', href: StockMovementController.index() },
+            { title: 'Stock history', href: StockMovementController.index() },
         ],
     },
 });
@@ -309,6 +309,28 @@ const activeFilterCount = computed(() => {
     return count;
 });
 
+const hasAppliedFilters = computed(() =>
+    Boolean(
+        props.filters.type ||
+        props.filters.search ||
+        props.filters.date_from ||
+        props.filters.date_to ||
+        props.filters.performed_by,
+    ),
+);
+
+const emptyStateTitle = computed(() =>
+    hasAppliedFilters.value
+        ? 'No matching stock changes'
+        : 'No stock changes yet',
+);
+
+const emptyStateDescription = computed(() =>
+    hasAppliedFilters.value
+        ? 'Try a different search or clear your filters.'
+        : 'Changes appear here when stock is received, released, adjusted, or counted.',
+);
+
 function applyFilters(): void {
     router.get(
         index().url,
@@ -427,31 +449,33 @@ const pageStats = computed(() => {
 
 function movementLabel(type: string): string {
     const labels: Record<string, string> = {
-        receive: 'Stock Received',
-        issue: 'Stock Issued',
-        transfer: 'Asset Transfer',
-        return: 'Asset Returned',
+        receive: 'Received',
+        issue: 'Released',
+        transfer: 'Transferred',
+        return: 'Returned',
+        condemn: 'For disposal',
         dispose: 'Disposed',
         maintenance: 'Maintenance',
-        adjustment: 'Adjustment',
-        cycle_count: 'Cycle Count',
+        adjustment: 'Adjusted',
+        cycle_count: 'Counted',
     };
 
-    return labels[type] ?? type.replaceAll('_', ' ');
+    return labels[type] ?? statusLabel(type);
 }
 
 function movementBadgeClass(type: string): string {
     switch (type) {
         case 'receive':
         case 'return':
-            return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+            return 'border-status-success/30 bg-status-success/10 text-status-success';
         case 'issue':
-            return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+            return 'border-status-warning/30 bg-status-warning/10 text-status-warning';
         case 'adjustment':
         case 'cycle_count':
-            return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+            return 'border-status-info/30 bg-status-info/10 text-status-info';
+        case 'condemn':
         case 'dispose':
-            return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+            return 'border-status-danger/30 bg-status-danger/10 text-status-danger';
         default:
             return 'border-border bg-muted/50 text-foreground';
     }
@@ -465,15 +489,24 @@ function formatDate(value?: string | null): string {
     return new Date(value).toLocaleString();
 }
 
+const reasonLabels: Record<string, string> = {
+    data_correction: 'Record correction',
+    found_stock: 'Found stock',
+    damaged: 'Damaged stock',
+    expired: 'Expired stock',
+    return_to_stock: 'Returned to stock',
+    shrinkage: 'Missing stock',
+    routine_count: 'Routine count',
+    spot_check: 'Spot check',
+    variance_review: 'Difference review',
+};
+
 function formatReasonCode(value?: string | null): string {
     if (!value) {
         return '—';
     }
 
-    return value
-        .split('_')
-        .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1))
-        .join(' ');
+    return reasonLabels[value] ?? statusLabel(value);
 }
 
 // ============================================================================
@@ -499,198 +532,168 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-6"
-        data-testid="movements-index-page"
-    >
-        <Head title="Stock Movements" />
+    <div class="prism-page" data-testid="movements-index-page">
+        <Head title="Stock history" />
 
-        <!-- Header Banner -->
-        <div
-            class="relative overflow-hidden rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
-        >
-            <div
-                class="pointer-events-none absolute -top-16 -right-16 size-52 rounded-full bg-primary/5 blur-2xl"
+        <!-- Header -->
+        <div class="prism-page-header">
+            <Heading
+                variant="small"
+                title="Stock history"
+                description="See when stock was received, released, transferred, adjusted, or counted. Exports include only the changes that match your filters."
             />
-            <div
-                class="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-                <div class="flex items-start gap-3.5">
-                    <div
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary shadow-2xs"
-                    >
-                        <Activity class="size-5" />
-                    </div>
-                    <Heading
-                        title="Stock movements"
-                        description="Review stock history to see when items were received, issued, transferred, counted, or adjusted."
-                    />
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <Button as-child variant="outline" size="sm">
-                        <a :href="exportUrls.csv">
-                            <FileSpreadsheet class="mr-1.5 size-4" />
-                            Export CSV
-                        </a>
-                    </Button>
-                    <Button as-child variant="outline" size="sm">
-                        <a :href="exportUrls.pdf">
-                            <Download class="mr-1.5 size-4" />
-                            Export PDF
-                        </a>
-                    </Button>
-                </div>
-            </div>
-
-            <!-- Summary KPI Strip -->
-            <div
-                class="mt-5 grid grid-cols-2 gap-3 border-t border-border/60 pt-4 sm:grid-cols-4"
-            >
-                <div
-                    class="rounded-xl border border-border/60 bg-muted/20 px-3.5 py-2.5"
-                >
-                    <div class="text-[11px] text-muted-foreground">
-                        Matching ledger records
-                    </div>
-                    <div class="mt-0.5 font-mono text-lg font-bold">
-                        {{ totalMovementCount }}
-                    </div>
-                </div>
-                <div
-                    class="rounded-xl border border-emerald-500/25 bg-emerald-500/4 px-3.5 py-2.5"
-                >
-                    <div
-                        class="flex items-center gap-1 text-[11px] text-emerald-700 dark:text-emerald-300"
-                    >
-                        <ArrowUpRight class="size-3.5" />
-                        <span>Receipts &amp; returns (page)</span>
-                    </div>
-                    <div
-                        class="mt-0.5 font-mono text-lg font-bold text-emerald-700 dark:text-emerald-300"
-                    >
-                        {{ pageStats.inflows }}
-                    </div>
-                </div>
-                <div
-                    class="rounded-xl border border-amber-500/25 bg-amber-500/4 px-3.5 py-2.5"
-                >
-                    <div
-                        class="flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-300"
-                    >
-                        <ArrowDownRight class="size-3.5" />
-                        <span>Issuances &amp; disposals (page)</span>
-                    </div>
-                    <div
-                        class="mt-0.5 font-mono text-lg font-bold text-amber-700 dark:text-amber-300"
-                    >
-                        {{ pageStats.outflows }}
-                    </div>
-                </div>
-                <div
-                    class="rounded-xl border border-sky-500/25 bg-sky-500/4 px-3.5 py-2.5"
-                >
-                    <div
-                        class="flex items-center gap-1 text-[11px] text-sky-700 dark:text-sky-300"
-                    >
-                        <ClipboardCheck class="size-3.5" />
-                        <span>Adjustments &amp; counts (page)</span>
-                    </div>
-                    <div
-                        class="mt-0.5 font-mono text-lg font-bold text-sky-700 dark:text-sky-300"
-                    >
-                        {{ pageStats.reconciliations }}
-                    </div>
-                </div>
+            <div class="prism-actions">
+                <Button as-child variant="outline" size="sm">
+                    <a :href="exportUrls.csv">
+                        <FileSpreadsheet class="size-4" />
+                        Export CSV
+                    </a>
+                </Button>
+                <Button as-child variant="outline" size="sm">
+                    <a :href="exportUrls.pdf">
+                        <Download class="size-4" />
+                        Export PDF
+                    </a>
+                </Button>
             </div>
         </div>
 
-        <!-- Actionable Stock Adjustment & Cycle Count Cards -->
-        <div class="grid gap-6 xl:grid-cols-2">
-            <!-- Card 1: Manual Stock Adjustment -->
+        <!-- Summary -->
+        <div
+            class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 [&>div]:p-3 sm:[&>div]:p-4"
+        >
+            <div class="prism-panel">
+                <div class="text-xs text-muted-foreground">
+                    Total stock changes
+                </div>
+                <div class="mt-1 text-xl font-semibold tabular-nums">
+                    {{ totalMovementCount }}
+                </div>
+            </div>
+            <div class="prism-panel">
+                <div
+                    class="flex items-start gap-1.5 text-xs text-muted-foreground"
+                >
+                    <ArrowUpRight class="size-4 shrink-0 text-status-success" />
+                    <span class="min-w-0">Received and returned</span>
+                </div>
+                <div
+                    class="mt-1 text-xl font-semibold text-status-success tabular-nums"
+                >
+                    {{ pageStats.inflows }}
+                </div>
+                <div class="text-xs text-muted-foreground">On this page</div>
+            </div>
+            <div class="prism-panel">
+                <div
+                    class="flex items-start gap-1.5 text-xs text-muted-foreground"
+                >
+                    <ArrowDownRight
+                        class="size-4 shrink-0 text-status-warning"
+                    />
+                    <span class="min-w-0">Released and disposed</span>
+                </div>
+                <div
+                    class="mt-1 text-xl font-semibold text-status-warning tabular-nums"
+                >
+                    {{ pageStats.outflows }}
+                </div>
+                <div class="text-xs text-muted-foreground">On this page</div>
+            </div>
+            <div class="prism-panel">
+                <div
+                    class="flex items-start gap-1.5 text-xs text-muted-foreground"
+                >
+                    <ClipboardCheck class="size-4 shrink-0 text-status-info" />
+                    <span class="min-w-0">Adjustments, counts, and other</span>
+                </div>
+                <div
+                    class="mt-1 text-xl font-semibold text-status-info tabular-nums"
+                >
+                    {{ pageStats.reconciliations }}
+                </div>
+                <div class="text-xs text-muted-foreground">On this page</div>
+            </div>
+        </div>
+
+        <!-- Stock adjustment and count forms -->
+        <div class="grid grid-cols-1 gap-5 sm:gap-6 xl:grid-cols-2">
             <Form
                 v-bind="StockMovementController.adjust.form()"
                 v-slot="{ errors, processing }"
-                class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
+                class="prism-panel prism-panel-body flex flex-col justify-between gap-6"
             >
                 <div class="space-y-4">
                     <div
-                        class="flex flex-col gap-3 border-b border-border/60 pb-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-stretch"
                     >
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                            >
-                                <SlidersHorizontal class="size-4" />
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="prism-icon-box">
+                                <SlidersHorizontal class="size-5" />
                             </div>
-                            <div>
-                                <h2 class="text-base font-semibold">
-                                    Manual stock adjustment
+                            <div class="min-w-0 space-y-1">
+                                <h2 class="prism-section-title">
+                                    Adjust stock
                                 </h2>
-                                <p class="text-xs text-muted-foreground">
-                                    Record a signed quantity delta with an
-                                    auditable reason code.
+                                <p class="text-sm text-muted-foreground">
+                                    Add or remove a quantity and explain why.
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <div class="prism-actions shrink-0">
                             <Button
                                 type="button"
                                 variant="secondary"
                                 size="sm"
                                 @click="openCatalogFor('adjust')"
                             >
-                                <BookOpen class="mr-1.5 size-3.5" />
-                                Browse
+                                <BookOpen class="size-4" />
+                                Browse products
                             </Button>
                             <QrScannerDialog
-                                button-label="Scan SKU"
+                                button-label="Scan QR code"
                                 button-size="sm"
-                                title="Scan consumable SKU for adjustment"
-                                description="Scan a product QR code to select it for manual stock adjustment."
+                                title="Scan a product QR code"
+                                description="Scan the QR code on a supply to adjust its stock."
                                 @scanned="handleScanFor('adjust', $event)"
                             />
                         </div>
                     </div>
 
-                    <div class="grid gap-4 md:grid-cols-3">
+                    <div
+                        class="grid grid-cols-1 gap-4 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3"
+                    >
                         <div
-                            class="grid min-w-0 content-start gap-1.5 md:col-span-2"
+                            class="grid min-w-0 grid-cols-1 content-start gap-2 sm:col-span-2 md:col-span-1 lg:col-span-2"
                         >
-                            <Label
-                                for="adjustment-product-id"
-                                class="font-medium"
-                            >
-                                Consumable product
-                            </Label>
+                            <Label for="adjustment-product-id">Supply</Label>
                             <select
                                 id="adjustment-product-id"
                                 v-model="adjustProductId"
                                 name="product_id"
                                 required
-                                class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                class="prism-field max-w-full truncate"
                             >
-                                <option value="">Select product</option>
+                                <option value="">Select a supply</option>
                                 <option
                                     v-for="product in products"
                                     :key="product.id"
                                     :value="String(product.id)"
                                 >
-                                    {{ product.sku }} -
-                                    {{ product.name }} (Stock:
-                                    {{ product.on_hand_qty ?? 0 }})
+                                    {{ product.sku }} - {{ product.name }} (In
+                                    stock: {{ product.on_hand_qty ?? 0 }})
                                 </option>
                             </select>
                             <InputError :message="errors.product_id" />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label
-                                for="adjustment-qty-delta"
-                                class="font-medium"
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="adjustment-qty-delta"
+                                >Quantity change</Label
                             >
-                                Quantity delta
-                            </Label>
                             <Input
                                 id="adjustment-qty-delta"
                                 v-model="adjustQtyDelta"
@@ -699,26 +702,33 @@ onBeforeUnmount(() => {
                                 step="1"
                                 placeholder="-3 or 12"
                                 required
-                                class="font-mono"
+                                aria-describedby="adjustment-qty-help"
+                                class="rounded-lg tabular-nums"
                             />
                             <InputError :message="errors.qty_delta" />
                         </div>
+                        <p
+                            id="adjustment-qty-help"
+                            class="-mt-2 text-xs text-muted-foreground sm:col-span-full"
+                        >
+                            Use a positive number to add stock and a negative
+                            number to remove it.
+                        </p>
                     </div>
 
-                    <!-- Live Stock Impact Preview -->
                     <div
                         v-if="selectedAdjustProduct"
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs tabular-nums"
                         :class="
                             projectedAdjustStock !== null &&
                             projectedAdjustStock < 0
-                                ? 'border-destructive/40 bg-destructive/10 text-destructive'
-                                : 'border-border/60 bg-muted/25 text-muted-foreground'
+                                ? 'border-status-danger/30 bg-status-danger/10 text-status-danger'
+                                : 'border-border bg-muted/40 text-muted-foreground'
                         "
                     >
                         <span>
-                            Current on hand:
-                            <strong class="font-mono text-foreground">{{
+                            In stock:
+                            <strong class="text-foreground">{{
                                 selectedAdjustProduct.on_hand_qty ?? 0
                             }}</strong>
                         </span>
@@ -726,158 +736,149 @@ onBeforeUnmount(() => {
                             v-if="projectedAdjustStock !== null"
                             class="font-medium"
                         >
-                            Projected stock:
+                            After adjustment:
                             <strong
-                                class="font-mono"
                                 :class="
                                     projectedAdjustStock < 0
-                                        ? 'text-destructive'
+                                        ? 'text-status-danger'
                                         : 'text-primary'
                                 "
                             >
                                 {{ projectedAdjustStock }}
                             </strong>
                             <span v-if="projectedAdjustStock < 0">
-                                (Cannot reduce below 0)
+                                (stock can't go below 0)
                             </span>
                         </span>
                     </div>
 
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label
-                                for="adjustment-reason-code"
-                                class="font-medium"
-                            >
-                                Reason code
-                            </Label>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="adjustment-reason-code">Reason</Label>
                             <select
                                 id="adjustment-reason-code"
                                 v-model="adjustReasonCode"
                                 name="reason_code"
                                 required
-                                class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                class="prism-field max-w-full truncate"
                             >
                                 <option
                                     v-for="reason in adjustmentReasonCodes"
                                     :key="reason.value"
                                     :value="reason.value"
                                 >
-                                    {{ reason.label }}
+                                    {{
+                                        reasonLabels[reason.value] ??
+                                        reason.label
+                                    }}
                                 </option>
                             </select>
                             <InputError :message="errors.reason_code" />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label for="adjustment-notes" class="font-medium">
-                                Audit notes
-                            </Label>
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="adjustment-notes">Notes</Label>
                             <Input
                                 id="adjustment-notes"
                                 v-model="adjustNotes"
                                 name="notes"
                                 required
-                                placeholder="Explain why the stock changed…"
+                                placeholder="Explain why the stock changed"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.notes" />
                         </div>
                     </div>
                 </div>
 
-                <div class="flex justify-end pt-1">
-                    <Button
-                        type="submit"
-                        :disabled="processing"
-                        class="w-full sm:w-auto"
-                    >
-                        {{ processing ? 'Recording…' : 'Record Adjustment' }}
+                <div class="prism-actions sm:justify-end">
+                    <Button type="submit" :disabled="processing">
+                        {{ processing ? 'Saving…' : 'Save adjustment' }}
                     </Button>
                 </div>
             </Form>
 
-            <!-- Card 2: Cycle Count Reconciliation -->
             <Form
                 v-bind="StockMovementController.cycleCount.form()"
                 v-slot="{ errors, processing }"
-                class="flex flex-col justify-between gap-4 rounded-2xl border border-border/70 bg-card p-5 shadow-xs sm:p-6"
+                class="prism-panel prism-panel-body flex flex-col justify-between gap-6"
             >
                 <div class="space-y-4">
                     <div
-                        class="flex flex-col gap-3 border-b border-border/60 pb-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        class="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between xl:flex-col xl:items-stretch"
                     >
-                        <div class="flex items-center gap-2.5">
-                            <div
-                                class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                            >
-                                <ClipboardCheck class="size-4" />
+                        <div class="flex min-w-0 items-start gap-3">
+                            <div class="prism-icon-box">
+                                <ClipboardCheck class="size-5" />
                             </div>
-                            <div>
-                                <h2 class="text-base font-semibold">
-                                    Cycle count reconciliation
+                            <div class="min-w-0 space-y-1">
+                                <h2 class="prism-section-title">
+                                    Record a stock count
                                 </h2>
-                                <p class="text-xs text-muted-foreground">
-                                    Enter physical shelf quantity so PRISM
-                                    calculates and logs the variance.
+                                <p class="text-sm text-muted-foreground">
+                                    Enter what you counted to update the stock
+                                    right away.
                                 </p>
                             </div>
                         </div>
 
-                        <div class="flex shrink-0 flex-wrap items-center gap-2">
+                        <div class="prism-actions shrink-0">
                             <Button
                                 type="button"
                                 variant="secondary"
                                 size="sm"
                                 @click="openCatalogFor('cycle')"
                             >
-                                <BookOpen class="mr-1.5 size-3.5" />
-                                Browse
+                                <BookOpen class="size-4" />
+                                Browse products
                             </Button>
                             <QrScannerDialog
-                                button-label="Scan SKU"
+                                button-label="Scan QR code"
                                 button-size="sm"
-                                title="Scan consumable SKU for cycle count"
-                                description="Scan a product QR code to review and resolve count differences."
+                                title="Scan a product QR code"
+                                description="Scan the QR code on a supply to record its count."
                                 @scanned="handleScanFor('cycle', $event)"
                             />
                         </div>
                     </div>
 
-                    <div class="grid gap-4 md:grid-cols-3">
+                    <div
+                        class="grid grid-cols-1 gap-4 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3"
+                    >
                         <div
-                            class="grid min-w-0 content-start gap-1.5 md:col-span-2"
+                            class="grid min-w-0 grid-cols-1 content-start gap-2 sm:col-span-2 md:col-span-1 lg:col-span-2"
                         >
-                            <Label
-                                for="cycle-count-product-id"
-                                class="font-medium"
-                            >
-                                Consumable product
-                            </Label>
+                            <Label for="cycle-count-product-id">Supply</Label>
                             <select
                                 id="cycle-count-product-id"
                                 v-model="cycleProductId"
                                 name="product_id"
                                 required
-                                class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                class="prism-field max-w-full truncate"
                             >
-                                <option value="">Select product</option>
+                                <option value="">Select a supply</option>
                                 <option
                                     v-for="product in products"
                                     :key="product.id"
                                     :value="String(product.id)"
                                 >
-                                    {{ product.sku }} -
-                                    {{ product.name }} (Stock:
-                                    {{ product.on_hand_qty ?? 0 }})
+                                    {{ product.sku }} - {{ product.name }} (In
+                                    stock: {{ product.on_hand_qty ?? 0 }})
                                 </option>
                             </select>
                             <InputError :message="errors.product_id" />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label for="cycle-counted-qty" class="font-medium">
-                                Counted quantity
-                            </Label>
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="cycle-counted-qty"
+                                >Counted quantity</Label
+                            >
                             <Input
                                 id="cycle-counted-qty"
                                 v-model="cycleCountedQty"
@@ -887,20 +888,27 @@ onBeforeUnmount(() => {
                                 step="1"
                                 placeholder="0"
                                 required
-                                class="font-mono"
+                                aria-describedby="cycle-counted-qty-help"
+                                class="rounded-lg tabular-nums"
                             />
                             <InputError :message="errors.counted_qty" />
                         </div>
+                        <p
+                            id="cycle-counted-qty-help"
+                            class="-mt-2 text-xs text-muted-foreground sm:col-span-full"
+                        >
+                            PRISM records any difference between your count and
+                            the current stock.
+                        </p>
                     </div>
 
-                    <!-- Live Cycle Count Variance Preview -->
                     <div
                         v-if="selectedCycleProduct"
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-muted/25 px-3.5 py-2 text-xs text-muted-foreground"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground tabular-nums"
                     >
                         <span>
-                            System on-hand:
-                            <strong class="font-mono text-foreground">{{
+                            In stock:
+                            <strong class="text-foreground">{{
                                 selectedCycleProduct.on_hand_qty ?? 0
                             }}</strong>
                         </span>
@@ -908,14 +916,13 @@ onBeforeUnmount(() => {
                             v-if="calculatedCycleVariance !== null"
                             class="font-medium"
                         >
-                            Variance delta:
+                            Difference:
                             <strong
-                                class="font-mono"
                                 :class="
                                     calculatedCycleVariance > 0
-                                        ? 'text-emerald-600 dark:text-emerald-400'
+                                        ? 'text-status-success'
                                         : calculatedCycleVariance < 0
-                                          ? 'text-amber-600 dark:text-amber-400'
+                                          ? 'text-status-warning'
                                           : 'text-foreground'
                                 "
                             >
@@ -928,105 +935,102 @@ onBeforeUnmount(() => {
                         </span>
                     </div>
 
-                    <div class="grid gap-4 md:grid-cols-2">
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label for="cycle-reason-code" class="font-medium">
-                                Reason code
-                            </Label>
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="cycle-reason-code">Reason</Label>
                             <select
                                 id="cycle-reason-code"
                                 v-model="cycleReasonCode"
                                 name="reason_code"
                                 required
-                                class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                                class="prism-field max-w-full truncate"
                             >
                                 <option
                                     v-for="reason in cycleCountReasonCodes"
                                     :key="reason.value"
                                     :value="reason.value"
                                 >
-                                    {{ reason.label }}
+                                    {{
+                                        reasonLabels[reason.value] ??
+                                        reason.label
+                                    }}
                                 </option>
                             </select>
                             <InputError :message="errors.reason_code" />
                         </div>
 
-                        <div class="grid min-w-0 content-start gap-1.5">
-                            <Label for="cycle-notes" class="font-medium">
-                                Audit notes
-                            </Label>
+                        <div
+                            class="grid min-w-0 grid-cols-1 content-start gap-2"
+                        >
+                            <Label for="cycle-notes">Notes</Label>
                             <Input
                                 id="cycle-notes"
                                 v-model="cycleNotes"
                                 name="notes"
                                 required
-                                placeholder="Record bin location and count context…"
+                                placeholder="Where you counted and anything you noticed"
+                                class="rounded-lg"
                             />
                             <InputError :message="errors.notes" />
                         </div>
                     </div>
                 </div>
 
-                <div class="flex justify-end pt-1">
-                    <Button
-                        type="submit"
-                        :disabled="processing"
-                        class="w-full sm:w-auto"
-                    >
-                        {{ processing ? 'Recording…' : 'Record Cycle Count' }}
+                <div class="prism-actions sm:justify-end">
+                    <Button type="submit" :disabled="processing">
+                        {{ processing ? 'Saving…' : 'Save count' }}
                     </Button>
                 </div>
             </Form>
         </div>
 
-        <!-- Search, Filtering & Date Range Controls -->
-        <section
-            class="rounded-2xl border border-border/70 bg-card p-5 shadow-xs"
-        >
+        <!-- Search and filters -->
+        <section class="prism-panel prism-panel-body">
             <div
-                class="mb-3.5 flex flex-wrap items-center justify-between gap-2"
+                class="mb-4 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between"
             >
-                <div class="flex items-center gap-2 text-xs font-semibold">
-                    <Filter class="size-3.5 text-primary" />
-                    <span>Search &amp; filter ledger</span>
+                <div class="flex flex-wrap items-center gap-2">
+                    <Filter class="size-4 shrink-0 text-primary" />
+                    <span class="prism-section-title">Filters</span>
                     <Badge
                         v-if="activeFilterCount > 0"
                         variant="secondary"
-                        class="h-5 px-1.5 text-[10px]"
+                        class="shrink-0 text-xs whitespace-nowrap tabular-nums"
                     >
                         {{ activeFilterCount }} active
                     </Badge>
                 </div>
 
-                <!-- Quick Date Range Presets -->
-                <div class="flex flex-wrap items-center gap-1.5">
-                    <span class="text-[11px] text-muted-foreground"
-                        >Date range:</span
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="w-full text-xs text-muted-foreground sm:w-auto"
+                        >Date range</span
                     >
                     <button
                         type="button"
-                        class="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        class="min-h-11 cursor-pointer rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium whitespace-nowrap transition-colors hover:bg-muted sm:min-h-8"
                         @click="applyDatePreset('today')"
                     >
                         Today
                     </button>
                     <button
                         type="button"
-                        class="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        class="min-h-11 cursor-pointer rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium whitespace-nowrap transition-colors hover:bg-muted sm:min-h-8"
                         @click="applyDatePreset('7d')"
                     >
                         Last 7 days
                     </button>
                     <button
                         type="button"
-                        class="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        class="min-h-11 cursor-pointer rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium whitespace-nowrap transition-colors hover:bg-muted sm:min-h-8"
                         @click="applyDatePreset('month')"
                     >
                         This month
                     </button>
                     <button
                         type="button"
-                        class="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                        class="min-h-11 cursor-pointer rounded-lg border border-border bg-muted/40 px-3 text-xs font-medium whitespace-nowrap transition-colors hover:bg-muted sm:min-h-8"
                         @click="applyDatePreset('30d')"
                     >
                         Last 30 days
@@ -1036,20 +1040,20 @@ onBeforeUnmount(() => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        class="h-6 px-2 text-[11px] text-primary"
+                        class="text-primary"
                         @click="resetFilters"
                     >
-                        <RotateCcw class="mr-1 size-3" />
-                        Reset filters
+                        <RotateCcw class="size-4" />
+                        Clear filters
                     </Button>
                 </div>
             </div>
 
             <div
-                class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))]"
+                class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>div]:grid [&>div]:min-w-0 [&>div]:grid-cols-1 [&>div]:content-start [&>div]:gap-2"
             >
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="movement-search" class="text-xs">Search</Label>
+                <div class="sm:col-span-full">
+                    <Label for="movement-search">Search</Label>
                     <div class="relative">
                         <Search
                             class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
@@ -1057,42 +1061,47 @@ onBeforeUnmount(() => {
                         <Input
                             id="movement-search"
                             v-model="filterState.search"
-                            placeholder="Search SKU, product name, asset tag, lot reference, user, or notes…"
-                            class="pl-9"
+                            aria-label="Search stock history"
+                            aria-describedby="movement-search-help"
+                            placeholder="Name or product code"
+                            class="rounded-lg pl-9"
                         />
                     </div>
+                    <p
+                        id="movement-search-help"
+                        class="text-xs text-muted-foreground"
+                    >
+                        You can also search by asset tag, batch number, user, or
+                        notes.
+                    </p>
                 </div>
 
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="movement-type" class="text-xs"
-                        >Movement type</Label
-                    >
+                <div>
+                    <Label for="movement-type">Type</Label>
                     <select
                         id="movement-type"
                         v-model="filterState.type"
-                        class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                        class="prism-field max-w-full truncate"
                         @change="applyFilters"
                     >
                         <option value="">All types</option>
-                        <option value="receive">Receive</option>
-                        <option value="issue">Issue</option>
-                        <option value="transfer">Transfer</option>
-                        <option value="return">Return</option>
-                        <option value="dispose">Dispose</option>
+                        <option value="receive">Received</option>
+                        <option value="issue">Released</option>
+                        <option value="transfer">Transferred</option>
+                        <option value="return">Returned</option>
+                        <option value="dispose">Disposed</option>
                         <option value="maintenance">Maintenance</option>
-                        <option value="adjustment">Adjustment</option>
-                        <option value="cycle_count">Cycle Count</option>
+                        <option value="adjustment">Adjusted</option>
+                        <option value="cycle_count">Counted</option>
                     </select>
                 </div>
 
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="movement-user" class="text-xs"
-                        >Performed by</Label
-                    >
+                <div>
+                    <Label for="movement-user">Done by</Label>
                     <select
                         id="movement-user"
                         v-model="filterState.performed_by"
-                        class="h-9 w-full max-w-full min-w-0 truncate rounded-md border border-input bg-background px-3 text-sm"
+                        class="prism-field max-w-full truncate"
                         @change="applyFilters"
                     >
                         <option value="">All users</option>
@@ -1106,64 +1115,66 @@ onBeforeUnmount(() => {
                     </select>
                 </div>
 
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="movement-date-from" class="text-xs"
-                        >Date from</Label
-                    >
+                <div>
+                    <Label for="movement-date-from">From</Label>
                     <Input
                         id="movement-date-from"
                         v-model="filterState.date_from"
                         type="date"
+                        class="rounded-lg"
                         @change="applyFilters"
                     />
                 </div>
 
-                <div class="grid min-w-0 gap-1.5">
-                    <Label for="movement-date-to" class="text-xs"
-                        >Date to</Label
-                    >
+                <div>
+                    <Label for="movement-date-to">To</Label>
                     <Input
                         id="movement-date-to"
                         v-model="filterState.date_to"
                         type="date"
+                        class="rounded-lg"
                         @change="applyFilters"
                     />
                 </div>
             </div>
         </section>
 
-        <!-- Mobile Movement Cards -->
-        <div class="space-y-3 md:hidden">
+        <!-- Mobile cards -->
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
             <article
                 v-for="m in movements.data"
                 :key="`mobile-${m.id}`"
-                class="rounded-2xl border border-border/70 bg-card p-4 shadow-xs"
+                class="prism-panel flex flex-col p-4"
             >
-                <div class="flex items-start justify-between gap-2">
-                    <div>
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1 basis-36 wrap-break-word">
                         <div class="text-sm font-semibold">
                             {{
                                 m.product
                                     ? `${m.product.sku} - ${m.product.name}`
-                                    : 'Unassigned product'
+                                    : 'No product'
                             }}
                         </div>
-                        <div class="mt-1 text-xs text-muted-foreground">
+                        <div
+                            class="mt-1 text-xs text-muted-foreground tabular-nums"
+                        >
                             {{ formatDate(m.performed_at) }}
                         </div>
                     </div>
                     <span
-                        class="inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold"
+                        class="prism-pill"
                         :class="movementBadgeClass(m.movement_type)"
                     >
                         {{ movementLabel(m.movement_type) }}
                     </span>
                 </div>
 
-                <dl class="mt-3 grid grid-cols-2 gap-2 text-xs">
+                <dl
+                    class="mt-4 grid grid-cols-2 gap-3 text-xs [&_dd]:mt-0.5 [&_dd]:wrap-break-word [&>div]:min-w-0"
+                >
                     <div>
-                        <dt class="text-muted-foreground">Qty delta</dt>
-                        <dd class="font-mono font-semibold">
+                        <dt class="text-muted-foreground">Quantity change</dt>
+                        <dd class="font-semibold tabular-nums">
                             {{
                                 m.qty_delta !== null &&
                                 m.qty_delta !== undefined
@@ -1179,7 +1190,15 @@ onBeforeUnmount(() => {
                         <dd>{{ formatReasonCode(m.reason_code) }}</dd>
                     </div>
                     <div>
-                        <dt class="text-muted-foreground">Asset / Lot</dt>
+                        <dt class="text-muted-foreground">
+                            {{
+                                m.asset
+                                    ? 'Asset tag'
+                                    : m.stock_lot?.reference_no
+                                      ? 'Batch number'
+                                      : 'Asset tag or batch'
+                            }}
+                        </dt>
                         <dd class="font-mono">
                             {{
                                 m.asset?.tag_code ??
@@ -1189,314 +1208,333 @@ onBeforeUnmount(() => {
                         </dd>
                     </div>
                     <div>
-                        <dt class="text-muted-foreground">User</dt>
+                        <dt class="text-muted-foreground">Done by</dt>
                         <dd>{{ m.performed_by?.name ?? '—' }}</dd>
                     </div>
                 </dl>
 
                 <div
                     v-if="m.notes"
-                    class="mt-2.5 rounded-lg bg-muted/30 p-2 text-xs text-muted-foreground"
+                    class="mt-3 rounded-lg bg-muted/50 p-2 text-xs wrap-break-word text-muted-foreground"
                 >
                     {{ m.notes }}
                 </div>
 
-                <div class="mt-3 flex justify-end">
+                <div class="mt-auto pt-3">
                     <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
-                        class="h-7 text-xs"
+                        class="w-full"
                         @click="inspectedMovement = m"
                     >
-                        <Eye class="mr-1 size-3.5" />
-                        Inspect details
+                        <Eye class="size-4" />
+                        View details
                     </Button>
                 </div>
             </article>
 
             <div
                 v-if="movements.data.length === 0"
-                class="rounded-2xl border border-border/70 bg-card px-4 py-8 text-center text-sm text-muted-foreground"
+                class="prism-panel px-4 py-10 text-center sm:col-span-full"
             >
-                No stock movements match the current filters.
+                <p class="text-sm font-medium text-foreground">
+                    {{ emptyStateTitle }}
+                </p>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    {{ emptyStateDescription }}
+                </p>
             </div>
         </div>
 
-        <!-- Desktop Ledger Table (Cleanly Proportioned Columns) -->
-        <div
-            class="hidden overflow-x-auto rounded-2xl border border-border/70 bg-card shadow-xs md:block"
-        >
-            <table class="w-full text-left text-sm">
-                <thead
-                    class="border-b border-border/60 bg-muted/30 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+        <!-- Desktop table -->
+        <div class="prism-panel hidden overflow-hidden md:block">
+            <div class="prism-table-scroll">
+                <table
+                    class="w-full text-left text-sm"
+                    :class="{ 'min-w-[1080px]': movements.data.length > 0 }"
                 >
-                    <tr>
-                        <th
-                            class="px-4 py-3 whitespace-nowrap"
-                            :aria-sort="ariaSortFor('performed_at')"
-                        >
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1 font-semibold hover:text-foreground"
-                                @click="toggleSort('performed_at')"
+                    <thead class="border-b border-border">
+                        <tr>
+                            <th
+                                class="px-4 py-2"
+                                :aria-sort="ariaSortFor('performed_at')"
                             >
-                                <span>Date &amp; time</span>
-                                <span v-if="sortIndicator('performed_at')">
-                                    {{ sortIndicator('performed_at') }}
-                                </span>
-                                <ArrowUpDown v-else class="size-3 opacity-50" />
-                            </button>
-                        </th>
-                        <th
-                            class="px-3 py-3 whitespace-nowrap"
-                            :aria-sort="ariaSortFor('movement_type')"
-                        >
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1 font-semibold hover:text-foreground"
-                                @click="toggleSort('movement_type')"
-                            >
-                                <span>Classification</span>
-                                <span v-if="sortIndicator('movement_type')">
-                                    {{ sortIndicator('movement_type') }}
-                                </span>
-                                <ArrowUpDown v-else class="size-3 opacity-50" />
-                            </button>
-                        </th>
-                        <th class="min-w-57.5 px-4 py-3">
-                            Product &amp; reference
-                        </th>
-                        <th
-                            class="px-3 py-3 whitespace-nowrap"
-                            :aria-sort="ariaSortFor('qty_delta')"
-                        >
-                            <button
-                                type="button"
-                                class="inline-flex items-center gap-1 font-semibold hover:text-foreground"
-                                @click="toggleSort('qty_delta')"
-                            >
-                                <span>Stock impact</span>
-                                <span v-if="sortIndicator('qty_delta')">
-                                    {{ sortIndicator('qty_delta') }}
-                                </span>
-                                <ArrowUpDown v-else class="size-3 opacity-50" />
-                            </button>
-                        </th>
-                        <th class="min-w-42.5 px-3 py-3">Reason &amp; notes</th>
-                        <th class="min-w-42.5 px-3 py-3">
-                            Performed by &amp; accountability
-                        </th>
-                        <th class="px-4 py-3 text-right">Audit</th>
-                    </tr>
-                </thead>
-
-                <tbody class="divide-y divide-border/50">
-                    <tr
-                        v-for="m in movements.data"
-                        :key="m.id"
-                        class="transition hover:bg-muted/20"
-                    >
-                        <!-- 1. Date & Time -->
-                        <td
-                            class="px-4 py-3.5 text-xs whitespace-nowrap text-muted-foreground"
-                        >
-                            {{ formatDate(m.performed_at) }}
-                        </td>
-
-                        <!-- 2. Classification Badge -->
-                        <td class="px-3 py-3.5 whitespace-nowrap">
-                            <span
-                                class="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold"
-                                :class="movementBadgeClass(m.movement_type)"
-                            >
-                                {{ movementLabel(m.movement_type) }}
-                            </span>
-                        </td>
-
-                        <!-- 3. Product & Reference (Generous width, no vertical word squishing) -->
-                        <td class="min-w-57.5 px-4 py-3.5">
-                            <template v-if="m.product">
-                                <div class="font-semibold text-foreground">
-                                    {{ m.product.name }}
-                                </div>
-                                <div
-                                    class="mt-1 flex flex-wrap items-center gap-1.5 text-xs"
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-8 cursor-pointer items-center gap-1 font-semibold hover:text-foreground"
+                                    @click="toggleSort('performed_at')"
                                 >
-                                    <Badge
-                                        variant="outline"
-                                        class="h-5 px-1.5 font-mono text-[10px]"
-                                    >
-                                        {{ m.product.sku }}
-                                    </Badge>
-                                    <span
-                                        v-if="m.product.variant"
-                                        class="text-muted-foreground"
-                                    >
-                                        {{ m.product.variant }}
+                                    <span>Date and time</span>
+                                    <span v-if="sortIndicator('performed_at')">
+                                        {{ sortIndicator('performed_at') }}
                                     </span>
-                                    <span
-                                        v-if="m.product.unit"
-                                        class="text-muted-foreground"
-                                    >
-                                        · {{ m.product.unit }}
-                                    </span>
-                                    <Badge
-                                        v-if="m.stock_lot?.reference_no"
-                                        variant="secondary"
-                                        class="h-5 px-1.5 font-mono text-[10px]"
-                                    >
-                                        Ref:
-                                        {{ m.stock_lot.reference_no }}
-                                    </Badge>
-                                    <Badge
-                                        v-if="m.asset"
-                                        variant="secondary"
-                                        class="h-5 px-1.5 font-mono text-[10px]"
-                                    >
-                                        Asset: {{ m.asset.tag_code }}
-                                    </Badge>
-                                </div>
-                            </template>
-                            <span v-else class="text-muted-foreground">—</span>
-                        </td>
-
-                        <!-- 4. Stock Impact (Delta + Before/After) -->
-                        <td class="px-3 py-3.5 whitespace-nowrap">
-                            <div class="flex items-center gap-1.5">
-                                <span
-                                    v-if="
-                                        m.qty_delta !== null &&
-                                        m.qty_delta !== undefined
-                                    "
-                                    class="inline-flex items-center rounded-md px-2 py-0.5 font-mono text-xs font-bold"
-                                    :class="
-                                        m.qty_delta > 0
-                                            ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                                            : m.qty_delta < 0
-                                              ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
-                                              : 'bg-muted text-muted-foreground'
-                                    "
+                                    <ArrowUpDown
+                                        v-else
+                                        class="size-3 opacity-60"
+                                    />
+                                </button>
+                            </th>
+                            <th
+                                class="px-3 py-2"
+                                :aria-sort="ariaSortFor('movement_type')"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-8 cursor-pointer items-center gap-1 font-semibold hover:text-foreground"
+                                    @click="toggleSort('movement_type')"
                                 >
-                                    {{
-                                        m.qty_delta > 0
-                                            ? `+${m.qty_delta}`
-                                            : m.qty_delta
-                                    }}
-                                </span>
+                                    <span>Type</span>
+                                    <span v-if="sortIndicator('movement_type')">
+                                        {{ sortIndicator('movement_type') }}
+                                    </span>
+                                    <ArrowUpDown
+                                        v-else
+                                        class="size-3 opacity-60"
+                                    />
+                                </button>
+                            </th>
+                            <th class="px-4 py-2">Product</th>
+                            <th
+                                class="px-3 py-2 text-right"
+                                :aria-sort="ariaSortFor('qty_delta')"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex min-h-8 cursor-pointer items-center gap-1 font-semibold hover:text-foreground"
+                                    @click="toggleSort('qty_delta')"
+                                >
+                                    <span>Quantity change</span>
+                                    <span v-if="sortIndicator('qty_delta')">
+                                        {{ sortIndicator('qty_delta') }}
+                                    </span>
+                                    <ArrowUpDown
+                                        v-else
+                                        class="size-3 opacity-60"
+                                    />
+                                </button>
+                            </th>
+                            <th class="px-3 py-2">Reason and notes</th>
+                            <th class="px-3 py-2">Done by</th>
+                            <th class="px-4 py-2 text-right">Actions</th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y divide-border">
+                        <tr
+                            v-for="m in movements.data"
+                            :key="m.id"
+                            class="transition-colors hover:bg-muted/30"
+                        >
+                            <td
+                                class="px-4 py-3.5 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
+                            >
+                                {{ formatDate(m.performed_at) }}
+                            </td>
+
+                            <td class="px-3 py-3.5 whitespace-nowrap">
                                 <span
-                                    v-else
-                                    class="text-xs text-muted-foreground"
+                                    class="prism-pill"
+                                    :class="movementBadgeClass(m.movement_type)"
+                                >
+                                    {{ movementLabel(m.movement_type) }}
+                                </span>
+                            </td>
+
+                            <td class="min-w-60 px-4 py-3.5">
+                                <template v-if="m.product">
+                                    <div
+                                        class="font-semibold wrap-break-word text-foreground"
+                                    >
+                                        {{ m.product.name }}
+                                    </div>
+                                    <div
+                                        class="mt-1 flex flex-wrap items-center gap-1.5 text-xs"
+                                    >
+                                        <Badge
+                                            variant="outline"
+                                            class="px-1.5 font-mono text-xs"
+                                            title="Product code"
+                                        >
+                                            {{ m.product.sku }}
+                                        </Badge>
+                                        <span
+                                            v-if="m.product.variant"
+                                            class="text-muted-foreground"
+                                        >
+                                            {{ m.product.variant }}
+                                        </span>
+                                        <span
+                                            v-if="m.product.unit"
+                                            class="text-muted-foreground"
+                                        >
+                                            · {{ m.product.unit }}
+                                        </span>
+                                        <Badge
+                                            v-if="m.stock_lot?.reference_no"
+                                            variant="secondary"
+                                            class="px-1.5 font-mono text-xs"
+                                            title="Batch number"
+                                        >
+                                            Batch:
+                                            {{ m.stock_lot.reference_no }}
+                                        </Badge>
+                                        <Badge
+                                            v-if="m.asset"
+                                            variant="secondary"
+                                            class="px-1.5 font-mono text-xs"
+                                            title="Asset tag"
+                                        >
+                                            Asset tag: {{ m.asset.tag_code }}
+                                        </Badge>
+                                    </div>
+                                </template>
+                                <span v-else class="text-muted-foreground"
                                     >—</span
                                 >
-                            </div>
-                            <div
-                                v-if="
-                                    m.qty_before !== null &&
-                                    m.qty_before !== undefined
-                                "
-                                class="mt-1 font-mono text-[11px] text-muted-foreground"
-                            >
-                                {{ m.qty_before }} →
-                                <strong class="text-foreground">{{
-                                    m.qty_after ?? '—'
-                                }}</strong>
-                            </div>
-                            <div
-                                v-if="
-                                    m.counted_qty !== null &&
-                                    m.counted_qty !== undefined
-                                "
-                                class="mt-0.5 text-[11px] text-muted-foreground"
-                            >
-                                Counted: {{ m.counted_qty }} (Var:
-                                {{ m.variance_qty ?? 0 }})
-                            </div>
-                        </td>
+                            </td>
 
-                        <!-- 5. Reason & Notes -->
-                        <td class="max-w-60 px-3 py-3.5">
-                            <div
-                                v-if="m.reason_code"
-                                class="text-xs font-medium text-foreground"
+                            <td
+                                class="px-3 py-3.5 text-right whitespace-nowrap tabular-nums"
                             >
-                                {{ formatReasonCode(m.reason_code) }}
-                            </div>
-                            <p
-                                v-if="m.notes"
-                                class="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
-                                :title="m.notes"
-                            >
-                                {{ m.notes }}
-                            </p>
-                            <span
-                                v-if="!m.reason_code && !m.notes"
-                                class="text-xs text-muted-foreground"
-                            >
-                                —
-                            </span>
-                        </td>
+                                <div class="flex items-center justify-end">
+                                    <span
+                                        v-if="
+                                            m.qty_delta !== null &&
+                                            m.qty_delta !== undefined
+                                        "
+                                        class="inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold"
+                                        :class="
+                                            m.qty_delta > 0
+                                                ? 'bg-status-success/10 text-status-success'
+                                                : m.qty_delta < 0
+                                                  ? 'bg-status-danger/10 text-status-danger'
+                                                  : 'bg-muted text-muted-foreground'
+                                        "
+                                    >
+                                        {{
+                                            m.qty_delta > 0
+                                                ? `+${m.qty_delta}`
+                                                : m.qty_delta
+                                        }}
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                        >—</span
+                                    >
+                                </div>
+                                <div
+                                    v-if="
+                                        m.qty_before !== null &&
+                                        m.qty_before !== undefined
+                                    "
+                                    class="mt-1 text-xs text-muted-foreground"
+                                >
+                                    {{ m.qty_before }} →
+                                    <strong class="text-foreground">{{
+                                        m.qty_after ?? '—'
+                                    }}</strong>
+                                </div>
+                                <div
+                                    v-if="
+                                        m.counted_qty !== null &&
+                                        m.counted_qty !== undefined
+                                    "
+                                    class="mt-0.5 text-xs text-muted-foreground"
+                                >
+                                    Counted: {{ m.counted_qty }} (Difference:
+                                    {{ m.variance_qty ?? 0 }})
+                                </div>
+                            </td>
 
-                        <!-- 6. Performed By & Accountability -->
-                        <td class="px-3 py-3.5">
-                            <div class="text-xs font-medium text-foreground">
-                                {{ m.performed_by?.name ?? 'System' }}
-                            </div>
-                            <div
-                                v-if="m.accountable_position"
-                                class="mt-0.5 text-[11px] text-muted-foreground"
-                            >
-                                {{ m.accountable_position.code }} —
-                                {{ m.accountable_position.title }}
-                            </div>
-                            <div
-                                v-if="m.ip_address"
-                                class="mt-0.5 font-mono text-[10px] text-muted-foreground/80"
-                            >
-                                IP: {{ m.ip_address }}
-                            </div>
-                        </td>
+                            <td class="max-w-60 min-w-44 px-3 py-3.5">
+                                <div
+                                    v-if="m.reason_code"
+                                    class="text-xs font-medium text-foreground"
+                                >
+                                    {{ formatReasonCode(m.reason_code) }}
+                                </div>
+                                <p
+                                    v-if="m.notes"
+                                    class="mt-0.5 line-clamp-2 text-xs wrap-break-word text-muted-foreground"
+                                    :title="m.notes"
+                                >
+                                    {{ m.notes }}
+                                </p>
+                                <span
+                                    v-if="!m.reason_code && !m.notes"
+                                    class="text-xs text-muted-foreground"
+                                >
+                                    —
+                                </span>
+                            </td>
 
-                        <!-- 7. Audit Details Trigger -->
-                        <td class="px-4 py-3.5 text-right whitespace-nowrap">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                class="h-8 px-2.5 text-xs"
-                                @click="inspectedMovement = m"
-                            >
-                                <Eye class="mr-1 size-3.5" />
-                                Details
-                            </Button>
-                        </td>
-                    </tr>
+                            <td class="min-w-44 px-3 py-3.5 wrap-break-word">
+                                <div
+                                    class="text-xs font-medium text-foreground"
+                                >
+                                    {{ m.performed_by?.name ?? 'System' }}
+                                </div>
+                                <div
+                                    v-if="m.accountable_position"
+                                    class="mt-0.5 text-xs text-muted-foreground"
+                                >
+                                    Assigned to:
+                                    {{ m.accountable_position.code }} —
+                                    {{ m.accountable_position.title }}
+                                </div>
+                                <div
+                                    v-if="m.ip_address"
+                                    class="mt-0.5 font-mono text-xs text-muted-foreground"
+                                >
+                                    IP: {{ m.ip_address }}
+                                </div>
+                            </td>
 
-                    <tr v-if="movements.data.length === 0">
-                        <td
-                            colspan="7"
-                            class="px-4 py-10 text-center text-sm text-muted-foreground"
-                        >
-                            No stock movements match the current filters.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                            <td
+                                class="px-4 py-3.5 text-right whitespace-nowrap"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    @click="inspectedMovement = m"
+                                >
+                                    <Eye class="size-4" />
+                                    View details
+                                </Button>
+                            </td>
+                        </tr>
+
+                        <tr v-if="movements.data.length === 0">
+                            <td colspan="7" class="px-4 py-10 text-center">
+                                <p class="text-sm font-medium text-foreground">
+                                    {{ emptyStateTitle }}
+                                </p>
+                                <p class="mt-1 text-sm text-muted-foreground">
+                                    {{ emptyStateDescription }}
+                                </p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <!-- Pagination Footer -->
+        <!-- Pagination -->
         <div
             v-if="lastMovementPage > 1"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border/70 bg-card px-4 py-3 shadow-xs"
+            class="prism-panel flex flex-wrap items-center justify-between gap-3 px-4 py-3"
         >
-            <div class="text-xs text-muted-foreground">
+            <div class="text-xs text-muted-foreground tabular-nums">
                 Page
                 <strong class="text-foreground">{{
                     currentMovementPage
                 }}</strong>
                 of
                 <strong class="text-foreground">{{ lastMovementPage }}</strong>
-                ({{ totalMovementCount }} total movements)
+                ({{ totalMovementCount }} stock changes)
             </div>
 
             <div class="flex flex-wrap items-center gap-1.5">
@@ -1506,7 +1544,7 @@ onBeforeUnmount(() => {
                         as-child
                         size="sm"
                         :variant="link.active ? 'default' : 'outline'"
-                        class="h-8 px-2.5 text-xs"
+                        class="min-w-11 px-2.5 tabular-nums sm:min-w-8"
                     >
                         <Link :href="link.url" preserve-scroll>
                             <span v-html="link.label" />
@@ -1516,22 +1554,21 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <!-- Catalog Browser Modal for Adjustment / Cycle Count -->
         <ProductSelectDialog
             v-model:open="isCatalogOpen"
             :title="
                 catalogTarget === 'adjust'
-                    ? 'Select consumable product for stock adjustment'
-                    : 'Select consumable product for cycle count'
+                    ? 'Select a supply to adjust'
+                    : 'Select a supply to count'
             "
-            description="Search by product name or SKU to select the consumable item."
+            description="Search by name or product code to find a supply."
             type-filter="consumable"
             :only-in-stock-default="false"
             :close-on-select="true"
             @select="handleCatalogSelect"
         />
 
-        <!-- Movement Audit Details Dialog -->
+        <!-- Details dialog -->
         <Dialog
             :open="Boolean(inspectedMovement)"
             @update:open="
@@ -1543,31 +1580,36 @@ onBeforeUnmount(() => {
             <DialogContent class="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>
-                        Stock movement #{{ inspectedMovement?.id }}
+                        Stock change #{{ inspectedMovement?.id }}
                     </DialogTitle>
                     <DialogDescription>
-                        Complete audit trail and stock reconciliation metadata.
+                        See what changed, when, and who made the change.
                     </DialogDescription>
                 </DialogHeader>
 
-                <div v-if="inspectedMovement" class="grid gap-3 text-xs">
+                <div
+                    v-if="inspectedMovement"
+                    class="grid min-w-0 grid-cols-1 gap-3 text-sm wrap-break-word"
+                >
                     <div
-                        class="flex items-center justify-between rounded-xl border border-border/60 bg-muted/25 p-3"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3"
                     >
-                        <div>
+                        <div class="min-w-0">
                             <div class="font-semibold text-foreground">
                                 {{
                                     inspectedMovement.product?.name ??
-                                    'Unassigned Product'
+                                    'No product'
                                 }}
                             </div>
-                            <div class="mt-0.5 font-mono text-muted-foreground">
-                                SKU:
-                                {{ inspectedMovement.product?.sku ?? '—' }}
+                            <div class="mt-0.5 text-xs text-muted-foreground">
+                                Product code:
+                                <span class="font-mono">{{
+                                    inspectedMovement.product?.sku ?? '—'
+                                }}</span>
                             </div>
                         </div>
                         <span
-                            class="inline-flex items-center rounded-md border px-2.5 py-1 text-xs font-semibold"
+                            class="prism-pill"
                             :class="
                                 movementBadgeClass(
                                     inspectedMovement.movement_type,
@@ -1579,19 +1621,19 @@ onBeforeUnmount(() => {
                     </div>
 
                     <dl
-                        class="grid grid-cols-2 gap-3 rounded-xl border border-border/60 p-3.5"
+                        class="grid grid-cols-1 gap-3 rounded-lg border border-border p-3 sm:grid-cols-2 sm:p-4 [&_dt]:text-xs [&_dt]:text-muted-foreground [&>div]:min-w-0"
                     >
                         <div>
-                            <dt class="text-muted-foreground">Performed at</dt>
-                            <dd class="mt-0.5 font-medium text-foreground">
+                            <dt>Date and time</dt>
+                            <dd
+                                class="mt-0.5 font-medium text-foreground tabular-nums"
+                            >
                                 {{ formatDate(inspectedMovement.performed_at) }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">
-                                Quantity delta
-                            </dt>
-                            <dd class="mt-0.5 font-mono font-bold">
+                            <dt>Quantity change</dt>
+                            <dd class="mt-0.5 font-semibold tabular-nums">
                                 {{
                                     inspectedMovement.qty_delta !== null &&
                                     inspectedMovement.qty_delta !== undefined
@@ -1603,16 +1645,14 @@ onBeforeUnmount(() => {
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">
-                                Before → After stock
-                            </dt>
-                            <dd class="mt-0.5 font-mono">
+                            <dt>Stock before → after</dt>
+                            <dd class="mt-0.5 tabular-nums">
                                 {{ inspectedMovement.qty_before ?? '—' }} →
                                 {{ inspectedMovement.qty_after ?? '—' }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">Reason code</dt>
+                            <dt>Reason</dt>
                             <dd class="mt-0.5 font-medium">
                                 {{
                                     formatReasonCode(
@@ -1622,9 +1662,7 @@ onBeforeUnmount(() => {
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">
-                                Stock lot reference
-                            </dt>
+                            <dt>Batch number</dt>
                             <dd class="mt-0.5 font-mono">
                                 {{
                                     inspectedMovement.stock_lot?.reference_no ??
@@ -1633,13 +1671,13 @@ onBeforeUnmount(() => {
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">Asset tag</dt>
+                            <dt>Asset tag</dt>
                             <dd class="mt-0.5 font-mono">
                                 {{ inspectedMovement.asset?.tag_code ?? '—' }}
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">Performed by</dt>
+                            <dt>Done by</dt>
                             <dd class="mt-0.5 font-medium">
                                 {{
                                     inspectedMovement.performed_by?.name ?? '—'
@@ -1647,15 +1685,13 @@ onBeforeUnmount(() => {
                             </dd>
                         </div>
                         <div>
-                            <dt class="text-muted-foreground">IP address</dt>
+                            <dt>IP address</dt>
                             <dd class="mt-0.5 font-mono">
                                 {{ inspectedMovement.ip_address ?? '—' }}
                             </dd>
                         </div>
-                        <div class="col-span-2">
-                            <dt class="text-muted-foreground">
-                                Accountable position &amp; department
-                            </dt>
+                        <div class="sm:col-span-2">
+                            <dt>Assigned to</dt>
                             <dd class="mt-0.5 font-medium">
                                 <template
                                     v-if="
@@ -1692,7 +1728,7 @@ onBeforeUnmount(() => {
 
                     <div
                         v-if="inspectedMovement.notes"
-                        class="rounded-xl border border-border/60 bg-muted/20 p-3"
+                        class="rounded-lg border border-border bg-muted/40 p-3"
                     >
                         <div class="font-semibold text-foreground">Notes</div>
                         <p
@@ -1707,7 +1743,6 @@ onBeforeUnmount(() => {
                     <Button
                         type="button"
                         variant="outline"
-                        size="sm"
                         @click="inspectedMovement = null"
                     >
                         Close

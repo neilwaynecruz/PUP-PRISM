@@ -38,14 +38,18 @@ function isPendingItem(item: NavItem): boolean {
                     >
                         <Link
                             :href="item.href"
-                            class="flex items-center gap-2"
+                            class="flex w-full min-w-0 items-center gap-2.5"
                             @click="closeOverlays()"
                         >
-                            <component :is="item.icon" />
-                            <span>{{ item.title }}</span>
+                            <component :is="item.icon" class="shrink-0" />
+                            <span
+                                class="min-w-0 flex-1 truncate leading-none"
+                                >{{ item.title }}</span
+                            >
                             <LoaderCircle
                                 v-if="isPendingItem(item)"
-                                class="h-3.5 w-3.5 animate-spin"
+                                aria-hidden="true"
+                                class="ml-auto h-3.5 w-3.5 shrink-0 animate-spin motion-reduce:animate-none"
                             />
                         </Link>
                     </SidebarMenuButton>

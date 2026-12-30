@@ -145,7 +145,7 @@ test('condition changes cannot bypass an open maintenance record', function () {
     ]);
 
     expect(fn () => $service->approve($approver, $event))
-        ->toThrow(RuntimeException::class, 'maintenance record');
+        ->toThrow(RuntimeException::class, 'maintenance in progress');
 
     expect($asset->fresh()?->status)->toBe(AssetStatus::Unserviceable)
         ->and($event->fresh()?->status->value)->toBe('pending');

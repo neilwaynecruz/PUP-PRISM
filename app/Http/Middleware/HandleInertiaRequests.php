@@ -19,6 +19,7 @@ use App\Support\PreventClientCaching;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Middleware;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -161,33 +162,49 @@ class HandleInertiaRequests extends Middleware
         return $request->routeIs('login', 'session.status', 'home');
     }
 
+    public static function notificationCacheKey(int $userId): string
+    {
+        return "user:{$userId}:notifications:header";
+    }
+
+    public static function forgetNotificationCache(int $userId): void
+    {
+        Cache::forget(self::notificationCacheKey($userId));
+    }
+
     /**
      * @return array{unreadCount: int, items: array<int, array<string, mixed>>}
      */
     private function shareNotifications(User $user): array
     {
-        $items = $user->notifications()
-            ->latest()
-            ->limit(8)
-            ->get()
-            ->map(fn (DatabaseNotification $notification): array => [
-                'id' => $notification->id,
-                'type' => (string) ($notification->data['type'] ?? $notification->type),
-                'category' => (string) ($notification->data['category'] ?? 'system'),
-                'severity' => (string) ($notification->data['severity'] ?? 'info'),
-                'title' => (string) ($notification->data['title'] ?? __('Notification')),
-                'message' => (string) ($notification->data['message'] ?? ''),
-                'url' => $notification->data['url'] ?? null,
-                'createdAt' => $notification->created_at?->toIso8601String(),
-                'readAt' => $notification->read_at?->toIso8601String(),
-                'data' => $notification->data,
-            ])
-            ->values()
-            ->all();
+        return Cache::remember(
+            self::notificationCacheKey((int) $user->id),
+            60,
+            static function () use ($user): array {
+                $items = $user->notifications()
+                    ->latest()
+                    ->limit(8)
+                    ->get(['id', 'type', 'data', 'created_at', 'read_at'])
+                    ->map(fn (DatabaseNotification $notification): array => [
+                        'id' => $notification->id,
+                        'type' => (string) ($notification->data['type'] ?? $notification->type),
+                        'category' => (string) ($notification->data['category'] ?? 'system'),
+                        'severity' => (string) ($notification->data['severity'] ?? 'info'),
+                        'title' => (string) ($notification->data['title'] ?? __('Notification')),
+                        'message' => (string) ($notification->data['message'] ?? ''),
+                        'url' => $notification->data['url'] ?? null,
+                        'createdAt' => $notification->created_at?->toIso8601String(),
+                        'readAt' => $notification->read_at?->toIso8601String(),
+                        'data' => $notification->data,
+                    ])
+                    ->values()
+                    ->all();
 
-        return [
-            'unreadCount' => $user->unreadNotifications()->count(),
-            'items' => $items,
-        ];
+                return [
+                    'unreadCount' => $user->unreadNotifications()->count(),
+                    'items' => $items,
+                ];
+            },
+        );
     }
 }

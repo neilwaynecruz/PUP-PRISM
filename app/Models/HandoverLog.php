@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\DashboardStatsCache;
 use Database\Factories\HandoverLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -27,6 +28,12 @@ class HandoverLog extends Model
 {
     /** @use HasFactory<HandoverLogFactory> */
     use HasFactory;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app(DashboardStatsCache::class)->invalidate());
+        static::deleted(fn () => app(DashboardStatsCache::class)->invalidate());
+    }
 
     public const STATUS_PENDING = 'pending';
 
