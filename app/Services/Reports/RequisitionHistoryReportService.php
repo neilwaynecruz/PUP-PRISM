@@ -73,10 +73,10 @@ class RequisitionHistoryReportService extends AbstractTableReportService
         $rows = (function () use ($query, $tz) {
             foreach ($query->cursor() as $record) {
                 yield [
-                    'requisition_id' => $record->requisition_id,
-                    'status' => (string) $record->status,
+                    'requisition_id' => '#'.$record->requisition_id,
+                    'status' => $this->friendlyStatusLabel((string) $record->status),
                     'requested_at' => $record->created_at !== null
-                        ? CarbonImmutable::parse((string) $record->created_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        ? CarbonImmutable::parse((string) $record->created_at)->timezone($tz)->format('M d, Y · g:i A')
                         : '',
                     'requester' => (string) ($record->requester_name ?? $record->requester_email ?? ''),
                     'requester_position' => $this->formatPosition(
@@ -95,31 +95,46 @@ class RequisitionHistoryReportService extends AbstractTableReportService
         })();
 
         return new TableReport(
-            title: 'Requisition History Report',
-            filenameBase: 'requisition-history-report',
+            title: 'Supply Request History Report',
+            filenameBase: 'supply-request-history-report',
             filters: $this->normalizeFilters([
                 'Search' => $search !== '' ? $search : null,
-                'Status' => $status !== '' ? $status : 'All',
-                'Date from' => $dateFrom,
-                'Date to' => $dateTo,
+                'Status' => $status !== '' ? $this->friendlyStatusLabel($status) : 'All',
+                'Date From' => $dateFrom,
+                'Date To' => $dateTo,
             ]),
             columns: [
-                'requisition_id' => 'Requisition ID',
+                'requisition_id' => 'Request No.',
                 'status' => 'Status',
-                'requested_at' => 'Requested at',
-                'requester' => 'Requester',
-                'requester_position' => 'Requester position',
-                'approver' => 'Approver',
-                'issuer' => 'Issued by',
-                'product_sku' => 'Product SKU',
-                'product_name' => 'Product name',
-                'qty_requested' => 'Qty requested',
-                'qty_issued' => 'Qty issued',
+                'requested_at' => 'Date Requested',
+                'requester' => 'Requested By',
+                'requester_position' => 'Office / Role',
+                'approver' => 'Approved By',
+                'issuer' => 'Released By',
+                'product_sku' => 'Item Code',
+                'product_name' => 'Item Name',
+                'qty_requested' => 'Qty Requested',
+                'qty_issued' => 'Qty Released',
                 'notes' => 'Notes',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),
             generatedAt: CarbonImmutable::now(),
         );
+    }
+
+    private function friendlyStatusLabel(string $status): string
+    {
+        return match (strtolower($status)) {
+            'draft' => 'Draft',
+            'submitted' => 'Waiting for Approval',
+            'approved' => 'Approved',
+            'partially_issued' => 'Partially Released',
+            'issued' => 'Released',
+            'backordered' => 'Waiting for Stock',
+            'rejected' => 'Declined',
+            'cancelled' => 'Cancelled',
+            default => ucfirst(str_replace('_', ' ', $status)),
+        };
     }
 }

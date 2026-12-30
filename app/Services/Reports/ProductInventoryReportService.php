@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\ProductType;
 use App\Models\Category;
 use App\Models\Origin;
 use App\Models\Supplier;
@@ -66,10 +67,16 @@ class ProductInventoryReportService extends AbstractTableReportService
 
         $rows = (function () use ($query) {
             foreach ($query->cursor() as $record) {
+                $itemType = match ((string) $record->type) {
+                    ProductType::Consumable->value => 'Supply',
+                    ProductType::Asset->value => 'Equipment / Asset',
+                    default => ucfirst((string) $record->type),
+                };
+
                 yield [
                     'sku' => (string) $record->sku,
                     'name' => (string) $record->name,
-                    'type' => (string) $record->type,
+                    'type' => $itemType,
                     'category' => (string) ($record->category_name ?? ''),
                     'variant' => (string) ($record->variant ?? ''),
                     'unit' => (string) ($record->unit_abbreviation ?? ''),
@@ -82,29 +89,36 @@ class ProductInventoryReportService extends AbstractTableReportService
             }
         })();
 
+        $typeFilterLabel = match ($type) {
+            ProductType::Consumable->value => 'Supplies',
+            ProductType::Asset->value => 'Equipment / Assets',
+            '' => null,
+            default => ucfirst($type),
+        };
+
         return new TableReport(
-            title: 'Product Inventory Listing',
-            filenameBase: 'product-inventory-listing',
+            title: 'Product Inventory Report',
+            filenameBase: 'product-inventory-report',
             filters: $this->normalizeFilters([
                 'Search' => $search,
-                'Type' => $type,
+                'Item Type' => $typeFilterLabel,
                 'Category' => $categoryId ? Category::query()->whereKey($categoryId)->value('name') : null,
-                'Origin' => $originId ? Origin::query()->whereKey($originId)->value('name') : null,
+                'Source' => $originId ? Origin::query()->whereKey($originId)->value('name') : null,
                 'Supplier' => $supplierId ? Supplier::query()->whereKey($supplierId)->value('name') : null,
                 'Unit' => $unitId ? UnitOfMeasurement::query()->whereKey($unitId)->value('name') : null,
                 'Status' => $active === null ? null : ($active ? 'Active' : 'Inactive'),
             ]),
             columns: [
-                'sku' => 'SKU',
-                'name' => 'Name',
-                'type' => 'Type',
+                'sku' => 'Item Code',
+                'name' => 'Item Name',
+                'type' => 'Item Type',
                 'category' => 'Category',
-                'variant' => 'Variant / specification',
+                'variant' => 'Size / Specification',
                 'unit' => 'Unit',
-                'origin' => 'Origin',
-                'on_hand_qty' => 'On hand',
-                'assets_count' => 'Assets',
-                'reorder_threshold' => 'Reorder threshold',
+                'origin' => 'Source',
+                'on_hand_qty' => 'Stock on Hand',
+                'assets_count' => 'Tracked Units',
+                'reorder_threshold' => 'Minimum Stock Level',
                 'status' => 'Status',
             ],
             rows: $rows,

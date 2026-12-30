@@ -1,8 +1,8 @@
 import { router, usePage } from '@inertiajs/vue3';
-import type * as EchoVue from '@laravel/echo-vue';
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { isAppNavigating } from '@/composables/useAppNavigation';
+import { ensureEchoConfigured, hasReverbConfig } from '@/lib/echo';
 import { read, readAll } from '@/routes/notifications';
 import type {
     Auth,
@@ -10,7 +10,6 @@ import type {
     SharedNotifications,
 } from '@/types';
 
-type EchoModule = typeof EchoVue;
 type ConnectionStatusValue =
     | 'connected'
     | 'connecting'
@@ -39,10 +38,8 @@ const defaultNotifications: SharedNotifications = {
 };
 
 const fallbackPollInterval = 60_000;
+const initialConnectTimeoutMs = 6_000;
 const isClient = typeof window !== 'undefined';
-const hasReverbKey =
-    typeof import.meta.env.VITE_REVERB_APP_KEY === 'string' &&
-    import.meta.env.VITE_REVERB_APP_KEY.trim() !== '';
 
 export function useRealtimeNotifications() {
     const page = usePage();
@@ -51,8 +48,9 @@ export function useRealtimeNotifications() {
     const unreadCount = shallowRef(0);
     const isSyncing = shallowRef(false);
 
-    let echoModule: EchoModule | null = null;
-    let stopStatusWatch: (() => void) | null = null;
+    let isDisposed = false;
+    let unsubscribeConnectionStatus: (() => void) | null = null;
+    let connectGraceTimer: number | null = null;
     let fallbackTimer: number | null = null;
     let notificationsReloadTimer: number | null = null;
     let pageReloadTimer: number | null = null;
@@ -76,8 +74,10 @@ export function useRealtimeNotifications() {
                 return 'Live';
             case 'connecting':
                 return 'Connecting…';
+            case 'reconnecting':
+                return 'Reconnecting…';
             case 'failed':
-                return 'Live updates off';
+                return 'Auto-refresh';
             default:
                 return 'Auto-refresh';
         }
@@ -96,18 +96,50 @@ export function useRealtimeNotifications() {
         watch(
             connectionStatus,
             (status) => {
-                if (status === 'connected' || status === 'connecting') {
+                if (status === 'connected') {
+                    clearConnectGraceTimer();
                     stopFallbackPolling();
-                    stopStatusWatch?.();
-                    stopStatusWatch = null;
 
                     return;
                 }
 
+                if (status === 'connecting') {
+                    armConnectGraceTimer();
+
+                    return;
+                }
+
+                clearConnectGraceTimer();
                 startFallbackPolling();
             },
             { immediate: true },
         );
+    }
+
+    function armConnectGraceTimer(): void {
+        if (!isClient || connectGraceTimer !== null) {
+            return;
+        }
+
+        // If Reverb isn't running or takes > 6s to connect, fall back cleanly to
+        // Auto-refresh while keeping the Echo connection listener active so it
+        // flips back to "Live" the moment the WebSocket server responds.
+        connectGraceTimer = window.setTimeout(() => {
+            connectGraceTimer = null;
+
+            if (connectionStatus.value === 'connecting') {
+                connectionStatus.value = 'disconnected';
+            }
+        }, initialConnectTimeoutMs);
+    }
+
+    function clearConnectGraceTimer(): void {
+        if (!isClient || connectGraceTimer === null) {
+            return;
+        }
+
+        window.clearTimeout(connectGraceTimer);
+        connectGraceTimer = null;
     }
 
     function queueNotificationsReload(): void {
@@ -154,11 +186,7 @@ export function useRealtimeNotifications() {
     }
 
     function startFallbackPolling(): void {
-        if (!isClient) {
-            return;
-        }
-
-        if (fallbackTimer !== null) {
+        if (!isClient || fallbackTimer !== null) {
             return;
         }
 
@@ -172,11 +200,7 @@ export function useRealtimeNotifications() {
     }
 
     function stopFallbackPolling(): void {
-        if (!isClient) {
-            return;
-        }
-
-        if (fallbackTimer === null) {
+        if (!isClient || fallbackTimer === null) {
             return;
         }
 
@@ -432,28 +456,19 @@ export function useRealtimeNotifications() {
         }
     }
 
-    async function ensureEchoLoaded(): Promise<EchoModule | null> {
-        if (!isClient || !hasReverbKey) {
-            return null;
+    function mapEchoStatus(rawStatus: string): ConnectionStatusValue {
+        switch (rawStatus) {
+            case 'connected':
+                return 'connected';
+            case 'connecting':
+                return 'connecting';
+            case 'reconnecting':
+                return 'reconnecting';
+            case 'failed':
+                return 'failed';
+            default:
+                return 'disconnected';
         }
-
-        if (!echoModule) {
-            echoModule = await import('@laravel/echo-vue');
-
-            if (echoModule.echoIsConfigured() && !stopStatusWatch) {
-                const statusRef = echoModule.useConnectionStatus();
-                stopStatusWatch = watch(
-                    statusRef,
-                    (nextStatus) => {
-                        connectionStatus.value =
-                            nextStatus as ConnectionStatusValue;
-                    },
-                    { immediate: true },
-                );
-            }
-        }
-
-        return echoModule;
     }
 
     function registerRealtimeChannels(): void {
@@ -461,13 +476,22 @@ export function useRealtimeNotifications() {
 
         const user = auth.value?.user;
 
-        if (!user || !hasReverbKey) {
+        if (!user) {
+            notifications.value = [];
+            unreadCount.value = 0;
+
             return;
         }
 
-        void ensureEchoLoaded()
+        if (!hasReverbConfig) {
+            connectionStatus.value = 'disconnected';
+
+            return;
+        }
+
+        void ensureEchoConfigured()
             .then((mod) => {
-                if (!mod || !mod.echoIsConfigured()) {
+                if (isDisposed || !mod || !mod.echoIsConfigured()) {
                     return;
                 }
 
@@ -476,6 +500,27 @@ export function useRealtimeNotifications() {
                 }
 
                 const instance = mod.echo<'reverb'>();
+
+                // Subscribe directly to Echo's connector lifecycle instead of calling
+                // useConnectionStatus() after an async await (which misses Vue onMounted).
+                if (!unsubscribeConnectionStatus) {
+                    connectionStatus.value = mapEchoStatus(
+                        instance.connectionStatus(),
+                    );
+                    unsubscribeConnectionStatus =
+                        instance.connector.onConnectionChange((nextStatus) => {
+                            if (isDisposed) {
+                                return;
+                            }
+
+                            connectionStatus.value = mapEchoStatus(nextStatus);
+                        });
+                } else {
+                    connectionStatus.value = mapEchoStatus(
+                        instance.connectionStatus(),
+                    );
+                }
+
                 const userChannelName = `App.Models.User.${user.id}`;
                 const userChannel = instance.private(userChannelName);
 
@@ -522,7 +567,9 @@ export function useRealtimeNotifications() {
                 }
             })
             .catch(() => {
-                // Ignore aborted Echo chunk loads when navigating away mid-import.
+                if (!isDisposed) {
+                    connectionStatus.value = 'disconnected';
+                }
             });
     }
 
@@ -532,8 +579,11 @@ export function useRealtimeNotifications() {
                 auth.value?.user?.id ?? null,
                 (auth.value?.roles ?? []).join(','),
             ] as const,
-        ([nextUserId], [prevUserId]) => {
-            if (!isClient || nextUserId === prevUserId) {
+        ([nextUserId, nextRoles], [prevUserId, prevRoles]) => {
+            if (
+                !isClient ||
+                (nextUserId === prevUserId && nextRoles === prevRoles)
+            ) {
                 return;
             }
 
@@ -550,13 +600,16 @@ export function useRealtimeNotifications() {
     });
 
     onUnmounted(() => {
+        isDisposed = true;
+
         if (!isClient) {
             return;
         }
 
+        clearConnectGraceTimer();
         stopFallbackPolling();
-        stopStatusWatch?.();
-        stopStatusWatch = null;
+        unsubscribeConnectionStatus?.();
+        unsubscribeConnectionStatus = null;
 
         if (notificationsReloadTimer !== null) {
             window.clearTimeout(notificationsReloadTimer);
@@ -566,9 +619,7 @@ export function useRealtimeNotifications() {
             window.clearTimeout(pageReloadTimer);
         }
 
-        while (cleanups.length > 0) {
-            cleanups.pop()?.();
-        }
+        unregisterRealtimeChannels();
     });
 
     return {

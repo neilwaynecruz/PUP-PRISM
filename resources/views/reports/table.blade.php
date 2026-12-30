@@ -291,8 +291,8 @@
                 <div class="org-sub">PRISM · Property, Resource, Inventory, and Supply Management</div>
             </td>
             <td class="doc-badge-cell">
-                <div class="doc-badge">Official System Report</div>
-                <div class="doc-timestamp">Generated {{ $generatedAt->format('M d, Y · g:i A T') }}</div>
+                <div class="doc-badge">Official Report</div>
+                <div class="doc-timestamp">Prepared {{ $generatedAt->format('M d, Y · g:i A') }}</div>
             </td>
         </tr>
     </table>
@@ -300,7 +300,7 @@
     <div class="report-title-block">
         <h1 class="report-title">{{ $title }}</h1>
         <p class="report-summary-line">
-            Live snapshot generated directly from current PRISM records ({{ number_format($rowCount) }} {{ $rowCount === 1 ? 'record' : 'records' }}).
+            Up-to-date summary prepared from current PRISM records ({{ number_format($rowCount) }} {{ $rowCount === 1 ? 'item' : 'items' }}).
         </p>
     </div>
 
@@ -311,12 +311,12 @@
                 <span class="meta-value">{{ $generatedBy }}</span>
             </td>
             <td class="meta-divider" style="width: 34%;">
-                <span class="meta-label">Date &amp; Time Generated</span>
-                <span class="meta-value">{{ $generatedAt->format('Y-m-d H:i:s T') }}</span>
+                <span class="meta-label">Date &amp; Time Prepared</span>
+                <span class="meta-value">{{ $generatedAt->format('M d, Y · g:i A') }}</span>
             </td>
             <td class="meta-divider" style="width: 30%;">
-                <span class="meta-label">Total Records</span>
-                <span class="meta-value">{{ number_format($rowCount) }} {{ $rowCount === 1 ? 'row' : 'rows' }}</span>
+                <span class="meta-label">Total Items</span>
+                <span class="meta-value">{{ number_format($rowCount) }} {{ $rowCount === 1 ? 'item' : 'items' }}</span>
             </td>
         </tr>
         @if (! empty($filters))
@@ -357,7 +357,7 @@
     </table>
 
     <div class="report-footnote">
-        End of report · {{ $title }} · Generated via PRISM on {{ $generatedAt->format('F j, Y \a\t g:i A T') }}. All currency figures are stated in Philippine Pesos (₱).
+        End of report · {{ $title }} · Prepared through PRISM on {{ $generatedAt->format('F j, Y \a\t g:i A') }}. All amounts are stated in Philippine Pesos (₱).
     </div>
 </body>
 </html>

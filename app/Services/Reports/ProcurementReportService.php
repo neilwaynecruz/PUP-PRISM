@@ -58,13 +58,13 @@ class ProcurementReportService extends AbstractTableReportService
                     'reference_no' => $record->po_number !== null && $record->po_number !== ''
                         ? (string) $record->po_number
                         : (string) $record->po_id,
-                    'status' => $statusEnum !== null ? $statusEnum->label() : (string) $record->status,
+                    'status' => $statusEnum !== null ? $statusEnum->label() : ucfirst(str_replace('_', ' ', (string) $record->status)),
                     'supplier' => (string) ($record->supplier_name ?? ''),
                     'created_at' => $record->created_at !== null
-                        ? CarbonImmutable::parse((string) $record->created_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        ? CarbonImmutable::parse((string) $record->created_at)->timezone($tz)->format('M d, Y · g:i A')
                         : '',
                     'received_at' => $record->received_at !== null
-                        ? CarbonImmutable::parse((string) $record->received_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        ? CarbonImmutable::parse((string) $record->received_at)->timezone($tz)->format('M d, Y · g:i A')
                         : '',
                     'category' => (string) ($record->category_name ?? ''),
                     'product_sku' => (string) ($record->product_sku ?? ''),
@@ -77,14 +77,18 @@ class ProcurementReportService extends AbstractTableReportService
             }
         })();
 
+        $statusFilterEnum = $status !== '' ? PurchaseOrderStatus::tryFrom($status) : null;
+
         return new TableReport(
-            title: 'Procurement Report',
-            filenameBase: 'procurement-report',
+            title: 'Purchase Order Report',
+            filenameBase: 'purchase-order-report',
             filters: $this->normalizeFilters([
-                'Status' => $status !== '' ? ucfirst(str_replace('_', ' ', $status)) : 'All',
+                'Status' => $statusFilterEnum !== null
+                    ? $statusFilterEnum->label()
+                    : ($status !== '' ? ucfirst(str_replace('_', ' ', $status)) : 'All'),
                 'Supplier' => $supplierId !== null ? Supplier::query()->whereKey($supplierId)->value('name') : null,
-                'Date from' => $dateFrom,
-                'Date to' => $dateTo,
+                'Date From' => $dateFrom,
+                'Date To' => $dateTo,
             ]),
             columns: [
                 'reference_no' => 'PO Number',
@@ -93,7 +97,7 @@ class ProcurementReportService extends AbstractTableReportService
                 'created_at' => 'Order Date',
                 'received_at' => 'Date Received',
                 'category' => 'Category',
-                'product_sku' => 'Item Code (SKU)',
+                'product_sku' => 'Item Code',
                 'product_name' => 'Item Name',
                 'qty_ordered' => 'Qty Ordered',
                 'qty_received' => 'Qty Received',

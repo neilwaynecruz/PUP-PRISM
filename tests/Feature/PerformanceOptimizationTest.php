@@ -173,7 +173,7 @@ test('inventory optimization report reuses single abc pass with exact batch pari
         $matched = collect($reportRows)->firstWhere('sku', $product->sku);
 
         expect($matched)->not->toBeNull()
-            ->and($matched['abc_class'])->toBe($single['abc_classification'])
+            ->and($matched['abc_class'])->toContain('('.$single['abc_classification'].')')
             ->and($matched['safety_stock'])->toBe($single['safety_stock']['safety_stock'])
             ->and($matched['reorder_point'])->toBe($single['safety_stock']['reorder_point'])
             ->and($matched['eoq'])->toBe($single['eoq']['eoq']);
@@ -323,10 +323,10 @@ test('forecast summary report selects only latest snapshot per product with null
 
     expect($rows)->toHaveCount(2)
         ->and($rows[0]['sku'])->toBe('SUM-A')
-        ->and($rows[0]['forecast_date'])->toBe('2026-11-05')
-        ->and($rows[0]['predicted_days_until_stockout'])->toBe(2)
+        ->and($rows[0]['forecast_date'])->toBe('Nov 05, 2026')
+        ->and($rows[0]['predicted_days_until_stockout'])->toBe('2 days')
         ->and($rows[1]['sku'])->toBe('SUM-B')
-        ->and($rows[1]['predicted_days_until_stockout'])->toBe('');
+        ->and($rows[1]['predicted_days_until_stockout'])->toBe('—');
 });
 
 test('table report enforces bounded pdf row limit without materializing full generator', function () {
@@ -390,7 +390,7 @@ test('oversized pdf export queues background job and serves signed generated dow
     Notification::assertSentTo($admin, ReportReadyNotification::class, function (ReportReadyNotification $notification) use (&$downloadUrl): bool {
         $downloadUrl = $notification->downloadUrl;
 
-        return $notification->reportTitle === 'Product Inventory Listing';
+        return $notification->reportTitle === 'Product Inventory Report';
     });
 
     expect($downloadUrl)->not->toBeNull();

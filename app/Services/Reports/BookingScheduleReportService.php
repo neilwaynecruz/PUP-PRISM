@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\BookingStatus;
 use App\Models\Booking;
 use App\Models\User;
 use App\Services\Reports\Support\TableReport;
@@ -64,14 +65,23 @@ class BookingScheduleReportService extends AbstractTableReportService
             ->when($dateTo !== null, fn ($q) => $q->where('start_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
             ->orderBy('start_at');
 
-        $rows = (function () use ($query) {
+        $tz = (string) config('app.timezone', 'UTC');
+
+        $rows = (function () use ($query, $tz) {
             foreach ($query->lazy(200) as $booking) {
+                $statusLabel = match ($booking->status) {
+                    BookingStatus::Requested => 'Waiting for Approval',
+                    BookingStatus::Approved => 'Approved',
+                    BookingStatus::Rejected => 'Declined',
+                    BookingStatus::Cancelled => 'Cancelled',
+                };
+
                 yield [
                     'asset_tag' => $booking->asset->tag_code ?? '',
                     'asset_name' => $booking->asset?->product->name ?? '',
-                    'status' => ucfirst(str_replace('_', ' ', $booking->status->value)),
-                    'start_at' => optional($booking->start_at)?->format('Y-m-d H:i:s T') ?? '',
-                    'end_at' => optional($booking->end_at)?->format('Y-m-d H:i:s T') ?? '',
+                    'status' => $statusLabel,
+                    'start_at' => optional($booking->start_at)?->timezone($tz)->format('M d, Y · g:i A') ?? '',
+                    'end_at' => optional($booking->end_at)?->timezone($tz)->format('M d, Y · g:i A') ?? '',
                     'requester' => $booking->requester->name ?? $booking->requester->email ?? '',
                     'requester_position' => $this->formatPosition(
                         $booking->requesterPosition?->title,
@@ -84,26 +94,26 @@ class BookingScheduleReportService extends AbstractTableReportService
         })();
 
         return new TableReport(
-            title: 'Booking Schedule Report',
-            filenameBase: 'booking-schedule-report',
+            title: 'Equipment Booking Schedule Report',
+            filenameBase: 'equipment-booking-schedule-report',
             filters: $this->normalizeFilters([
-                'Schedule window' => $useDefaultWindow
-                    ? sprintf('%s to %s', $calendarWindowStart->format('Y-m-d'), $calendarWindowEnd->format('Y-m-d'))
+                'Schedule Period' => $useDefaultWindow
+                    ? sprintf('%s to %s', $calendarWindowStart->format('M d, Y'), $calendarWindowEnd->format('M d, Y'))
                     : null,
-                'Date from' => $dateFrom,
-                'Date to' => $dateTo,
+                'Date From' => $dateFrom,
+                'Date To' => $dateTo,
                 'Status' => $status !== '' ? ucfirst(str_replace('_', ' ', $status)) : null,
                 'Search' => $search !== '' ? $search : null,
                 'Scope' => ! $canViewAllBookings ? 'My bookings only' : null,
             ]),
             columns: [
                 'asset_tag' => 'Asset Tag',
-                'asset_name' => 'Asset Name',
+                'asset_name' => 'Equipment Name',
                 'status' => 'Status',
                 'start_at' => 'Start Date & Time',
                 'end_at' => 'End Date & Time',
                 'requester' => 'Requested By',
-                'requester_position' => 'Position / Office',
+                'requester_position' => 'Office / Role',
                 'approver' => 'Approved By',
                 'purpose' => 'Purpose',
             ],

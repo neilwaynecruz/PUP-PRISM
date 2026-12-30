@@ -69,7 +69,7 @@ test('reports, audit log, handover receipt, and qr label exports use standardize
         ->get(route('inventory.reports.products', ['format' => 'csv'], absolute: false))
         ->assertOk();
 
-    expect((string) $csvResponse->headers->get('content-disposition'))->toMatch('/PUP-PRISM_Product-Inventory-Listing_\d{4}-\d{2}-\d{2}_\d{4}\.csv/')
+    expect((string) $csvResponse->headers->get('content-disposition'))->toMatch('/PUP-PRISM_Product-Inventory-Report_\d{4}-\d{2}-\d{2}_\d{4}\.csv/')
         ->and((string) $csvResponse->headers->get('cache-control'))->toContain('no-store')->toContain('private')
         ->and((string) $csvResponse->headers->get('x-content-type-options'))->toBe('nosniff');
 
@@ -77,7 +77,7 @@ test('reports, audit log, handover receipt, and qr label exports use standardize
         ->get(route('inventory.reports.products', ['format' => 'pdf'], absolute: false))
         ->assertOk();
 
-    expect((string) $pdfResponse->headers->get('content-disposition'))->toMatch('/PUP-PRISM_Product-Inventory-Listing_\d{4}-\d{2}-\d{2}_\d{4}\.pdf/')
+    expect((string) $pdfResponse->headers->get('content-disposition'))->toMatch('/PUP-PRISM_Product-Inventory-Report_\d{4}-\d{2}-\d{2}_\d{4}\.pdf/')
         ->and((string) $pdfResponse->headers->get('cache-control'))->toContain('no-store')->toContain('private')
         ->and((string) $pdfResponse->headers->get('x-content-type-options'))->toBe('nosniff');
 
@@ -215,6 +215,6 @@ test('synchronous pdf cap handles large reports cleanly and queued pdf jobs gene
     $files = Storage::disk('local')->files("reports/generated/{$admin->id}");
 
     expect($files)->toHaveCount(1)
-        ->and($files[0])->toMatch('/PUP-PRISM_Product-Inventory-Listing_\d{4}-\d{2}-\d{2}_\d{4}\.pdf$/')
+        ->and($files[0])->toMatch('/PUP-PRISM_Product-Inventory-Report_\d{4}-\d{2}-\d{2}_\d{4}\.pdf$/')
         ->and(Storage::disk('local')->get($files[0]))->toStartWith('%PDF-');
 });

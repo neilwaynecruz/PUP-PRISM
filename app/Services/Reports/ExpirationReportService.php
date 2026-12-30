@@ -44,41 +44,58 @@ class ExpirationReportService extends AbstractTableReportService
                 $diffDays = (int) $today->diffInDays($expiresAt, false);
 
                 $statusLabel = match (true) {
-                    $diffDays < 0 => 'EXPIRED',
-                    $diffDays <= 15 => 'CRITICAL',
-                    $diffDays <= 30 => 'WARNING',
-                    default => 'HEALTHY',
+                    $diffDays < 0 => 'Expired',
+                    $diffDays <= 15 => 'Expiring Soon (15 days or less)',
+                    $diffDays <= 30 => 'Expiring Within 30 Days',
+                    default => 'Good Condition (30+ days)',
+                };
+
+                $absDays = abs($diffDays);
+                $timeRemaining = match (true) {
+                    $diffDays < 0 => sprintf('Expired %d %s ago', $absDays, $absDays === 1 ? 'day' : 'days'),
+                    $diffDays === 0 => 'Expires today',
+                    $diffDays === 1 => '1 day left',
+                    default => "{$diffDays} days left",
                 };
 
                 yield [
-                    'reference_no' => $lot->reference_no ?? "LOT-{$lot->id}",
+                    'reference_no' => $lot->reference_no ?? "BATCH-{$lot->id}",
                     'sku' => $lot->product->sku ?? '',
                     'product_name' => $lot->product->name ?? '',
                     'qty_remaining' => $lot->qty_remaining,
-                    'received_at' => CarbonImmutable::parse((string) $lot->received_at)->toDateString(),
-                    'expires_at' => $expiresAt->toDateString(),
-                    'days_until_expiry' => $diffDays < 0 ? 'Expired ('.abs($diffDays).'d ago)' : "{$diffDays}d",
+                    'received_at' => CarbonImmutable::parse((string) $lot->received_at)->format('M d, Y'),
+                    'expires_at' => $expiresAt->format('M d, Y'),
+                    'days_until_expiry' => $timeRemaining,
                     'expiry_status' => $statusLabel,
                 ];
             }
         })();
 
+        $statusFilterLabel = match (strtolower($status)) {
+            'expired' => 'Expired',
+            'critical' => 'Expiring Soon (15 days or less)',
+            'warning' => 'Expiring Within 30 Days',
+            'healthy' => 'Good Condition (30+ days)',
+            '' => 'All',
+            default => ucfirst($status),
+        };
+
         return new TableReport(
-            title: 'Stock Expiration & FEFO Report',
-            filenameBase: 'stock-expiration-report',
+            title: 'Expiring Supplies Report',
+            filenameBase: 'expiring-supplies-report',
             filters: $this->normalizeFilters([
-                'Days window' => $days !== null ? "Next {$days} days" : 'All expiring lots',
-                'Status filter' => $status !== '' ? strtoupper($status) : 'All',
-                'Criteria' => 'Active stock lots with remaining quantity and expiration dates',
+                'Time Range' => $days !== null ? "Next {$days} days" : 'All batches with expiration dates',
+                'Status' => $statusFilterLabel,
+                'Included Items' => 'Active supply batches with remaining stock and expiration dates',
             ]),
             columns: [
-                'reference_no' => 'Lot / Batch Ref',
-                'sku' => 'SKU',
-                'product_name' => 'Product name',
-                'qty_remaining' => 'Remaining qty',
-                'received_at' => 'Received date',
-                'expires_at' => 'Expiration date',
-                'days_until_expiry' => 'Days until expiry',
+                'reference_no' => 'Batch / Reference No.',
+                'sku' => 'Item Code',
+                'product_name' => 'Item Name',
+                'qty_remaining' => 'Remaining Qty',
+                'received_at' => 'Date Received',
+                'expires_at' => 'Expiration Date',
+                'days_until_expiry' => 'Time Remaining',
                 'expiry_status' => 'Status',
             ],
             rows: $rows,

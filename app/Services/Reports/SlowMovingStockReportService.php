@@ -39,25 +39,25 @@ class SlowMovingStockReportService extends AbstractTableReportService
                     'category' => $product->category->name ?? '',
                     'on_hand_qty' => $product->stock->on_hand_qty ?? 0,
                     'issues_in_window' => 0,
-                    'window_days' => $days,
+                    'window_days' => "{$days} days",
                 ];
             }
         })();
 
         return new TableReport(
-            title: 'Slow-Moving Stock Report',
-            filenameBase: 'slow-moving-stock-report',
+            title: 'Unused and Slow-Moving Supplies Report',
+            filenameBase: 'unused-and-slow-moving-supplies-report',
             filters: $this->normalizeFilters([
-                'Lookback days' => (string) $days,
-                'Criteria' => 'Consumables with on-hand stock and zero issues in window',
+                'Review Period' => "Last {$days} days",
+                'Included Items' => 'Active supplies in stock with no releases during this period',
             ]),
             columns: [
-                'sku' => 'SKU',
-                'product_name' => 'Product name',
+                'sku' => 'Item Code',
+                'product_name' => 'Item Name',
                 'category' => 'Category',
-                'on_hand_qty' => 'On hand qty',
-                'issues_in_window' => 'Issues in window',
-                'window_days' => 'Window (days)',
+                'on_hand_qty' => 'Stock on Hand',
+                'issues_in_window' => 'Times Released',
+                'window_days' => 'Review Period',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),

@@ -67,7 +67,7 @@ test('property custodian can export filtered product inventory as csv', function
     $content = $response->streamedContent();
 
     expect($content)
-        ->toContain('Product Inventory Listing')
+        ->toContain('Product Inventory Report')
         ->toContain('Consumable Export Match')
         ->toContain('CSV-CONS-001')
         ->not->toContain('CSV-ASSET-001');
@@ -107,7 +107,8 @@ test('admin can export filtered stock movement audit log as csv', function () {
     $content = $response->streamedContent();
 
     expect($content)
-        ->toContain('Stock Movement Audit Log')
+        ->toContain('Stock History Report')
+        ->toContain('Stock Received')
         ->toContain('Included movement')
         ->toContain('AUDIT-SKU-001')
         ->not->toContain('Excluded movement');
@@ -141,7 +142,7 @@ test('admin can export asset condition reports as csv', function () {
     $content = $response->streamedContent();
 
     expect($content)
-        ->toContain('Unserviceable and Condemned Asset Report')
+        ->toContain('Damaged and For-Disposal Assets Report')
         ->toContain('COND-0001')
         ->toContain('UNS-0001')
         ->not->toContain('AVL-0001');
@@ -186,7 +187,7 @@ test('property custodian can export booking schedule reports as csv', function (
     $content = $response->streamedContent();
 
     expect($content)
-        ->toContain('Booking Schedule Report')
+        ->toContain('Equipment Booking Schedule Report')
         ->toContain('Booking Export Asset')
         ->toContain('Included booking')
         ->not->toContain('Excluded booking');
@@ -222,8 +223,9 @@ test('property custodian can export requisition history reports as csv', functio
     $content = $response->streamedContent();
 
     expect($content)
-        ->toContain('Requisition History Report')
-        ->toContain((string) $requisition->id)
+        ->toContain('Supply Request History Report')
+        ->toContain('#'.$requisition->id)
+        ->toContain('Waiting for Approval')
         ->toContain('REQ-CSV-001')
         ->toContain('Requisition export notes');
 });
@@ -247,10 +249,10 @@ test('supply head can export stock expiration report as csv', function () {
 
     $content = $response->streamedContent();
     expect($content)
-        ->toContain('Stock Expiration & FEFO Report')
+        ->toContain('Expiring Supplies Report')
         ->toContain('LOT-EXP-CSV')
         ->toContain('EXP-CSV-001')
-        ->toContain('CRITICAL');
+        ->toContain('Expiring Soon (15 days or less)');
 });
 
 test('forecast export includes the latest available snapshot for every product', function () {
@@ -309,7 +311,7 @@ test('supply head can export inventory optimization report as csv', function () 
 
     $content = $response->streamedContent();
     expect($content)
-        ->toContain('Inventory Optimization & ABC Analysis Report')
+        ->toContain('Stock Level and Reorder Planning Report')
         ->toContain('OPT-CSV-001')
         ->toContain('Optimized Item');
 });

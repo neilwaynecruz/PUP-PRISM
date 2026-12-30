@@ -4,25 +4,12 @@ import type { DefineComponent } from 'vue';
 import { initializeTheme } from '@/composables/useAppearance';
 import { initializeAppNavigation } from '@/composables/useAppNavigation';
 import { initializePwa } from '@/composables/usePwa';
+import { ensureEchoConfigured, hasReverbConfig } from '@/lib/echo';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeSessionGuard } from '@/lib/sessionGuard';
 
-const reverbAppKey = import.meta.env.VITE_REVERB_APP_KEY;
-
-if (
-    typeof window !== 'undefined' &&
-    typeof reverbAppKey === 'string' &&
-    reverbAppKey.trim() !== ''
-) {
-    void import('@laravel/echo-vue')
-        .then(({ configureEcho }) => {
-            configureEcho({
-                broadcaster: 'reverb',
-            });
-        })
-        .catch(() => {
-            // Ignore aborted chunk loads if navigation occurs before Echo resolves.
-        });
+if (hasReverbConfig) {
+    void ensureEchoConfigured();
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'PRISM';

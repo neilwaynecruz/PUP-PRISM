@@ -125,7 +125,7 @@ class PdfTableExporter
 
             $cpdf->selectFont($fontRegular, '', true, true);
             $cpdf->setColor(self::COLOR_MUTED);
-            $emptyMessage = 'No matching records found for the selected report criteria.';
+            $emptyMessage = 'No records matched the selected filters for this report.';
             $textW = $cpdf->getTextWidth(8.5, $emptyMessage);
             $cpdf->addText($marginX + max(0.0, ($contentWidth - $textW) / 2), $y - 17.0, 8.5, $emptyMessage);
             $y -= $emptyHeight;
@@ -224,9 +224,9 @@ class PdfTableExporter
         $cpdf->selectFont($fontRegular, '', true, true);
         $cpdf->setColor(self::COLOR_MUTED);
         $footnote = sprintf(
-            'End of report · %s · Generated via PRISM on %s. All currency figures are stated in Philippine Pesos (₱).',
+            'End of report · %s · Prepared through PRISM on %s. All amounts are stated in Philippine Pesos (₱).',
             $report->title,
-            $report->generatedAt->format('F j, Y \a\t g:i A T'),
+            $report->generatedAt->format('F j, Y \a\t g:i A'),
         );
         $cpdf->addText($marginX, $y, 7.0, $footnote);
 
@@ -292,7 +292,7 @@ class PdfTableExporter
         $cpdf->addText($textLeftX, $y - 31.0, 8.0, 'PRISM · Property, Resource, Inventory, and Supply Management');
 
         // Right-aligned badge + timestamp
-        $badgeText = 'OFFICIAL SYSTEM REPORT';
+        $badgeText = 'OFFICIAL REPORT';
         $cpdf->selectFont($fontBold, '', true, true);
         $badgeTextW = $cpdf->getTextWidth(7.0, $badgeText);
         $badgeW = $badgeTextW + 14.0;
@@ -310,7 +310,7 @@ class PdfTableExporter
 
         $cpdf->selectFont($fontRegular, '', true, true);
         $cpdf->setColor(self::COLOR_MUTED);
-        $timestampLine = 'Generated '.$report->generatedAt->format('M d, Y · g:i A T');
+        $timestampLine = 'Prepared '.$report->generatedAt->format('M d, Y · g:i A');
         $tsW = $cpdf->getTextWidth(7.5, $timestampLine);
         $cpdf->addText($marginX + $contentWidth - $tsW, $y - 30.0, 7.5, $timestampLine);
 
@@ -330,9 +330,9 @@ class PdfTableExporter
         $cpdf->selectFont($fontRegular, '', true, true);
         $cpdf->setColor(self::COLOR_MUTED);
         $summaryLine = sprintf(
-            'Live snapshot generated directly from current PRISM records (%s %s).',
+            'Up-to-date summary prepared from current PRISM records (%s %s).',
             number_format($rowCount),
-            $rowCount === 1 ? 'record' : 'records',
+            $rowCount === 1 ? 'item' : 'items',
         );
         $cpdf->addText($marginX, $y, 8.0, $summaryLine);
         $y -= 10.0;
@@ -343,13 +343,18 @@ class PdfTableExporter
         $filterLines = [];
 
         if ($hasFilters) {
-            $filterParts = [];
+            if (count($report->filters) === 1 && ($report->filters['Filters'] ?? null) === 'None') {
+                $filterText = 'APPLIED FILTERS: None (all records included)';
+            } else {
+                $filterParts = [];
 
-            foreach ($report->filters as $label => $value) {
-                $filterParts[] = "{$label}: {$value}";
+                foreach ($report->filters as $label => $value) {
+                    $filterParts[] = "{$label}: {$value}";
+                }
+
+                $filterText = 'APPLIED FILTERS: '.implode('   ·   ', $filterParts);
             }
 
-            $filterText = 'FILTERS APPLIED: '.implode('   ·   ', $filterParts);
             $cpdf->selectFont($fontRegular, '', true, true);
             $filterLines = $this->wrapText($cpdf, $filterText, 7.5, $contentWidth - 16.0);
         }
@@ -382,8 +387,8 @@ class PdfTableExporter
         // Metadata values
         $metaColumns = [
             [$marginX + 8.0, 'PREPARED BY', $report->generatedBy],
-            [$marginX + $col1W + 8.0, 'DATE & TIME GENERATED', $report->generatedAt->format('Y-m-d H:i:s T')],
-            [$marginX + $col1W + $col2W + 8.0, 'TOTAL RECORDS', number_format($rowCount).' '.($rowCount === 1 ? 'row' : 'rows')],
+            [$marginX + $col1W + 8.0, 'DATE & TIME PREPARED', $report->generatedAt->format('M d, Y · g:i A')],
+            [$marginX + $col1W + $col2W + 8.0, 'TOTAL ITEMS', number_format($rowCount).' '.($rowCount === 1 ? 'item' : 'items')],
         ];
 
         foreach ($metaColumns as [$cx, $label, $val]) {
@@ -537,7 +542,7 @@ class PdfTableExporter
                 continue;
             }
 
-            if (preg_match('/(qty|count|price|subtotal|value|point|consumption|days|stock|eoq|confidence|delta|threshold|ordered|received|requested|issued|remaining|_id$|^id$)/i', $colKey) === 1) {
+            if (preg_match('/(qty|_count$|^count$|price|subtotal|value|point|consumption|days|stock|eoq|confidence|delta|threshold|ordered|received|requested|issued|remaining|_id$|^id$)/i', $colKey) === 1) {
                 $numericKeys[$colKey] = true;
             }
         }

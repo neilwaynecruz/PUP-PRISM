@@ -2,6 +2,7 @@
 
 namespace App\Services\Reports;
 
+use App\Enums\AssetStatus;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -65,20 +66,27 @@ class StockMovementAuditReportService extends AbstractTableReportService
             foreach ($query->cursor() as $record) {
                 $sku = (string) ($record->product_sku ?? '');
                 $productName = (string) ($record->product_name ?? '');
+                $qtyDelta = $record->qty_delta;
+                $formattedDelta = $qtyDelta !== null
+                    ? (((int) $qtyDelta > 0 ? '+' : '').(int) $qtyDelta)
+                    : '';
+
+                $rawAssetStatus = $record->asset_status !== null ? (string) $record->asset_status : '';
+                $assetStatusEnum = $rawAssetStatus !== '' ? AssetStatus::tryFrom($rawAssetStatus) : null;
 
                 yield [
                     'performed_at' => $record->performed_at !== null
-                        ? CarbonImmutable::parse((string) $record->performed_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        ? CarbonImmutable::parse((string) $record->performed_at)->timezone($tz)->format('M d, Y · g:i A')
                         : '',
-                    'movement_type' => (string) $record->movement_type,
+                    'movement_type' => $this->friendlyActivityLabel((string) $record->movement_type),
                     'product' => trim(sprintf(
                         '%s %s',
                         $sku,
                         $productName !== '' ? "({$productName})" : '',
                     )),
-                    'qty_delta' => $record->qty_delta ?? '',
+                    'qty_delta' => $formattedDelta,
                     'asset_tag' => (string) ($record->asset_tag ?? ''),
-                    'asset_status' => (string) ($record->asset_status ?? ''),
+                    'asset_status' => $assetStatusEnum !== null ? $assetStatusEnum->label() : $rawAssetStatus,
                     'reference_no' => (string) ($record->reference_no ?? ''),
                     'performed_by' => (string) ($record->performer_name ?? $record->performer_email ?? ''),
                     'accountable_position' => $this->formatPosition(
@@ -92,31 +100,45 @@ class StockMovementAuditReportService extends AbstractTableReportService
         })();
 
         return new TableReport(
-            title: 'Stock Movement Audit Log',
-            filenameBase: 'stock-movement-audit-log',
+            title: 'Stock History Report',
+            filenameBase: 'stock-history-report',
             filters: $this->normalizeFilters([
-                'Movement type' => $type,
+                'Activity' => $type !== '' ? $this->friendlyActivityLabel($type) : null,
                 'Search' => $search,
-                'Date from' => $dateFrom,
-                'Date to' => $dateTo,
-                'Performed by' => $performedBy !== null ? (string) $performedBy : null,
+                'Date From' => $dateFrom,
+                'Date To' => $dateTo,
+                'Recorded By (User ID)' => $performedBy !== null ? (string) $performedBy : null,
             ]),
             columns: [
-                'performed_at' => 'Performed at',
-                'movement_type' => 'Movement type',
-                'product' => 'Product',
-                'qty_delta' => 'Qty delta',
-                'asset_tag' => 'Asset tag',
-                'asset_status' => 'Asset status',
-                'reference_no' => 'Reference no.',
-                'performed_by' => 'Performed by',
-                'accountable_position' => 'Accountable position',
-                'ip_address' => 'IP address',
+                'performed_at' => 'Date & Time',
+                'movement_type' => 'Activity',
+                'product' => 'Item',
+                'qty_delta' => 'Quantity Change',
+                'asset_tag' => 'Asset Tag',
+                'asset_status' => 'Asset Status',
+                'reference_no' => 'Reference No.',
+                'performed_by' => 'Recorded By',
+                'accountable_position' => 'Assigned Office',
+                'ip_address' => 'Device Address',
                 'notes' => 'Notes',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),
             generatedAt: CarbonImmutable::now(),
         );
+    }
+
+    private function friendlyActivityLabel(string $movementType): string
+    {
+        return match ($movementType) {
+            'receive' => 'Stock Received',
+            'issue' => 'Stock Released',
+            'transfer' => 'Handed Over',
+            'return' => 'Returned to Office',
+            'condemn' => 'Marked for Disposal',
+            'adjustment' => 'Stock Adjustment',
+            'cycle_count' => 'Physical Count',
+            default => ucfirst(str_replace('_', ' ', $movementType)),
+        };
     }
 }

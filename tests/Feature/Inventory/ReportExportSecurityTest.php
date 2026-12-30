@@ -132,8 +132,8 @@ test('empty report exports are handled gracefully', function () {
     $response->assertOk();
     $content = $response->streamedContent();
 
-    expect($content)->toContain('Product Inventory Listing')
-        ->toContain('SKU');
+    expect($content)->toContain('Product Inventory Report')
+        ->toContain('Item Code');
 });
 
 test('unauthorized users are denied export access across all reporting endpoints', function () {

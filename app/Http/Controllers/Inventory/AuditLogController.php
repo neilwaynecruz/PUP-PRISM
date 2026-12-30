@@ -241,19 +241,18 @@ class AuditLogController extends Controller
             fwrite($output, "\xEF\xBB\xBF");
 
             fputcsv($output, [
-                'Date', 'User', 'Email', 'Action', 'Action Code', 'Record Type', 'Record ID',
-                'Description', 'Changes', 'IP Address',
+                'Date & Time', 'Staff Member', 'Email Address', 'Action Taken', 'Record Type', 'Record No.',
+                'Summary', 'Details Changed', 'Device Address',
             ]);
 
             foreach ($query->lazy(500) as $log) {
                 $actor = $log->user;
 
                 fputcsv($output, array_map($this->csvSafe(...), [
-                    $log->created_at?->format('Y-m-d H:i:s T') ?? '',
+                    $log->created_at?->format('M d, Y · g:i A') ?? '',
                     $actor !== null ? $actor->name : 'System',
                     $actor !== null ? $actor->email : '',
                     AuditLogPresenter::actionLabel($log->action),
-                    $log->action,
                     AuditLogPresenter::modelLabel($log->model_type),
                     $log->model_id ?? '',
                     $log->description,

@@ -294,7 +294,7 @@
                             <div class="field-label">Asset Tag</div>
                             <div class="field-value">{{ $handover->asset?->tag_code ?? '—' }}</div>
 
-                            <div class="field-label">Product Code (SKU)</div>
+                            <div class="field-label">Item Code</div>
                             <div class="field-value">{{ $handover->asset?->product?->sku ?? '—' }}</div>
                         </div>
                     </div>
@@ -302,7 +302,7 @@
                 <td class="col-gap"></td>
                 <td>
                     <div class="card" style="margin-bottom: 0;">
-                        <div class="card-header">Handover Timeline &amp; Method</div>
+                        <div class="card-header">Handover Summary</div>
                         <div class="card-body">
                             <div class="field-label">Handover Method</div>
                             <div class="field-value">{{ $modeLabel }} · {{ $handover->proofLabel() }}</div>
@@ -435,23 +435,23 @@
     @endif
 
     <div class="card">
-        <div class="card-header">Verification Audit Trail</div>
+        <div class="card-header">Record Details</div>
         <div class="card-body">
             <table class="audit-grid">
                 <tr>
                     <td class="audit-label">Date &amp; Time Started</td>
-                    <td>{{ $handover->initiated_at ? $handover->initiated_at->format('M d, Y · g:i A T') : '—' }}</td>
+                    <td>{{ $handover->initiated_at ? $handover->initiated_at->format('M d, Y · g:i A') : '—' }}</td>
                 </tr>
                 <tr>
-                    <td class="audit-label">Recorded / Verified By</td>
+                    <td class="audit-label">Recorded / Confirmed By</td>
                     <td>{{ $handover->verifiedBy?->name ?? $recipientName }}</td>
                 </tr>
                 <tr>
-                    <td class="audit-label">IP Address (Initiated)</td>
+                    <td class="audit-label">Device Address (Started)</td>
                     <td>{{ $handover->ip_address ?? '—' }}</td>
                 </tr>
                 <tr>
-                    <td class="audit-label">IP Address (Completed)</td>
+                    <td class="audit-label">Device Address (Completed)</td>
                     <td>{{ $handover->verified_ip_address ?? '—' }}</td>
                 </tr>
             </table>

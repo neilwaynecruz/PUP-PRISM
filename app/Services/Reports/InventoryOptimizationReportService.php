@@ -57,13 +57,19 @@ class InventoryOptimizationReportService extends AbstractTableReportService
 
                 $profile = $optimizations[$product->id];
 
+                $priorityLabel = match ($classification) {
+                    'A' => 'High Priority (A)',
+                    'B' => 'Medium Priority (B)',
+                    default => 'Standard (C)',
+                };
+
                 return [
                     'sku' => $product->sku,
                     'product_name' => $product->name,
                     'unit_price' => '₱'.number_format($unitPrice, 2),
                     'annual_consumption' => $annualConsumption,
                     'annual_value' => '₱'.number_format($annualValue, 2),
-                    'abc_class' => $classification,
+                    'abc_class' => $priorityLabel,
                     'current_stock' => $currentStock,
                     'safety_stock' => $profile['safety_stock']['safety_stock'],
                     'reorder_point' => $profile['safety_stock']['reorder_point'],
@@ -73,24 +79,32 @@ class InventoryOptimizationReportService extends AbstractTableReportService
             ->values()
             ->all();
 
+        $filterPriorityLabel = match ($classFilter) {
+            'A' => 'High Priority (A)',
+            'B' => 'Medium Priority (B)',
+            'C' => 'Standard (C)',
+            '' => 'All Priority Groups',
+            default => "Group {$classFilter}",
+        };
+
         return new TableReport(
-            title: 'Inventory Optimization & ABC Analysis Report',
-            filenameBase: 'inventory-optimization-report',
+            title: 'Stock Level and Reorder Planning Report',
+            filenameBase: 'stock-level-and-reorder-planning-report',
             filters: $this->normalizeFilters([
-                'ABC classification' => $classFilter !== '' ? "Class {$classFilter}" : 'All classes (A, B, C)',
-                'Criteria' => 'Active consumables evaluated on consumption spend, safety stock, and EOQ',
+                'Priority Group' => $filterPriorityLabel,
+                'Included Items' => 'Active supplies reviewed by yearly usage, buffer stock, and suggested order size',
             ]),
             columns: [
-                'sku' => 'SKU',
-                'product_name' => 'Product name',
-                'unit_price' => 'Unit price (PHP)',
-                'annual_consumption' => 'Annual usage',
-                'annual_value' => 'Annual spend (PHP)',
-                'abc_class' => 'ABC class',
-                'current_stock' => 'Current stock',
-                'safety_stock' => 'Safety stock',
-                'reorder_point' => 'Reorder point',
-                'eoq' => 'EOQ (units)',
+                'sku' => 'Item Code',
+                'product_name' => 'Item Name',
+                'unit_price' => 'Unit Price (PHP)',
+                'annual_consumption' => 'Yearly Usage',
+                'annual_value' => 'Yearly Spend (PHP)',
+                'abc_class' => 'Priority Group',
+                'current_stock' => 'Stock on Hand',
+                'safety_stock' => 'Buffer Stock',
+                'reorder_point' => 'Reorder Level',
+                'eoq' => 'Suggested Order Size',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),

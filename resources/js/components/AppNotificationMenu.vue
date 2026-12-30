@@ -112,9 +112,8 @@ const connectionTone = computed(() => {
         case 'connected':
             return 'bg-status-success';
         case 'connecting':
+        case 'reconnecting':
             return 'bg-status-warning';
-        case 'failed':
-            return 'bg-status-danger';
         default:
             return 'bg-muted-foreground';
     }
@@ -126,6 +125,8 @@ const connectionHint = computed(() => {
             return 'New notifications appear right away.';
         case 'connecting':
             return 'Connecting to live updates.';
+        case 'reconnecting':
+            return 'Reconnecting to live updates. Auto-refresh is active in the meantime.';
         default:
             return 'Notifications refresh automatically every minute.';
     }

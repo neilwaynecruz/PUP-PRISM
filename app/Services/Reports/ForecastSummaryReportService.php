@@ -55,41 +55,54 @@ class ForecastSummaryReportService extends AbstractTableReportService
         );
 
         $rows = $latestSnapshots
-            ->map(static fn (ForecastSnapshot $snapshot): array => [
-                'forecast_date' => CarbonImmutable::parse((string) $snapshot->forecast_date)->toDateString(),
-                'sku' => $snapshot->product->sku ?? '',
-                'product_name' => $snapshot->product->name ?? '',
-                'current_on_hand_qty' => $snapshot->current_on_hand_qty,
-                'reorder_point_qty' => $snapshot->reorder_point_qty,
-                'predicted_daily_consumption' => round($snapshot->predicted_daily_consumption, 2),
-                'predicted_days_until_stockout' => $snapshot->predicted_days_until_stockout ?? '',
-                'recommended_reorder_qty' => $snapshot->recommended_reorder_qty,
-                'confidence_score' => $snapshot->confidence_score !== null
-                    ? round($snapshot->confidence_score, 2)
-                    : '',
-            ])
+            ->map(static function (ForecastSnapshot $snapshot): array {
+                $confidence = $snapshot->confidence_score;
+                $confidenceLabel = '';
+
+                if ($confidence !== null) {
+                    $pct = $confidence <= 1.0 ? round($confidence * 100) : round($confidence);
+                    $confidenceLabel = "{$pct}%";
+                }
+
+                $daysLeft = $snapshot->predicted_days_until_stockout;
+                $daysLeftLabel = $daysLeft !== null
+                    ? ($daysLeft === 1 ? '1 day' : "{$daysLeft} days")
+                    : '—';
+
+                return [
+                    'forecast_date' => CarbonImmutable::parse((string) $snapshot->forecast_date)->format('M d, Y'),
+                    'sku' => $snapshot->product->sku ?? '',
+                    'product_name' => $snapshot->product->name ?? '',
+                    'current_on_hand_qty' => $snapshot->current_on_hand_qty,
+                    'reorder_point_qty' => $snapshot->reorder_point_qty,
+                    'predicted_daily_consumption' => round($snapshot->predicted_daily_consumption, 2),
+                    'predicted_days_until_stockout' => $daysLeftLabel,
+                    'recommended_reorder_qty' => $snapshot->recommended_reorder_qty,
+                    'confidence_score' => $confidenceLabel,
+                ];
+            })
             ->values()
             ->all();
 
         return new TableReport(
-            title: 'Forecast Summary Report',
-            filenameBase: 'forecast-summary-report',
+            title: 'Restocking Forecast Report',
+            filenameBase: 'restocking-forecast-report',
             filters: $this->normalizeFilters([
-                'Forecast date' => $latestForecastDate !== null
-                    ? CarbonImmutable::parse((string) $latestForecastDate)->toDateString()
+                'Forecast Date' => $latestForecastDate !== null
+                    ? CarbonImmutable::parse((string) $latestForecastDate)->format('M d, Y')
                     : 'None',
-                'Coverage' => 'Latest available snapshot for each product',
+                'Included Items' => 'Latest restocking estimate for each tracked item',
             ]),
             columns: [
-                'forecast_date' => 'Forecast date',
-                'sku' => 'SKU',
-                'product_name' => 'Product name',
-                'current_on_hand_qty' => 'On hand',
-                'reorder_point_qty' => 'Reorder point',
-                'predicted_daily_consumption' => 'Daily consumption',
-                'predicted_days_until_stockout' => 'Days until stockout',
-                'recommended_reorder_qty' => 'Recommended reorder qty',
-                'confidence_score' => 'Confidence',
+                'forecast_date' => 'Forecast Date',
+                'sku' => 'Item Code',
+                'product_name' => 'Item Name',
+                'current_on_hand_qty' => 'Stock on Hand',
+                'reorder_point_qty' => 'Reorder Level',
+                'predicted_daily_consumption' => 'Average Daily Use',
+                'predicted_days_until_stockout' => 'Estimated Days Left',
+                'recommended_reorder_qty' => 'Suggested Order Qty',
+                'confidence_score' => 'Reliability',
             ],
             rows: $rows,
             generatedBy: $this->generatedBy($request),
