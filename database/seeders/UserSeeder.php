@@ -91,21 +91,20 @@ class UserSeeder extends Seeder
                 'name' => $name,
                 'password' => Hash::make('password'),
                 'position_id' => $position->id,
-                'email_verified_at' => CarbonImmutable::now(),
                 'is_active' => true,
             ],
         );
 
-        if ($user->wasRecentlyCreated) {
-            $user->syncRoles($roles);
-
-            return;
-        }
-
         $user->forceFill([
             'name' => $name,
             'position_id' => $position->id,
+            'email_verified_at' => $user->email_verified_at ?? CarbonImmutable::now(),
+            'is_active' => true,
         ])->save();
+
+        if ($user->wasRecentlyCreated) {
+            $user->syncRoles($roles);
+        }
     }
 
     protected function seedPosition(string $code, Department $department, string $title): Position

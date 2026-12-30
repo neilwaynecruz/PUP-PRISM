@@ -106,7 +106,7 @@
                                 <tr>
                                     @if (! empty($emblemUrl))
                                         <td valign="middle" style="width: 46px; padding-right: 12px;">
-                                            <img src="{{ $emblemUrl }}" alt="{{ $brandName }}" width="40" height="40" style="display: block; width: 40px; height: 40px; border-radius: 8px; border: 0;">
+                                            <img src="{{ $emblemUrl }}" alt="" width="40" height="40" style="display: block; width: 40px; height: 40px; border: 0;">
                                         </td>
                                     @endif
                                     <td valign="middle">

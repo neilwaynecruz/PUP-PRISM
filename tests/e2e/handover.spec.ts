@@ -29,6 +29,9 @@ test.describe('Asset Handover Flow', () => {
         });
         await expect(page.getByTestId('handover-initiate-page')).toBeVisible();
 
+        // Switch to Email Approval (Remote) tab to test the remote approval flow
+        await page.getByTestId('handover-mode-remote').click();
+
         // Fill in the handover form
         await page.getByTestId('handover-asset-tag-input').fill('AST-E2E-0001');
         await page.getByTestId('handover-asset-tag-input').press('Enter');
@@ -79,7 +82,7 @@ test.describe('Asset Handover Flow', () => {
 
         await expect(
             page.getByText(
-                /^Verification email on its way to .+ Responsibility changes only after they verify the handover\.$/,
+                /^Approval link sent to .+ Custody updates once they sign and confirm\.$/,
             ),
         ).toBeVisible();
         await expect(
@@ -170,8 +173,10 @@ test.describe('Asset Handover Flow', () => {
         await page.getByTestId('download-receipt-button').click();
 
         const download = await receiptDownload;
-        expect(download.suggestedFilename()).toBe(
-            `internal-property-accountability-receipt-${handoverId}.pdf`,
+        expect(download.suggestedFilename()).toMatch(
+            new RegExp(
+                `^PUP-PRISM_Handover-Receipt_No-${handoverId}_AST-E2E-0001_\\d{4}-\\d{2}-\\d{2}\\.pdf$`,
+            ),
         );
         expect(await download.failure()).toBeNull();
         const stream = await download.createReadStream();

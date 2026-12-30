@@ -93,10 +93,10 @@ class UserManagementController extends Controller
                 'email' => $validated['email'],
                 'password' => $validated['password'],
                 'position_id' => $validated['position_id'] ?? null,
-                'email_verified_at' => now(),
                 'invited_at' => now(),
                 'is_active' => true,
             ]);
+            $managedUser->forceFill(['email_verified_at' => now()])->save();
 
             $managedUser->syncRoles([$validated['role']]);
             $managedUser->load(['roles:id,name', 'position.department:id,name']);
@@ -171,8 +171,8 @@ class UserManagementController extends Controller
                 'name' => $validated['name'],
                 'email' => $validated['email'],
                 'position_id' => $validated['position_id'] ?? null,
-                'email_verified_at' => now(),
             ]);
+            $managedUser->forceFill(['email_verified_at' => $managedUser->email_verified_at ?? now()]);
 
             $managedUser->save();
             $managedUser->syncRoles([$validated['role']]);

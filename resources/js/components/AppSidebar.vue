@@ -94,16 +94,13 @@ function goToFirstMatch(): void {
                     >
                         <Link
                             :href="dashboard()"
+                            aria-label="PRISM home"
                             class="flex items-center gap-3 group-data-[collapsible=icon]:h-full group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:justify-center"
                             @click="closeOverlays()"
                         >
-                            <span
-                                class="flex shrink-0 items-center justify-center"
-                            >
-                                <AppLogoIcon
-                                    class="size-10 shrink-0 shadow-xs transition-transform duration-200 group-data-[collapsible=icon]:size-8"
-                                />
-                            </span>
+                            <AppLogoIcon
+                                class="size-10 group-data-[collapsible=icon]:size-8"
+                            />
                             <div
                                 class="grid min-w-0 flex-1 group-data-[collapsible=icon]:hidden"
                             >

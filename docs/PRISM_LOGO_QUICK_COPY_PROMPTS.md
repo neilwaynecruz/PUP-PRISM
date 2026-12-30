@@ -1,5 +1,7 @@
 # PRISM Quick Copy Logo Prompts
 
+> **Archived design exploration.** Use the [current PRISM mark](../public/icon.svg) for all new work. Run `node resources/generate-icons.mjs` with Playwright Chromium installed to rebuild the icon set.
+
 Use these when you want shorter prompts for tools with less prompt space.
 
 ---

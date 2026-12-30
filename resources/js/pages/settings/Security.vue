@@ -198,7 +198,11 @@ onUnmounted(() => clearTwoFactorAuthData());
             variant="small"
             :level="2"
             title="Two-factor authentication"
-            description="Add a second step when you sign in to better protect your account."
+            :description="
+                requiresPrivilegedTwoFactor
+                    ? 'Required for your role. Add a second step when you sign in to better protect your account.'
+                    : 'Optional. Add an authenticator app code when you sign in for extra account security.'
+            "
         />
 
         <div v-if="!twoFactorConfirmed" class="flex min-w-0 flex-col gap-4">

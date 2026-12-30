@@ -27,8 +27,13 @@ class HandoverLogPolicy
         return $user->hasAnyRole(['Admin', 'Property Custodian']);
     }
 
+    public function markReturned(User $user, HandoverLog $_handoverLog): bool
+    {
+        return $user->hasAnyRole(['Admin', 'Property Custodian']);
+    }
+
     public function verify(User $user, HandoverLog $handoverLog): bool
     {
-        return $user->id === $handoverLog->to_user_id;
+        return $handoverLog->to_user_id !== null && $user->id === $handoverLog->to_user_id;
     }
 }

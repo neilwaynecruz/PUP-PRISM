@@ -34,7 +34,7 @@ test('security page is displayed', function () {
         );
 });
 
-test('security page flags privileged users that must complete two factor authentication', function () {
+test('security page treats privileged two factor as optional by default and flags it when enforced', function () {
     $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
 
     Features::twoFactorAuthentication([
@@ -44,6 +44,17 @@ test('security page flags privileged users that must complete two factor authent
 
     $user = User::factory()->create();
     $user->assignRole('Admin');
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Security')
+            ->where('requiresPrivilegedTwoFactor', false)
+            ->where('twoFactorConfirmed', false),
+        );
+
+    config()->set('fortify.require_privileged_two_factor', true);
 
     $this->actingAs($user)
         ->withSession(['auth.password_confirmed_at' => time()])

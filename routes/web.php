@@ -218,6 +218,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('throttle:10,1')
                 ->name('handover.resend');
 
+            Route::post('handover/{handoverLog}/return', [HandoverController::class, 'markReturned'])
+                ->whereNumber('handoverLog')
+                ->name('handover.return');
+
             Route::put('bookings/{booking}', [BookingController::class, 'update'])
                 ->whereNumber('booking')
                 ->name('bookings.update');

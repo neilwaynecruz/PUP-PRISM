@@ -76,7 +76,7 @@
         }
         .brand-footer {
             font-size: 5pt;
-            color: #6f142f;
+            color: #000;
             font-weight: bold;
             letter-spacing: 0.8pt;
             margin-top: 0.5mm;
@@ -115,7 +115,10 @@
                                         <div class="category-name">{{ $cell['category'] }}</div>
                                     @endif
 
-                                    <div class="brand-footer">PRISM · PUP SAN JUAN</div>
+                                    <div class="brand-footer">
+                                        <img src="{{ public_path('Icons/prism-print.png') }}" alt="" style="width: 6pt; height: 6pt; vertical-align: middle;">
+                                        PRISM · PUP SAN JUAN
+                                    </div>
                                 </td>
                             @else
                                 <td class="label-cell" style="border: none; background: transparent; width: {{ $col_width_pct }}%;"></td>

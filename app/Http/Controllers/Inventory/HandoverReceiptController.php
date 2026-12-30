@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
 use App\Models\HandoverLog;
+use App\Support\ExportFilename;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -25,7 +26,9 @@ class HandoverReceiptController extends Controller
             return redirect()->route('verification.notice');
         }
 
-        if (! $user->hasAnyRole(['Admin', 'Property Custodian']) && $user->id !== $handoverLog->to_user_id) {
+        $isAuthorizedRecipient = $handoverLog->to_user_id !== null && $user->id === $handoverLog->to_user_id;
+
+        if (! $user->hasAnyRole(['Admin', 'Property Custodian']) && ! $isAuthorizedRecipient) {
             abort(403);
         }
 
@@ -39,22 +42,39 @@ class HandoverReceiptController extends Controller
             'fromPosition.department:id,name',
             'toPosition.department:id,name',
             'verifiedBy:id,name,email',
+            'returnedBy:id,name,email',
         ]);
 
         if ($handoverLog->verified_at === null) {
             abort(403);
         }
 
-        $emblemPath = public_path('Icons/prism-icon-192x192.png');
+        $emblemPath = public_path('Icons/prism-print.png');
         $emblemDataUri = is_file($emblemPath)
             ? 'data:image/png;base64,'.base64_encode((string) file_get_contents($emblemPath))
             : null;
 
-        $pdf = Pdf::loadView('inventory.handover_receipt', [
-            'handover' => $handoverLog,
-            'emblemDataUri' => $emblemDataUri,
-        ])->setPaper('a4');
+        $pdf = Pdf::setOption(['enable_font_subsetting' => true])
+            ->loadView('inventory.handover_receipt', [
+                'handover' => $handoverLog,
+                'emblemDataUri' => $emblemDataUri,
+            ])->setPaper('a4');
 
-        return $pdf->download("internal-property-accountability-receipt-{$handoverLog->id}.pdf");
+        $filename = ExportFilename::make(
+            documentName: 'Handover Receipt',
+            extension: 'pdf',
+            timestamp: $handoverLog->verified_at,
+            contextSegments: [
+                'No-'.$handoverLog->id,
+                $handoverLog->asset?->tag_code,
+            ],
+            includeTime: false,
+        );
+
+        $response = $pdf->download($filename);
+        $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        return $response;
     }
 }

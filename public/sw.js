@@ -1,10 +1,11 @@
 const CACHE_PREFIX = 'pup-prism-shell-';
-const CACHE_NAME = `${CACHE_PREFIX}v7`;
+const CACHE_NAME = `${CACHE_PREFIX}v8`;
 const PRECACHE_URLS = [
     '/offline.html',
     '/manifest.webmanifest',
     '/favicon.ico',
     '/favicon.svg',
+    '/icon.svg',
     '/Icons/prism-icon-192x192.png',
     '/Icons/prism-icon-512x512.png',
 ];

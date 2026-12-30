@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
 export const sheet = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ sheet.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
 sheet.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ sheet.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
 sheet.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ sheet.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
 sheet.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ sheet.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
     const sheetForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ sheet.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
         sheetForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ sheet.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::sheet
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:37
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:44
  * @route '/inventory/products/labels/sheet'
  */
         sheetForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ sheet.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     sheet.form = sheetForm
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::pdf
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:88
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:95
  * @route '/inventory/products/labels/pdf'
  */
 export const pdf = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ pdf.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::pdf
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:88
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:95
  * @route '/inventory/products/labels/pdf'
  */
 pdf.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ pdf.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::pdf
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:88
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:95
  * @route '/inventory/products/labels/pdf'
  */
 pdf.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ pdf.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::pdf
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:88
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:95
  * @route '/inventory/products/labels/pdf'
  */
     const pdfForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ pdf.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::pdf
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:88
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:95
  * @route '/inventory/products/labels/pdf'
  */
         pdfForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

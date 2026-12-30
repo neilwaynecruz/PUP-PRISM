@@ -3,18 +3,24 @@
 namespace App\Services\Reports;
 
 use App\Services\Reports\Support\TableReport;
+use App\Support\ExportFilename;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CsvTableExporter
 {
+    public function filename(TableReport $report): string
+    {
+        return ExportFilename::make(
+            documentName: $report->title,
+            extension: 'csv',
+            timestamp: $report->generatedAt,
+        );
+    }
+
     public function download(TableReport $report): StreamedResponse
     {
-        $filename = sprintf(
-            '%s-%s.csv',
-            $report->filenameBase,
-            $report->generatedAt->format('Y-m-d-His'),
-        );
+        $filename = $this->filename($report);
 
         return response()->streamDownload(function () use ($report): void {
             $handle = fopen('php://output', 'wb');
@@ -52,6 +58,8 @@ class CsvTableExporter
             fclose($handle);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
             'Content-Disposition' => (new ResponseHeaderBag)->makeDisposition(
                 ResponseHeaderBag::DISPOSITION_ATTACHMENT,
                 $filename,

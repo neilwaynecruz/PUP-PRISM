@@ -13,7 +13,7 @@ return [
     |
     */
 
-    'max_pdf_rows' => (int) env('REPORT_MAX_PDF_ROWS', 1500),
+    'max_pdf_rows' => (int) env('REPORT_MAX_PDF_ROWS', 5000),
 
     /*
     |--------------------------------------------------------------------------

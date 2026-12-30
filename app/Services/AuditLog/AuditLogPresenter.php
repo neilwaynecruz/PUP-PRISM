@@ -53,7 +53,9 @@ class AuditLogPresenter
         'two_factor_enabled' => 'Two-factor authentication enabled',
         'two_factor_disabled' => 'Two-factor authentication disabled',
         'handover_initiate' => 'Handover started',
+        'handover_direct' => 'Direct handover completed',
         'handover_verify' => 'Handover verified',
+        'handover_return' => 'Handover asset returned',
         'handover_cancel' => 'Handover cancelled',
         'handover_resend' => 'Handover verification resent',
         'alert_acknowledge' => 'Alert acknowledged',
@@ -113,7 +115,7 @@ class AuditLogPresenter
     {
         return match (true) {
             in_array($action, ['delete', 'force_delete', 'reject', 'deactivate', 'revoke_tokens', 'revoke_sessions', 'handover_cancel', 'profile_delete', 'two_factor_disabled'], true) => 'danger',
-            in_array($action, ['create', 'approve', 'complete', 'handover_verify', 'alert_resolve', 'reactivate', 'restore', 'two_factor_enabled'], true) => 'success',
+            in_array($action, ['create', 'approve', 'complete', 'handover_verify', 'handover_direct', 'handover_return', 'alert_resolve', 'reactivate', 'restore', 'two_factor_enabled'], true) => 'success',
             in_array($action, ['update', 'review', 'submit', 'alert_acknowledge', 'alert_assign', 'handover_resend', 'profile_update', 'profile_email_change', 'notification_preferences_update'], true) => 'info',
             in_array($action, ['issue', 'receive', 'receive_batch', 'transfer', 'stock_adjustment', 'cycle_count', 'handover_initiate'], true) => 'movement',
             default => 'neutral',

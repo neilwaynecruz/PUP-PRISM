@@ -77,7 +77,8 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public function requiresPrivilegedTwoFactorConfirmation(): bool
     {
-        return $this->hasAnyRole(['Admin', 'Supply Head']);
+        return (bool) config('fortify.require_privileged_two_factor', false)
+            && $this->hasAnyRole(['Admin', 'Supply Head']);
     }
 
     public function hasConfirmedTwoFactorAuthentication(): bool

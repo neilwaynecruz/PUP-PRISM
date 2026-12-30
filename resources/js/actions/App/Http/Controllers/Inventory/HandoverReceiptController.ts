@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 const HandoverReceiptController = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ HandoverReceiptController.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 HandoverReceiptController.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -49,7 +49,7 @@ HandoverReceiptController.url = (args: { handoverLog: number | { id: number } } 
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 HandoverReceiptController.get = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -58,7 +58,7 @@ HandoverReceiptController.get = (args: { handoverLog: number | { id: number } } 
 })
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 HandoverReceiptController.head = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -68,7 +68,7 @@ HandoverReceiptController.head = (args: { handoverLog: number | { id: number } }
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
     const HandoverReceiptControllerForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -78,7 +78,7 @@ HandoverReceiptController.head = (args: { handoverLog: number | { id: number } }
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
         HandoverReceiptControllerForm.get = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -87,7 +87,7 @@ HandoverReceiptController.head = (args: { handoverLog: number | { id: number } }
         })
             /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
         HandoverReceiptControllerForm.head = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

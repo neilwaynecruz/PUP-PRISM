@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LoaderCircle, Search } from 'lucide-vue-next';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import AppNotificationMenu from '@/components/AppNotificationMenu.vue';
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { Button } from '@/components/ui/button';
@@ -40,6 +41,7 @@ function openGlobalSearch(): void {
             <SidebarTrigger
                 class="-ml-1 rounded-lg text-muted-foreground transition-colors hover:bg-primary/8 hover:text-primary"
             />
+            <AppLogoIcon class="size-8 md:hidden" />
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>

@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 import labels from './labels'
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
 export const label = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -17,7 +17,7 @@ label.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
 label.url = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -50,7 +50,7 @@ label.url = (args: { product: number | { id: number } } | [product: number | { i
 
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
 label.get = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -59,7 +59,7 @@ label.get = (args: { product: number | { id: number } } | [product: number | { i
 })
 /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
 label.head = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -69,7 +69,7 @@ label.head = (args: { product: number | { id: number } } | [product: number | { 
 
     /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
     const labelForm = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ label.head = (args: { product: number | { id: number } } | [product: number | { 
 
             /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
         labelForm.get = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -88,7 +88,7 @@ label.head = (args: { product: number | { id: number } } | [product: number | { 
         })
             /**
 * @see \App\Http\Controllers\Inventory\ProductLabelController::label
- * @see app/Http/Controllers/Inventory/ProductLabelController.php:25
+ * @see app/Http/Controllers/Inventory/ProductLabelController.php:32
  * @route '/inventory/products/{product}/label'
  */
         labelForm.head = (args: { product: number | { id: number } } | [product: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

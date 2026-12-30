@@ -35,10 +35,8 @@ class BookingScheduleReportService extends AbstractTableReportService
                 'asset.product:id,name',
                 'requester:id,name,email,position_id',
                 'requesterPosition:id,department_id,title',
-                'approver:id,name,email,position_id',
-                'approverPosition:id,department_id,title',
                 'requesterPosition.department:id,name',
-                'approverPosition.department:id,name',
+                'approver:id,name,email',
             ])
             ->when(! $canViewAllBookings && $user instanceof User, fn ($q) => $q->where('requester_id', $user->id))
             ->when($requesterId !== null, fn ($q) => $q->where('requester_id', $requesterId))

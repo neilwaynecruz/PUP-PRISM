@@ -16,7 +16,7 @@ class PersonalHandoverController extends Controller
     {
         $view = $request->query('view') === 'all' ? 'all' : 'pending';
         $handovers = HandoverLog::query()
-            ->select(['id', 'asset_id', 'from_user_id', 'to_user_id', 'initiated_at', 'verified_at', 'cancelled_at'])
+            ->select(['id', 'asset_id', 'from_user_id', 'to_user_id', 'initiated_at', 'verified_at', 'cancelled_at', 'returned_at'])
             ->where('to_user_id', $request->user()->id)
             ->with(['asset:id,tag_code,product_id', 'asset.product:id,name', 'fromUser:id,name'])
             ->when($view === 'pending', fn ($query) => $query->pending())

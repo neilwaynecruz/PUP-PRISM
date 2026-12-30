@@ -2,7 +2,7 @@ import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFo
 import verify8ef1b2 from './verify'
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -17,7 +17,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -26,7 +26,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -35,7 +35,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -45,7 +45,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -55,7 +55,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -64,7 +64,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Inventory\HandoverController::index
- * @see app/Http/Controllers/Inventory/HandoverController.php:52
+ * @see app/Http/Controllers/Inventory/HandoverController.php:58
  * @route '/inventory/handover'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -80,7 +80,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
- * @see app/Http/Controllers/Inventory/HandoverController.php:106
+ * @see app/Http/Controllers/Inventory/HandoverController.php:118
  * @route '/inventory/handover'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -95,7 +95,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
- * @see app/Http/Controllers/Inventory/HandoverController.php:106
+ * @see app/Http/Controllers/Inventory/HandoverController.php:118
  * @route '/inventory/handover'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -104,7 +104,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
- * @see app/Http/Controllers/Inventory/HandoverController.php:106
+ * @see app/Http/Controllers/Inventory/HandoverController.php:118
  * @route '/inventory/handover'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -114,7 +114,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
- * @see app/Http/Controllers/Inventory/HandoverController.php:106
+ * @see app/Http/Controllers/Inventory/HandoverController.php:118
  * @route '/inventory/handover'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -124,7 +124,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverController::store
- * @see app/Http/Controllers/Inventory/HandoverController.php:106
+ * @see app/Http/Controllers/Inventory/HandoverController.php:118
  * @route '/inventory/handover'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -135,7 +135,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
- * @see app/Http/Controllers/Inventory/HandoverController.php:177
+ * @see app/Http/Controllers/Inventory/HandoverController.php:470
  * @route '/inventory/handover/{handoverLog}/cancel'
  */
 export const cancel = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -150,7 +150,7 @@ cancel.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
- * @see app/Http/Controllers/Inventory/HandoverController.php:177
+ * @see app/Http/Controllers/Inventory/HandoverController.php:470
  * @route '/inventory/handover/{handoverLog}/cancel'
  */
 cancel.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -183,7 +183,7 @@ cancel.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
- * @see app/Http/Controllers/Inventory/HandoverController.php:177
+ * @see app/Http/Controllers/Inventory/HandoverController.php:470
  * @route '/inventory/handover/{handoverLog}/cancel'
  */
 cancel.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -193,7 +193,7 @@ cancel.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
- * @see app/Http/Controllers/Inventory/HandoverController.php:177
+ * @see app/Http/Controllers/Inventory/HandoverController.php:470
  * @route '/inventory/handover/{handoverLog}/cancel'
  */
     const cancelForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -203,7 +203,7 @@ cancel.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverController::cancel
- * @see app/Http/Controllers/Inventory/HandoverController.php:177
+ * @see app/Http/Controllers/Inventory/HandoverController.php:470
  * @route '/inventory/handover/{handoverLog}/cancel'
  */
         cancelForm.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -214,7 +214,7 @@ cancel.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
     cancel.form = cancelForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
- * @see app/Http/Controllers/Inventory/HandoverController.php:220
+ * @see app/Http/Controllers/Inventory/HandoverController.php:513
  * @route '/inventory/handover/{handoverLog}/resend'
  */
 export const resend = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -229,7 +229,7 @@ resend.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
- * @see app/Http/Controllers/Inventory/HandoverController.php:220
+ * @see app/Http/Controllers/Inventory/HandoverController.php:513
  * @route '/inventory/handover/{handoverLog}/resend'
  */
 resend.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -262,7 +262,7 @@ resend.url = (args: { handoverLog: number | { id: number } } | [handoverLog: num
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
- * @see app/Http/Controllers/Inventory/HandoverController.php:220
+ * @see app/Http/Controllers/Inventory/HandoverController.php:513
  * @route '/inventory/handover/{handoverLog}/resend'
  */
 resend.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -272,7 +272,7 @@ resend.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
- * @see app/Http/Controllers/Inventory/HandoverController.php:220
+ * @see app/Http/Controllers/Inventory/HandoverController.php:513
  * @route '/inventory/handover/{handoverLog}/resend'
  */
     const resendForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -282,7 +282,7 @@ resend.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverController::resend
- * @see app/Http/Controllers/Inventory/HandoverController.php:220
+ * @see app/Http/Controllers/Inventory/HandoverController.php:513
  * @route '/inventory/handover/{handoverLog}/resend'
  */
         resendForm.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -291,6 +291,85 @@ resend.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
         })
     
     resend.form = resendForm
+/**
+* @see \App\Http\Controllers\Inventory\HandoverController::returnMethod
+ * @see app/Http/Controllers/Inventory/HandoverController.php:346
+ * @route '/inventory/handover/{handoverLog}/return'
+ */
+export const returnMethod = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: returnMethod.url(args, options),
+    method: 'post',
+})
+
+returnMethod.definition = {
+    methods: ["post"],
+    url: '/inventory/handover/{handoverLog}/return',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\Inventory\HandoverController::returnMethod
+ * @see app/Http/Controllers/Inventory/HandoverController.php:346
+ * @route '/inventory/handover/{handoverLog}/return'
+ */
+returnMethod.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
+    if (typeof args === 'string' || typeof args === 'number') {
+        args = { handoverLog: args }
+    }
+
+            if (typeof args === 'object' && !Array.isArray(args) && 'id' in args) {
+            args = { handoverLog: args.id }
+        }
+    
+    if (Array.isArray(args)) {
+        args = {
+                    handoverLog: args[0],
+                }
+    }
+
+    args = applyUrlDefaults(args)
+
+    const parsedArgs = {
+                        handoverLog: typeof args.handoverLog === 'object'
+                ? args.handoverLog.id
+                : args.handoverLog,
+                }
+
+    return returnMethod.definition.url
+            .replace('{handoverLog}', parsedArgs.handoverLog.toString())
+            .replace(/\/+$/, '') + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Inventory\HandoverController::returnMethod
+ * @see app/Http/Controllers/Inventory/HandoverController.php:346
+ * @route '/inventory/handover/{handoverLog}/return'
+ */
+returnMethod.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: returnMethod.url(args, options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\Inventory\HandoverController::returnMethod
+ * @see app/Http/Controllers/Inventory/HandoverController.php:346
+ * @route '/inventory/handover/{handoverLog}/return'
+ */
+    const returnMethodForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: returnMethod.url(args, options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\Inventory\HandoverController::returnMethod
+ * @see app/Http/Controllers/Inventory/HandoverController.php:346
+ * @route '/inventory/handover/{handoverLog}/return'
+ */
+        returnMethodForm.post = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: returnMethod.url(args, options),
+            method: 'post',
+        })
+    
+    returnMethod.form = returnMethodForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverVerificationController::__invoke
  * @see app/Http/Controllers/Inventory/HandoverVerificationController.php:20
@@ -552,7 +631,7 @@ review.post = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
     review.form = reviewForm
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 export const receipt = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -567,7 +646,7 @@ receipt.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 receipt.url = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -600,7 +679,7 @@ receipt.url = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 receipt.get = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -609,7 +688,7 @@ receipt.get = (args: { handoverLog: number | { id: number } } | [handoverLog: nu
 })
 /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
 receipt.head = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -619,7 +698,7 @@ receipt.head = (args: { handoverLog: number | { id: number } } | [handoverLog: n
 
     /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
     const receiptForm = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -629,7 +708,7 @@ receipt.head = (args: { handoverLog: number | { id: number } } | [handoverLog: n
 
             /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
         receiptForm.get = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -638,7 +717,7 @@ receipt.head = (args: { handoverLog: number | { id: number } } | [handoverLog: n
         })
             /**
 * @see \App\Http\Controllers\Inventory\HandoverReceiptController::__invoke
- * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:16
+ * @see app/Http/Controllers/Inventory/HandoverReceiptController.php:17
  * @route '/inventory/handover/receipt/{handoverLog}'
  */
         receiptForm.head = (args: { handoverLog: number | { id: number } } | [handoverLog: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -657,6 +736,7 @@ const handover = {
 store: Object.assign(store, store),
 cancel: Object.assign(cancel, cancel),
 resend: Object.assign(resend, resend),
+return: Object.assign(returnMethod, returnMethod),
 verify: Object.assign(verify, verify8ef1b2),
 mine: Object.assign(mine, mine),
 review: Object.assign(review, review),

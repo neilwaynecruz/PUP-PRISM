@@ -161,6 +161,8 @@ class InventoryReportController extends Controller
 
         return $disk->download($path, $downloadName, [
             'Content-Type' => 'application/pdf',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLog\AuditLogPresenter;
 use App\Services\AuditLogService;
+use App\Support\ExportFilename;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -228,7 +229,7 @@ class AuditLogController extends Controller
             ['filters' => array_filter($filters, fn (mixed $value): bool => $value !== '' && $value !== 0)],
         );
 
-        $filename = 'audit-logs-'.now()->format('Y-m-d-His').'.csv';
+        $filename = ExportFilename::make('Activity Audit Log', 'csv');
 
         return response()->streamDownload(function () use ($query): void {
             $output = fopen('php://output', 'w');
@@ -264,7 +265,8 @@ class AuditLogController extends Controller
             fclose($output);
         }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Cache-Control' => 'no-store, private',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 

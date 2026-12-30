@@ -87,7 +87,7 @@ test('supply head can download combined printable label sheet PDF', function () 
 
     $response->assertOk();
     expect($response->headers->get('content-type'))->toBe('application/pdf');
-    expect($response->headers->get('content-disposition'))->toContain('pup-prism-labels-standard_24');
+    expect($response->headers->get('content-disposition'))->toContain('PUP-PRISM_Product-QR-Labels_24-Per-Page_A4_');
 });
 
 test('authorized users can search products via lookup endpoint', function () {

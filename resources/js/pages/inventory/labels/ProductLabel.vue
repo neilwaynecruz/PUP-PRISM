@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowLeft, Printer } from 'lucide-vue-next';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { statusLabel } from '@/lib/statusLabels';
@@ -76,6 +77,10 @@ function printLabel(): void {
                     <span
                         class="text-xs font-semibold tracking-wider text-slate-700 uppercase print:text-black"
                     >
+                        <AppLogoIcon
+                            monochrome
+                            class="inline-block size-5 align-middle"
+                        />
                         PRISM product label
                     </span>
                 </div>

@@ -19,7 +19,7 @@ class HandoverReviewSession
 
     public function authorized(Request $request, HandoverLog $handover): bool
     {
-        if ($request->user()?->id !== $handover->to_user_id || ! $handover->isPending()
+        if ($handover->to_user_id === null || $request->user()?->id !== $handover->to_user_id || ! $handover->isPending()
             || blank($handover->verification_token_hash)) {
             return false;
         }

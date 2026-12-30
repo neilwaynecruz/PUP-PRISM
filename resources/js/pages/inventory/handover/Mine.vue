@@ -4,13 +4,14 @@ import AdminPagination from '@/components/admin/AdminPagination.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate } from '@/lib/dateFormatting';
-import { statusLabel } from '@/lib/statusLabels';
 import { index, mine, receipt, review } from '@/routes/inventory/handover';
 
 defineOptions({
     name: 'PersonalHandoverPage',
     layout: { breadcrumbs: [{ title: 'My handovers', href: mine() }] },
 });
+
+type PersonalHandoverStatus = 'pending' | 'verified' | 'returned' | 'cancelled';
 
 defineProps<{
     view: 'pending' | 'all';
@@ -22,18 +23,34 @@ defineProps<{
             tag_code: string | null;
             from_name: string | null;
             initiated_at: string;
-            status: 'pending' | 'verified' | 'cancelled';
+            status: PersonalHandoverStatus;
         }>;
         links: Array<{ url: string | null; label: string; active: boolean }>;
     };
 }>();
 
-const statusClasses = {
-    pending:
-        'border-status-warning/30 bg-status-warning/10 text-status-warning',
-    verified:
-        'border-status-success/30 bg-status-success/10 text-status-success',
-    cancelled: 'border-border bg-muted text-muted-foreground',
+const statusMeta: Record<
+    PersonalHandoverStatus,
+    { label: string; classes: string }
+> = {
+    pending: {
+        label: 'Waiting for Approval',
+        classes:
+            'border-status-warning/30 bg-status-warning/10 text-status-warning',
+    },
+    verified: {
+        label: 'With Recipient',
+        classes:
+            'border-status-success/30 bg-status-success/10 text-status-success',
+    },
+    returned: {
+        label: 'Returned',
+        classes: 'border-primary/25 bg-primary/10 text-primary',
+    },
+    cancelled: {
+        label: 'Cancelled',
+        classes: 'border-border bg-muted text-muted-foreground',
+    },
 };
 </script>
 
@@ -53,7 +70,7 @@ const statusClasses = {
                 <Link
                     :href="mine()"
                     :aria-current="view === 'pending' ? 'page' : undefined"
-                    >Pending</Link
+                    >Waiting for Approval</Link
                 >
             </Button>
             <Button as-child :variant="view === 'all' ? 'default' : 'outline'">
@@ -108,9 +125,9 @@ const statusClasses = {
             >
                 <div class="min-w-0 space-y-2">
                     <span
-                        class="prism-pill"
-                        :class="statusClasses[handover.status]"
-                        >{{ statusLabel(handover.status) }}</span
+                        class="prism-pill whitespace-nowrap"
+                        :class="statusMeta[handover.status].classes"
+                        >{{ statusMeta[handover.status].label }}</span
                     >
                     <h2 class="font-semibold wrap-break-word">
                         {{ handover.asset_name ?? 'Asset' }}
@@ -140,7 +157,10 @@ const statusClasses = {
                     >
                 </Form>
                 <Button
-                    v-else-if="handover.status === 'verified'"
+                    v-else-if="
+                        handover.status === 'verified' ||
+                        handover.status === 'returned'
+                    "
                     as-child
                     variant="outline"
                     class="shrink-0"

@@ -9,6 +9,7 @@ import {
     SlidersHorizontal,
 } from 'lucide-vue-next';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -593,7 +594,7 @@ function handleDownloadPdf(): void {
                                 </div>
 
                                 <div
-                                    class="mt-0.5 font-bold tracking-widest text-[#880000] uppercase"
+                                    class="mt-0.5 flex items-center gap-0.5 font-bold tracking-widest text-black uppercase"
                                     :class="
                                         gridPreset === 'compact_30'
                                             ? 'text-[6.5px]'
@@ -602,6 +603,10 @@ function handleDownloadPdf(): void {
                                               : 'text-[8px]'
                                     "
                                 >
+                                    <AppLogoIcon
+                                        monochrome
+                                        class="size-[1.3em]"
+                                    />
                                     PRISM
                                 </div>
                             </div>

@@ -2,6 +2,61 @@ import { loginAs, logout } from './fixtures/auth';
 import { expect, test } from './fixtures/test';
 
 test.describe('Phase 6 PWA safety', () => {
+    test('the PRISM mark fits sign-in, the mobile header and both sidebar states', async ({
+        page,
+    }, info) => {
+        const mark = page.locator('img[src^="/icon.svg"]:visible');
+        const checkMark = async (size: number, name: string) => {
+            await expect(mark).toHaveCount(1);
+            await expect(mark).toHaveJSProperty('width', size);
+            await expect(mark).toHaveJSProperty('height', size);
+            await expect(mark).toBeInViewport({ ratio: 1 });
+            await mark.evaluate((image: HTMLImageElement) => image.decode());
+            await page.screenshot({ path: info.outputPath(`${name}.png`) });
+        };
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await page.goto('/login');
+        await expect(page.getByTestId('login-button')).toBeVisible();
+        const spin = page.getByRole('button', { name: 'Spin the PRISM logo' });
+        await expect(spin).toBeVisible();
+        await expect(page.locator('main canvas')).toBeVisible();
+        // The original 5.15rem emblem rounds to 82 CSS pixels.
+        await checkMark(82, 'login-light');
+        await spin.click();
+        await expect(spin.locator('.prism-spin-once')).toHaveCount(1);
+        await expect(spin.locator('.prism-spin-once')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+        await expect(page.locator('html')).toHaveClass(/dark/);
+        await checkMark(82, 'login-dark');
+        await page.setViewportSize({ width: 375, height: 812 });
+        await checkMark(36, 'login-phone');
+
+        await loginAs(page, 'admin@e2e.test');
+        await expect(page.getByTestId('dashboard-page')).toBeVisible();
+        await checkMark(32, 'dashboard-phone');
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const home = page.getByRole('link', {
+            name: 'PRISM home',
+            exact: true,
+        });
+        await expect(home).toBeVisible();
+        await checkMark(40, 'dashboard-expanded');
+        await page
+            .getByRole('button', { name: 'Collapse navigation sidebar' })
+            .click();
+        await expect(home).toBeVisible();
+        await checkMark(32, 'dashboard-collapsed');
+        await page.evaluate(() => localStorage.setItem('appearance', 'light'));
+        await page.reload();
+        await expect(page.locator('html')).not.toHaveClass(/dark/);
+        await checkMark(32, 'dashboard-collapsed-light');
+        await page
+            .getByRole('button', { name: 'Expand navigation sidebar' })
+            .click();
+        await checkMark(40, 'dashboard-expanded-light');
+    });
+
     test('offline screen remains readable across required viewport sizes', async ({
         page,
     }) => {

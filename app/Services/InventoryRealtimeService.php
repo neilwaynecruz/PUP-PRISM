@@ -154,8 +154,8 @@ class InventoryRealtimeService
         $this->dispatch(
             entity: 'handover',
             action: 'verified',
-            title: __('Asset handover verified'),
-            message: __('A handover was verified and the person responsible was updated.'),
+            title: __('Asset handover completed'),
+            message: __('A handover was completed and custody was updated.'),
             roles: [self::ROLE_ADMIN, self::ROLE_PROPERTY_CUSTODIAN],
             modules: ['dashboard', 'handover', 'movements', 'audit-logs'],
             url: route('inventory.handover.receipt', $handoverLog, absolute: false),
@@ -163,6 +163,24 @@ class InventoryRealtimeService
                 'handover_log_id' => $handoverLog->id,
                 'asset_id' => $handoverLog->asset_id,
                 'verified_by' => $handoverLog->verified_by,
+            ],
+        );
+    }
+
+    public function handoverReturned(HandoverLog $handoverLog): void
+    {
+        $this->dispatch(
+            entity: 'handover',
+            action: 'returned',
+            title: __('Asset returned'),
+            message: __('A handed-over asset was returned to the Property & Supply Office.'),
+            roles: [self::ROLE_ADMIN, self::ROLE_PROPERTY_CUSTODIAN],
+            modules: ['dashboard', 'handover', 'assets', 'movements', 'audit-logs'],
+            url: route('inventory.handover.receipt', $handoverLog, absolute: false),
+            context: [
+                'handover_log_id' => $handoverLog->id,
+                'asset_id' => $handoverLog->asset_id,
+                'returned_by' => $handoverLog->returned_by,
             ],
         );
     }

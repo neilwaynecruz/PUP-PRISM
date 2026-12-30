@@ -50,6 +50,8 @@ function createSecurityUser(string $role, bool $twoFactor = true): User
 }
 
 test('unverified privileged users do not hit a redirect loop between email verification and two-factor setup', function () {
+    config()->set('fortify.require_privileged_two_factor', true);
+
     $unverifiedAdmin = User::factory()->unverified()->create();
     $unverifiedAdmin->assignRole('Admin');
 

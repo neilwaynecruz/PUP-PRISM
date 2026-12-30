@@ -29,7 +29,7 @@ final readonly class TableReport
     public function rowsForPdf(?int $maxRows = null, bool $enforceLimit = true): array
     {
         $limit = $enforceLimit
-            ? max(1, $maxRows ?? (int) config('reports.max_pdf_rows', 1500))
+            ? max(1, $maxRows ?? (int) config('reports.max_pdf_rows', 5000))
             : null;
 
         if (is_array($this->rows)) {

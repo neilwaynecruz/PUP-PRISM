@@ -172,6 +172,23 @@
             margin-top: 2px;
         }
 
+        .status-active {
+            color: #1f6b47;
+        }
+
+        .status-returned {
+            color: #6f142f;
+        }
+
+        .proof-note {
+            border: 1px solid #e6dccf;
+            background-color: #fbf9f5;
+            padding: 8px 10px;
+            font-size: 8.5px;
+            color: #413835;
+            margin: 6px 0 8px 0;
+        }
+
         .sig-box {
             padding: 12px 14px;
             text-align: left;
@@ -225,6 +242,16 @@
     </style>
 </head>
 <body>
+    @php
+        $recipientName = $handover->recipientDisplayName();
+        $recipientPosition = $handover->recipientDisplayPosition();
+        $recipientDepartment = $handover->recipientDisplayDepartment();
+        $recipientEmail = $handover->recipientDisplayEmail();
+        $modeLabel = $handover->handover_mode === \App\Models\HandoverLog::MODE_DIRECT
+            ? 'Direct Handover (Instant)'
+            : 'Email Approval (Remote)';
+    @endphp
+
     <div class="running-footer">
         PRISM · Polytechnic University of the Philippines — San Juan Campus · Internal Property Accountability Record · Handover #{{ $handover->id }}
     </div>
@@ -275,20 +302,22 @@
                 <td class="col-gap"></td>
                 <td>
                     <div class="card" style="margin-bottom: 0;">
-                        <div class="card-header">Timeline</div>
+                        <div class="card-header">Handover Timeline &amp; Method</div>
                         <div class="card-body">
-                            <div class="field-label">Date &amp; Time Verified</div>
+                            <div class="field-label">Handover Method</div>
+                            <div class="field-value">{{ $modeLabel }} · {{ $handover->proofLabel() }}</div>
+
+                            <div class="field-label">Date &amp; Time Completed</div>
                             <div class="field-value">
                                 {{ $handover->verified_at ? $handover->verified_at->format('M d, Y · g:i A T') : 'Pending' }}
                             </div>
 
-                            <div class="field-label">Date &amp; Time Started</div>
-                            <div class="field-value">
-                                {{ $handover->initiated_at ? $handover->initiated_at->format('M d, Y · g:i A T') : '—' }}
-                            </div>
-
-                            <div class="field-label">Status</div>
-                            <div class="field-value" style="color: #1f6b47;">Verified &amp; Accepted</div>
+                            <div class="field-label">Current Status</div>
+                            @if ($handover->isReturned())
+                                <div class="field-value status-returned">Returned to Property Office</div>
+                            @else
+                                <div class="field-value status-active">With Recipient (Verified &amp; Accepted)</div>
+                            @endif
                         </div>
                     </div>
                 </td>
@@ -305,7 +334,7 @@
                         <div class="card-body">
                             <div class="field-value" style="margin-bottom: 2px;">{{ $handover->fromUser?->name ?? '—' }}</div>
                             <div class="field-subtle">
-                                {{ $handover->fromPosition?->title ?? '—' }}
+                                {{ $handover->fromPosition?->title ?? 'Property & Supply Office' }}
                                 @if ($handover->fromPosition?->department?->name)
                                     · {{ $handover->fromPosition->department->name }}
                                 @endif
@@ -318,13 +347,17 @@
                     <div class="card" style="margin-bottom: 0;">
                         <div class="card-header">Received By (Accountable Recipient)</div>
                         <div class="card-body">
-                            <div class="field-value" style="margin-bottom: 2px;">{{ $handover->toUser?->name ?? '—' }}</div>
+                            <div class="field-value" style="margin-bottom: 2px;">{{ $recipientName }}</div>
                             <div class="field-subtle">
-                                {{ $handover->toPosition?->title ?? '—' }}
-                                @if ($handover->toPosition?->department?->name)
-                                    · {{ $handover->toPosition->department->name }}
+                                @if ($recipientPosition || $recipientDepartment)
+                                    {{ collect([$recipientPosition, $recipientDepartment])->filter()->implode(' · ') }}
+                                @else
+                                    {{ $handover->isManualRecipient() ? 'Recorded manually (no PRISM account)' : '—' }}
                                 @endif
                             </div>
+                            @if ($recipientEmail)
+                                <div class="field-subtle">{{ $recipientEmail }}</div>
+                            @endif
                         </div>
                     </div>
                 </td>
@@ -340,42 +373,85 @@
     </div>
 
     <div class="card">
-        <div class="card-header">Recipient Acknowledgement &amp; Signature</div>
+        <div class="card-header">Recipient Acknowledgement &amp; Proof of Receipt</div>
         <div class="sig-box">
             <div style="font-size: 8.5px; color: #5f5550; margin-bottom: 6px;">
-                By signing below, the recipient confirms receipt of the item described above and accepts internal custody and responsibility in PRISM.
+                Proof of receipt recorded: <strong>{{ $handover->proofLabel() }}</strong>. The named recipient confirmed receipt of the item described above for internal PUP San Juan Campus custody.
             </div>
             @if ($handover->signature_png)
                 <img src="{{ $handover->signature_png }}" alt="Recipient Signature" class="sig-image">
+            @elseif ($handover->proof_type === \App\Models\HandoverLog::PROOF_PAPER_FORM)
+                <div class="proof-note">
+                    Signed physical PUP Property Acknowledgement Receipt (PAR) / paper handover form collected and filed by the Property &amp; Supply Office.
+                </div>
             @else
-                <div style="height: 44px; color: #5f5550;">—</div>
+                <div class="proof-note">
+                    Completed via Direct Quick Record by the Property Custodian at the counter (no screen signature captured).
+                </div>
             @endif
             <div class="sig-line">
-                <div class="sig-name">{{ $handover->toUser?->name ?? '—' }}</div>
+                <div class="sig-name">{{ $recipientName }}</div>
                 <div class="sig-role">
-                    Signature over printed name
-                    @if ($handover->toPosition?->title)
-                        · {{ $handover->toPosition->title }}
+                    @if ($handover->signature_png)
+                        Signature over printed name
+                    @else
+                        Printed name of accountable recipient
+                    @endif
+                    @if ($recipientPosition)
+                        · {{ $recipientPosition }}
+                    @endif
+                    @if ($recipientDepartment)
+                        · {{ $recipientDepartment }}
                     @endif
                 </div>
             </div>
         </div>
     </div>
 
+    @if ($handover->isReturned())
+        <div class="card">
+            <div class="card-header">Return Confirmation Details</div>
+            <div class="card-body">
+                <table class="audit-grid">
+                    <tr>
+                        <td class="audit-label">Date &amp; Time Returned</td>
+                        <td>{{ $handover->returned_at?->format('M d, Y · g:i A T') ?? '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="audit-label">Returned Condition</td>
+                        <td>{{ $handover->returnConditionLabel() ?? '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="audit-label">Received Back By</td>
+                        <td>{{ $handover->returnedBy?->name ?? '—' }}</td>
+                    </tr>
+                    <tr>
+                        <td class="audit-label">Return Notes</td>
+                        <td>{{ filled($handover->return_notes) ? $handover->return_notes : 'No return notes recorded.' }}</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    @endif
+
     <div class="card">
         <div class="card-header">Verification Audit Trail</div>
         <div class="card-body">
             <table class="audit-grid">
                 <tr>
-                    <td class="audit-label">Verified By</td>
-                    <td>{{ $handover->verifiedBy?->name ?? $handover->toUser?->name ?? '—' }}</td>
+                    <td class="audit-label">Date &amp; Time Started</td>
+                    <td>{{ $handover->initiated_at ? $handover->initiated_at->format('M d, Y · g:i A T') : '—' }}</td>
+                </tr>
+                <tr>
+                    <td class="audit-label">Recorded / Verified By</td>
+                    <td>{{ $handover->verifiedBy?->name ?? $recipientName }}</td>
                 </tr>
                 <tr>
                     <td class="audit-label">IP Address (Initiated)</td>
                     <td>{{ $handover->ip_address ?? '—' }}</td>
                 </tr>
                 <tr>
-                    <td class="audit-label">IP Address (Verified)</td>
+                    <td class="audit-label">IP Address (Completed)</td>
                     <td>{{ $handover->verified_ip_address ?? '—' }}</td>
                 </tr>
             </table>

@@ -3,12 +3,12 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
 </script>
 
 <template>
-    <div class="flex items-center gap-3">
-        <AppLogoIcon class="size-10 shrink-0" />
+    <div class="flex min-w-0 items-center gap-3">
+        <AppLogoIcon class="size-8 sm:size-10" />
 
         <div class="grid min-w-0 flex-1 text-left">
             <span
-                class="truncate text-[0.85rem] leading-none font-semibold tracking-[0.2em] text-foreground uppercase"
+                class="truncate text-[0.95rem] leading-none font-bold tracking-[0.2em] text-foreground uppercase"
             >
                 PRISM
             </span>

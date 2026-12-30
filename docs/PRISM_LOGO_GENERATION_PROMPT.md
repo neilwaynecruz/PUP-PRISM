@@ -1,5 +1,7 @@
 # PRISM Logo Generation Prompt
 
+> **Archived design exploration.** Use the [current PRISM mark](../public/icon.svg) for all new work. Run `node resources/generate-icons.mjs` with Playwright Chromium installed to rebuild the icon set.
+
 ## Purpose
 This file gives you a polished, cross-platform prompt you can paste into ChatGPT, Gemini, Midjourney-style tools, or any AI logo/icon generator to create a logo that fits **PRISM**.
 

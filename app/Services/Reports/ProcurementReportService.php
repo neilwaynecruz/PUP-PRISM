@@ -2,12 +2,12 @@
 
 namespace App\Services\Reports;
 
-use App\Models\PurchaseOrder;
+use App\Enums\PurchaseOrderStatus;
 use App\Models\Supplier;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\LazyCollection;
+use Illuminate\Support\Facades\DB;
 
 class ProcurementReportService extends AbstractTableReportService
 {
@@ -19,30 +19,61 @@ class ProcurementReportService extends AbstractTableReportService
         $dateFrom = $validated['date_from'] ?? null;
         $dateTo = $validated['date_to'] ?? null;
 
-        $query = PurchaseOrder::query()
-            ->with(['supplier:id,name', 'lines.product:id,sku,name,category_id', 'lines.product.category:id,name'])
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
-            ->when($supplierId !== null, fn ($query) => $query->where('supplier_id', $supplierId))
-            ->when($dateFrom !== null, fn ($query) => $query->where('created_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
-            ->when($dateTo !== null, fn ($query) => $query->where('created_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
-            ->orderByDesc('created_at');
+        $query = DB::table('purchase_orders')
+            ->leftJoin('suppliers', 'suppliers.id', '=', 'purchase_orders.supplier_id')
+            ->leftJoin('purchase_order_lines', 'purchase_order_lines.purchase_order_id', '=', 'purchase_orders.id')
+            ->leftJoin('products', 'products.id', '=', 'purchase_order_lines.product_id')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->whereNull('purchase_orders.deleted_at')
+            ->when($status !== '', fn ($q) => $q->where('purchase_orders.status', $status))
+            ->when($supplierId !== null, fn ($q) => $q->where('purchase_orders.supplier_id', $supplierId))
+            ->when($dateFrom !== null, fn ($q) => $q->where('purchase_orders.created_at', '>=', CarbonImmutable::parse($dateFrom)->startOfDay()))
+            ->when($dateTo !== null, fn ($q) => $q->where('purchase_orders.created_at', '<=', CarbonImmutable::parse($dateTo)->endOfDay()))
+            ->orderByDesc('purchase_orders.created_at')
+            ->orderByDesc('purchase_orders.id')
+            ->orderBy('purchase_order_lines.id')
+            ->select([
+                'purchase_orders.id as po_id',
+                'purchase_orders.po_number',
+                'purchase_orders.status',
+                'purchase_orders.created_at',
+                'purchase_orders.received_at',
+                'suppliers.name as supplier_name',
+                'categories.name as category_name',
+                'products.sku as product_sku',
+                'products.name as product_name',
+                'purchase_order_lines.qty_ordered',
+                'purchase_order_lines.qty_received',
+                'purchase_order_lines.unit_price',
+                'purchase_order_lines.subtotal',
+            ]);
 
-        $rows = (function () use ($query) {
-            /** @var LazyCollection<int, PurchaseOrder> $purchaseOrders */
-            $purchaseOrders = $query->lazy(100);
+        $tz = (string) config('app.timezone', 'UTC');
 
-            foreach ($purchaseOrders as $purchaseOrder) {
-                $lines = $purchaseOrder->lines;
+        $rows = (function () use ($query, $tz) {
+            foreach ($query->cursor() as $record) {
+                $statusEnum = PurchaseOrderStatus::tryFrom((string) $record->status);
 
-                if ($lines->isEmpty()) {
-                    yield $this->mapRow($purchaseOrder, null);
-
-                    continue;
-                }
-
-                foreach ($lines as $line) {
-                    yield $this->mapRow($purchaseOrder, $line);
-                }
+                yield [
+                    'reference_no' => $record->po_number !== null && $record->po_number !== ''
+                        ? (string) $record->po_number
+                        : (string) $record->po_id,
+                    'status' => $statusEnum !== null ? $statusEnum->label() : (string) $record->status,
+                    'supplier' => (string) ($record->supplier_name ?? ''),
+                    'created_at' => $record->created_at !== null
+                        ? CarbonImmutable::parse((string) $record->created_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        : '',
+                    'received_at' => $record->received_at !== null
+                        ? CarbonImmutable::parse((string) $record->received_at)->timezone($tz)->format('Y-m-d H:i:s T')
+                        : '',
+                    'category' => (string) ($record->category_name ?? ''),
+                    'product_sku' => (string) ($record->product_sku ?? ''),
+                    'product_name' => (string) ($record->product_name ?? ''),
+                    'qty_ordered' => $record->qty_ordered ?? '',
+                    'qty_received' => $record->qty_received ?? '',
+                    'unit_price' => $record->unit_price !== null ? '₱'.number_format((float) $record->unit_price, 2) : '',
+                    'subtotal' => $record->subtotal !== null ? '₱'.number_format((float) $record->subtotal, 2) : '',
+                ];
             }
         })();
 
@@ -73,28 +104,5 @@ class ProcurementReportService extends AbstractTableReportService
             generatedBy: $this->generatedBy($request),
             generatedAt: CarbonImmutable::now(),
         );
-    }
-
-    /**
-     * @return array<string, scalar|null>
-     */
-    private function mapRow(PurchaseOrder $purchaseOrder, ?object $line): array
-    {
-        return [
-            'reference_no' => $purchaseOrder->po_number ?? (string) $purchaseOrder->id,
-            'status' => $purchaseOrder->status->label(),
-            'supplier' => $purchaseOrder->supplier->name ?? '',
-            'created_at' => optional($purchaseOrder->created_at)?->format('Y-m-d H:i:s T') ?? '',
-            'received_at' => $purchaseOrder->received_at !== null
-                ? CarbonImmutable::parse((string) $purchaseOrder->received_at)->format('Y-m-d H:i:s T')
-                : '',
-            'category' => $line?->product?->category->name ?? '',
-            'product_sku' => $line?->product->sku ?? '',
-            'product_name' => $line?->product->name ?? '',
-            'qty_ordered' => $line->qty_ordered ?? '',
-            'qty_received' => $line->qty_received ?? '',
-            'unit_price' => isset($line->unit_price) ? '₱'.number_format((float) $line->unit_price, 2) : '',
-            'subtotal' => isset($line->subtotal) ? '₱'.number_format((float) $line->subtotal, 2) : '',
-        ];
     }
 }

@@ -47,6 +47,19 @@ test('the manifest declares real prism icons with their exact dimensions', funct
     }
 });
 
+test('the favicon and maskable icon use the master paths and offline logo is cached', function () {
+    $master = (string) file_get_contents(public_path('icon.svg'));
+    $mask = (string) file_get_contents(public_path('maskable-icon.svg'));
+    preg_match_all('/<path [^>]+>/', $master, $paths);
+
+    expect($paths[0])->toHaveCount(2)
+        ->and($mask)->toContain(...$paths[0])
+        ->and(file_get_contents(public_path('favicon.svg')))->toBe($master)
+        ->and(file_get_contents(public_path('sw.js')))->toContain("'/icon.svg'")
+        ->and(file_get_contents(public_path('offline.html')))->toContain('src="/icon.svg')
+        ->and(public_path('Icons/prism-print.png'))->toBeFile();
+});
+
 test('the service worker only caches the public shell and preserves unrelated caches', function () {
     $serviceWorker = (string) file_get_contents(public_path('sw.js'));
 

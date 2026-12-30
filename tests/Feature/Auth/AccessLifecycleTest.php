@@ -48,7 +48,22 @@ test('inactive api token users are rejected and their current token is revoked',
     ]);
 });
 
-test('admin users without confirmed two factor are redirected to security settings', function () {
+test('admin and supply head users go straight to dashboard by default when privileged two factor is optional', function () {
+    $admin = createRoleUser('Admin');
+    $supplyHead = createRoleUser('Supply Head');
+
+    $this->actingAs($admin)
+        ->get(route('dashboard', absolute: false))
+        ->assertOk();
+
+    $this->actingAs($supplyHead)
+        ->get(route('dashboard', absolute: false))
+        ->assertOk();
+});
+
+test('admin users without confirmed two factor are redirected to security settings when enforced', function () {
+    config()->set('fortify.require_privileged_two_factor', true);
+
     $admin = createRoleUser('Admin');
 
     $this->actingAs($admin)
@@ -56,7 +71,9 @@ test('admin users without confirmed two factor are redirected to security settin
         ->assertRedirect(route('security.edit', absolute: false));
 });
 
-test('supply head api requests require confirmed two factor authentication', function () {
+test('supply head api requests require confirmed two factor authentication when enforced', function () {
+    config()->set('fortify.require_privileged_two_factor', true);
+
     $user = createRoleUser('Supply Head');
     $token = $user->createToken('ERP sync', ['read']);
 

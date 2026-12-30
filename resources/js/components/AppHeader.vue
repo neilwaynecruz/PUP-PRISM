@@ -85,7 +85,8 @@ const rightNavItems: NavItem[] = [
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                class="mr-2 h-9 w-9"
+                                aria-label="Open navigation menu"
+                                class="mr-2 size-11"
                             >
                                 <Menu class="h-5 w-5" />
                             </Button>
@@ -143,7 +144,10 @@ const rightNavItems: NavItem[] = [
                     </Sheet>
                 </div>
 
-                <Link :href="dashboard()" class="flex items-center gap-x-2">
+                <Link
+                    :href="dashboard()"
+                    class="flex min-w-0 items-center gap-x-2"
+                >
                     <AppLogo />
                 </Link>
 

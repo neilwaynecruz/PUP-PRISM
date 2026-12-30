@@ -134,6 +134,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Optional Privileged Two-Factor Enforcement
+    |--------------------------------------------------------------------------
+    |
+    | When enabled, Admin and Supply Head accounts must confirm two-factor
+    | authentication before accessing protected routes. Defaults to false so
+    | staff can sign in directly and enable 2FA optionally in Security settings.
+    |
+    */
+
+    'require_privileged_two_factor' => (bool) env('PRISM_REQUIRE_PRIVILEGED_2FA', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Features
     |--------------------------------------------------------------------------
     |

@@ -4,12 +4,12 @@ namespace App\Services\Reports;
 
 use App\Models\Category;
 use App\Models\Origin;
-use App\Models\Product;
 use App\Models\Supplier;
 use App\Models\UnitOfMeasurement;
 use App\Services\Reports\Support\TableReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class ProductInventoryReportService extends AbstractTableReportService
 {
@@ -23,46 +23,61 @@ class ProductInventoryReportService extends AbstractTableReportService
         $unitId = $request->integer('unit_of_measurement_id') ?: null;
         $active = $request->filled('active') ? $request->boolean('active') : null;
 
-        $query = Product::query()
-            ->with([
-                'category:id,name',
-                'origin:id,name',
-                'supplier:id,name',
-                'unitOfMeasurement:id,name,abbreviation',
-                'stock:id,product_id,on_hand_qty',
-            ])
-            ->withCount('assets')
-            ->when($search !== '', function ($builder) use ($search) {
-                $builder->where(function ($builder) use ($search) {
-                    $builder->whereLike('sku', "%{$search}%")
-                        ->orWhereLike('name', "%{$search}%")
-                        ->orWhereLike('variant', "%{$search}%")
-                        ->orWhereLike('brand', "%{$search}%")
-                        ->orWhereLike('model', "%{$search}%");
+        $assetCounts = DB::table('assets')
+            ->selectRaw('product_id, COUNT(*) as assets_count')
+            ->groupBy('product_id');
+
+        $query = DB::table('products')
+            ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->leftJoin('origins', 'origins.id', '=', 'products.origin_id')
+            ->leftJoin('unit_of_measurements', 'unit_of_measurements.id', '=', 'products.unit_of_measurement_id')
+            ->leftJoin('product_stocks', 'product_stocks.product_id', '=', 'products.id')
+            ->leftJoinSub($assetCounts, 'asset_totals', fn ($join) => $join->on('asset_totals.product_id', '=', 'products.id'))
+            ->whereNull('products.deleted_at')
+            ->when($search !== '', function ($builder) use ($search): void {
+                $builder->where(function ($nested) use ($search): void {
+                    $nested->whereLike('products.sku', "%{$search}%")
+                        ->orWhereLike('products.name', "%{$search}%")
+                        ->orWhereLike('products.variant', "%{$search}%")
+                        ->orWhereLike('products.brand', "%{$search}%")
+                        ->orWhereLike('products.model', "%{$search}%");
                 });
             })
-            ->when($type !== '', fn ($builder) => $builder->where('type', $type))
-            ->when($categoryId !== null, fn ($builder) => $builder->where('category_id', $categoryId))
-            ->when($originId !== null, fn ($builder) => $builder->where('origin_id', $originId))
-            ->when($supplierId !== null, fn ($builder) => $builder->where('supplier_id', $supplierId))
-            ->when($unitId !== null, fn ($builder) => $builder->where('unit_of_measurement_id', $unitId))
-            ->when($active !== null, fn ($builder) => $builder->where('is_active', $active))
-            ->orderBy('name');
+            ->when($type !== '', fn ($builder) => $builder->where('products.type', $type))
+            ->when($categoryId !== null, fn ($builder) => $builder->where('products.category_id', $categoryId))
+            ->when($originId !== null, fn ($builder) => $builder->where('products.origin_id', $originId))
+            ->when($supplierId !== null, fn ($builder) => $builder->where('products.supplier_id', $supplierId))
+            ->when($unitId !== null, fn ($builder) => $builder->where('products.unit_of_measurement_id', $unitId))
+            ->when($active !== null, fn ($builder) => $builder->where('products.is_active', $active))
+            ->orderBy('products.name')
+            ->select([
+                'products.sku',
+                'products.name',
+                'products.type',
+                'products.variant',
+                'products.reorder_threshold',
+                'products.is_active',
+                'categories.name as category_name',
+                'origins.name as origin_name',
+                'unit_of_measurements.abbreviation as unit_abbreviation',
+                'product_stocks.on_hand_qty',
+                'asset_totals.assets_count',
+            ]);
 
         $rows = (function () use ($query) {
-            foreach ($query->lazy(200) as $product) {
+            foreach ($query->cursor() as $record) {
                 yield [
-                    'sku' => $product->sku,
-                    'name' => $product->name,
-                    'type' => $product->type->value,
-                    'category' => $product->category->name ?? '',
-                    'variant' => $product->variant ?? '',
-                    'unit' => $product->unitOfMeasurement->abbreviation ?? '',
-                    'origin' => $product->origin->name ?? '',
-                    'on_hand_qty' => $product->stock->on_hand_qty ?? '',
-                    'assets_count' => $product->assets_count,
-                    'reorder_threshold' => $product->reorder_threshold,
-                    'status' => $product->is_active ? 'Active' : 'Inactive',
+                    'sku' => (string) $record->sku,
+                    'name' => (string) $record->name,
+                    'type' => (string) $record->type,
+                    'category' => (string) ($record->category_name ?? ''),
+                    'variant' => (string) ($record->variant ?? ''),
+                    'unit' => (string) ($record->unit_abbreviation ?? ''),
+                    'origin' => (string) ($record->origin_name ?? ''),
+                    'on_hand_qty' => $record->on_hand_qty ?? '',
+                    'assets_count' => (int) ($record->assets_count ?? 0),
+                    'reorder_threshold' => $record->reorder_threshold,
+                    'status' => (bool) $record->is_active ? 'Active' : 'Inactive',
                 ];
             }
         })();
