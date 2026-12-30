@@ -61,6 +61,15 @@
             "@putenv INERTIA_SSR_ENABLED=false",
             "npx concurrently -k -c \"#93c5fd,#c4b5fd,#34d399,#fdba74\" \"php artisan serve --no-reload\" \"php artisan queue:listen --queue=security,mail,reports,default,notifications,broadcast --tries=3 --timeout=180 --memory=512\" \"php artisan reverb:start --host=0.0.0.0 --port=8080\" \"npm run dev\" --names='server,queue,reverb,vite'"
         ],
+        "share": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php -r \"@unlink('public/hot');\"",
+            "npm run build",
+            "@php artisan config:clear",
+            "@putenv INERTIA_SSR_ENABLED=false",
+            "@putenv TRUSTED_PROXIES=*",
+            "npx concurrently -k -c \"#93c5fd,#c4b5fd,#34d399\" \"php artisan serve --host=0.0.0.0 --port=8000 --no-reload\" \"php artisan queue:listen --queue=security,mail,reports,default,notifications,broadcast --tries=3 --timeout=180 --memory=512\" \"php artisan reverb:start --host=0.0.0.0 --port=8080\" --names='server,queue,reverb'"
+        ],
         "lint": [
             "pint --parallel"
         ],

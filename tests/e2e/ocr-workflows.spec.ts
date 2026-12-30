@@ -201,7 +201,9 @@ test('handover OCR searches candidates without selecting a recipient or initiati
         'AST-E2E-0001',
     );
     await expect(page.getByTestId('handover-selected-asset')).toHaveCount(0);
-    await expect(page.getByTestId('send-verification-button')).toBeDisabled();
+    await expect(
+        page.getByTestId('complete-direct-handover-button'),
+    ).toBeDisabled();
 });
 
 test('physical-count label lookup stays within the session and leaves observed quantity manual', async ({

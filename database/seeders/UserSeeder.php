@@ -95,12 +95,17 @@ class UserSeeder extends Seeder
             ],
         );
 
-        $user->forceFill([
+        $attributes = [
             'name' => $name,
             'position_id' => $position->id,
-            'email_verified_at' => $user->email_verified_at ?? CarbonImmutable::now(),
             'is_active' => true,
-        ])->save();
+        ];
+
+        if ($user->wasRecentlyCreated) {
+            $attributes['email_verified_at'] = CarbonImmutable::now();
+        }
+
+        $user->forceFill($attributes)->save();
 
         if ($user->wasRecentlyCreated) {
             $user->syncRoles($roles);

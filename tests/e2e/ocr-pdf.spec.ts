@@ -200,7 +200,9 @@ test('Handover PDF lookup fills candidate search without initiating handover', a
         'AST-E2E-0001',
     );
     await expect(page.getByTestId('handover-selected-asset')).toHaveCount(0);
-    await expect(page.getByTestId('send-verification-button')).toBeDisabled();
+    await expect(
+        page.getByTestId('complete-direct-handover-button'),
+    ).toBeDisabled();
 });
 
 test('Physical Counts PDF lookup stays inside session scope and never supplies a count', async ({
