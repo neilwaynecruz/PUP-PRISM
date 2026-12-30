@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
-import { ShieldAlert, ShieldCheck } from 'lucide-vue-next';
+import {
+    CheckCircle2,
+    Circle,
+    Laptop,
+    LogOut,
+    ShieldAlert,
+    ShieldCheck,
+    Smartphone,
+} from 'lucide-vue-next';
 import { computed, onUnmounted, ref } from 'vue';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/Heading.vue';
@@ -26,6 +34,20 @@ import { edit as editProfile } from '@/routes/profile';
 import { edit } from '@/routes/security';
 import { disable, enable } from '@/routes/two-factor';
 
+type PasswordRequirement = {
+    key: string;
+    label: string;
+};
+
+type ActiveSession = {
+    id: string;
+    device_label: string;
+    ip_address: string;
+    is_current: boolean;
+    last_active_human: string;
+    last_active_at: string;
+};
+
 type Props = {
     canManageTwoFactor?: boolean;
     requiresConfirmation?: boolean;
@@ -33,6 +55,9 @@ type Props = {
     twoFactorConfirmed?: boolean;
     twoFactorEnabled?: boolean;
     twoFactorSetupPending?: boolean;
+    passwordRequirements?: PasswordRequirement[];
+    supportsSessionManagement?: boolean;
+    sessions?: ActiveSession[];
 };
 
 const props = withDefaults(defineProps<Props>(), {
@@ -42,6 +67,9 @@ const props = withDefaults(defineProps<Props>(), {
     twoFactorConfirmed: false,
     twoFactorEnabled: false,
     twoFactorSetupPending: false,
+    passwordRequirements: () => [],
+    supportsSessionManagement: false,
+    sessions: () => [],
 });
 
 defineOptions({
@@ -62,12 +90,45 @@ defineOptions({
 
 const { hasSetupData, clearTwoFactorAuthData } = useTwoFactorAuth();
 const showSetupModal = ref<boolean>(false);
+const logoutOthersOpen = ref<boolean>(false);
+const newPasswordDraft = ref<string>('');
+
 const shouldShowMandatoryTwoFactorNotice = computed<boolean>(
     () => props.requiresPrivilegedTwoFactor && !props.twoFactorConfirmed,
 );
 const hasPendingTwoFactorSetup = computed<boolean>(
     () => props.twoFactorSetupPending,
 );
+const otherSessionsCount = computed<number>(
+    () => props.sessions.filter((session) => !session.is_current).length,
+);
+
+function requirementMet(key: string): boolean {
+    const value = newPasswordDraft.value;
+
+    if (value === '') {
+        return false;
+    }
+
+    switch (key) {
+        case 'min12':
+            return value.length >= 12;
+        case 'min8':
+            return value.length >= 8;
+        case 'mixed':
+            return /[a-z]/.test(value) && /[A-Z]/.test(value);
+        case 'number':
+            return /\d/.test(value);
+        case 'symbol':
+            return /[^A-Za-z0-9]/.test(value);
+        default:
+            return false;
+    }
+}
+
+function isMobileDevice(label: string): boolean {
+    return /iphone|ipad|android/i.test(label);
+}
 
 const openTwoFactorSetupModal = async (): Promise<void> => {
     showSetupModal.value = true;
@@ -102,13 +163,16 @@ onUnmounted(() => clearTwoFactorAuthData());
                 'current_password',
             ]"
             class="flex flex-col gap-5"
+            @success="newPasswordDraft = ''"
+            @error="newPasswordDraft = ''"
             v-slot="{ errors, processing }"
         >
             <div class="grid grid-cols-1 gap-2">
-                <Label for="current_password">Current password</Label>
+                <Label for="current_password" required>Current password</Label>
                 <PasswordInput
                     id="current_password"
                     name="current_password"
+                    required
                     class="block w-full"
                     autocomplete="current-password"
                     placeholder="Enter your current password"
@@ -126,18 +190,52 @@ onUnmounted(() => clearTwoFactorAuthData());
             </div>
 
             <div class="grid grid-cols-1 gap-2">
-                <Label for="password">New password</Label>
+                <Label for="password" required>New password</Label>
                 <PasswordInput
                     id="password"
+                    v-model="newPasswordDraft"
                     name="password"
+                    required
                     class="block w-full"
                     autocomplete="new-password"
                     placeholder="Enter a new password"
                     :aria-invalid="Boolean(errors.password)"
                     :aria-describedby="
-                        errors.password ? 'new-password-error' : undefined
+                        errors.password
+                            ? 'new-password-error'
+                            : passwordRequirements.length > 0
+                              ? 'password-requirements-list'
+                              : undefined
                     "
                 />
+                <ul
+                    v-if="passwordRequirements.length > 0"
+                    id="password-requirements-list"
+                    class="mt-1 grid grid-cols-1 gap-1.5 rounded-lg border border-border bg-muted/35 px-3 py-2.5 text-xs text-muted-foreground sm:grid-cols-2"
+                >
+                    <li
+                        v-for="item in passwordRequirements"
+                        :key="item.key"
+                        class="flex items-center gap-1.5"
+                        :class="
+                            requirementMet(item.key)
+                                ? 'font-medium text-status-success'
+                                : 'text-muted-foreground'
+                        "
+                    >
+                        <CheckCircle2
+                            v-if="requirementMet(item.key)"
+                            class="size-3.5 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <Circle
+                            v-else
+                            class="size-3 shrink-0 opacity-60"
+                            aria-hidden="true"
+                        />
+                        <span>{{ item.label }}</span>
+                    </li>
+                </ul>
                 <InputError
                     id="new-password-error"
                     :message="errors.password"
@@ -145,10 +243,13 @@ onUnmounted(() => clearTwoFactorAuthData());
             </div>
 
             <div class="grid grid-cols-1 gap-2">
-                <Label for="password_confirmation">Confirm new password</Label>
+                <Label for="password_confirmation" required
+                    >Confirm new password</Label
+                >
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
+                    required
                     class="block w-full"
                     autocomplete="new-password"
                     placeholder="Enter the new password again"
@@ -291,5 +392,147 @@ onUnmounted(() => clearTwoFactorAuthData());
             :requiresConfirmation="requiresConfirmation"
             :twoFactorConfirmed="twoFactorConfirmed"
         />
+    </div>
+
+    <div
+        v-if="supportsSessionManagement"
+        class="flex max-w-2xl min-w-0 flex-col gap-5"
+        data-testid="active-sessions-section"
+    >
+        <Heading
+            variant="small"
+            :level="2"
+            title="Signed-in devices"
+            description="Review computers and phones currently signed in to your PRISM account, and sign out other devices if you used a shared workstation."
+        />
+
+        <div
+            v-if="sessions.length === 0"
+            class="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground"
+        >
+            No active session details are available right now.
+        </div>
+
+        <div v-else class="flex flex-col gap-3">
+            <div
+                v-for="session in sessions"
+                :key="session.id"
+                class="prism-panel flex items-start justify-between gap-4 p-4"
+            >
+                <div class="flex min-w-0 items-start gap-3">
+                    <div class="prism-icon-box">
+                        <Smartphone
+                            v-if="isMobileDevice(session.device_label)"
+                            class="size-4"
+                            aria-hidden="true"
+                        />
+                        <Laptop v-else class="size-4" aria-hidden="true" />
+                    </div>
+                    <div class="min-w-0 space-y-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <p class="text-sm font-medium text-foreground">
+                                {{ session.device_label }}
+                            </p>
+                            <span
+                                v-if="session.is_current"
+                                class="prism-pill border-status-success/30 bg-status-success/10 text-status-success"
+                            >
+                                This device
+                            </span>
+                        </div>
+                        <p class="text-xs text-muted-foreground tabular-nums">
+                            {{ session.ip_address }} · Last active
+                            {{ session.last_active_human }}
+                            ({{ session.last_active_at }})
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="prism-actions">
+            <Dialog v-model:open="logoutOthersOpen">
+                <DialogTrigger as-child>
+                    <Button
+                        variant="outline"
+                        type="button"
+                        data-testid="logout-other-sessions-button"
+                    >
+                        <LogOut class="size-4" />
+                        Sign out all other devices
+                        <span
+                            v-if="otherSessionsCount > 0"
+                            class="ml-1 text-xs text-muted-foreground"
+                        >
+                            ({{ otherSessionsCount }})
+                        </span>
+                    </Button>
+                </DialogTrigger>
+                <DialogContent>
+                    <Form
+                        v-bind="SecurityController.destroyOtherSessions.form()"
+                        reset-on-success
+                        :options="{ preserveScroll: true }"
+                        class="flex min-w-0 flex-col gap-5"
+                        @success="logoutOthersOpen = false"
+                        v-slot="{ errors, processing, reset, clearErrors }"
+                    >
+                        <DialogHeader>
+                            <DialogTitle
+                                >Sign out of all other devices?</DialogTitle
+                            >
+                            <DialogDescription>
+                                Enter your password to immediately sign out all
+                                other browsers and devices. You will stay signed
+                                in on this device.
+                            </DialogDescription>
+                        </DialogHeader>
+
+                        <div class="grid grid-cols-1 gap-2">
+                            <Label for="logout_sessions_password" required
+                                >Current password</Label
+                            >
+                            <PasswordInput
+                                id="logout_sessions_password"
+                                name="password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Enter your password"
+                            />
+                            <InputError :message="errors.password" />
+                        </div>
+
+                        <DialogFooter class="gap-2">
+                            <DialogClose as-child>
+                                <Button
+                                    variant="secondary"
+                                    type="button"
+                                    @click="
+                                        () => {
+                                            clearErrors();
+                                            reset();
+                                        }
+                                    "
+                                >
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                :disabled="processing"
+                                data-testid="confirm-logout-other-sessions-button"
+                            >
+                                {{
+                                    processing
+                                        ? 'Signing out…'
+                                        : 'Sign out other devices'
+                                }}
+                            </Button>
+                        </DialogFooter>
+                    </Form>
+                </DialogContent>
+            </Dialog>
+        </div>
     </div>
 </template>

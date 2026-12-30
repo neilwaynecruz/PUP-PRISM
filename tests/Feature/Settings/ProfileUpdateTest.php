@@ -1,6 +1,11 @@
 <?php
 
+use App\Models\Department;
+use App\Models\HandoverLog;
+use App\Models\Position;
 use App\Models\User;
+use Database\Seeders\RoleSeeder;
+use Inertia\Testing\AssertableInertia as Assert;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -82,4 +87,73 @@ test('correct password must be provided to delete account', function () {
         ->assertRedirect(route('profile.edit'));
 
     expect($user->fresh())->not->toBeNull();
+});
+
+test('profile page exposes account summary and deletion guard', function () {
+    (new RoleSeeder)->run();
+
+    $department = Department::factory()->create(['name' => 'Information Technology Office']);
+    $position = Position::factory()->create([
+        'department_id' => $department->id,
+        'title' => 'Systems Specialist',
+    ]);
+    $user = User::factory()->create(['position_id' => $position->id]);
+    $user->assignRole('Property Custodian');
+
+    $this->actingAs($user)
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Profile')
+            ->where('accountSummary.roles', ['Property Custodian'])
+            ->where('accountSummary.position_title', 'Systems Specialist')
+            ->where('accountSummary.department_name', 'Information Technology Office')
+            ->where('accountSummary.email_verified', true)
+            ->where('deletionGuard.can_delete', true),
+        );
+});
+
+test('the only active admin cannot delete their own account', function () {
+    (new RoleSeeder)->run();
+
+    $admin = User::factory()->create(['is_active' => true]);
+    $admin->assignRole('Admin');
+
+    $this->actingAs($admin)
+        ->get(route('profile.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('deletionGuard.can_delete', false),
+        );
+
+    $this->actingAs($admin)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($admin->fresh())->not->toBeNull();
+});
+
+test('user with an active unreturned handover cannot delete their account', function () {
+    $recipient = User::factory()->create();
+
+    HandoverLog::factory()->create([
+        'to_user_id' => $recipient->id,
+        'verified_at' => now()->subDay(),
+        'cancelled_at' => null,
+        'returned_at' => null,
+    ]);
+
+    $this->actingAs($recipient)
+        ->from(route('profile.edit'))
+        ->delete(route('profile.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasErrors('password')
+        ->assertRedirect(route('profile.edit'));
+
+    expect($recipient->fresh())->not->toBeNull();
 });

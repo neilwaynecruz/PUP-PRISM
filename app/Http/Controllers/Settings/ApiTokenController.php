@@ -25,21 +25,41 @@ class ApiTokenController extends Controller
             'tokens' => $user->tokens()
                 ->latest('id')
                 ->get()
-                ->map(fn (PersonalAccessToken $token): array => [
-                    'id' => $token->id,
-                    'name' => $token->name,
-                    'abilities' => $this->normalizeAbilities($token->abilities),
-                    'ability_labels' => $this->abilityLabels($token->abilities),
-                    'last_used_at' => $token->last_used_at?->toIso8601String(),
-                    'created_at' => $token->created_at?->toIso8601String(),
-                    'expires_at' => $this->resolveExpiresAt($token)?->toIso8601String(),
-                ])
+                ->map(function (PersonalAccessToken $token): array {
+                    $expiresAt = $this->resolveExpiresAt($token);
+
+                    return [
+                        'id' => $token->id,
+                        'name' => $token->name,
+                        'abilities' => $this->normalizeAbilities($token->abilities),
+                        'ability_labels' => $this->abilityLabels($token->abilities),
+                        'last_used_at' => $token->last_used_at?->toIso8601String(),
+                        'created_at' => $token->created_at?->toIso8601String(),
+                        'expires_at' => $expiresAt?->toIso8601String(),
+                        'is_expired' => $expiresAt !== null && $expiresAt->isPast(),
+                    ];
+                })
                 ->values()
                 ->all(),
             'abilityOptions' => [
-                ['value' => 'read', 'label' => 'Read access', 'description' => 'Lets the connected app view data.'],
-                ['value' => 'write', 'label' => 'Write access', 'description' => 'Lets the connected app add and update data.'],
+                [
+                    'value' => 'read',
+                    'label' => 'Read access',
+                    'description' => 'View products, assets, stock history, and supply requests.',
+                ],
+                [
+                    'value' => 'write',
+                    'label' => 'Write access',
+                    'description' => 'Submit new supply requests on your behalf.',
+                ],
             ],
+            'expirationOptions' => [
+                ['value' => '30_days', 'label' => '30 days'],
+                ['value' => '90_days', 'label' => '90 days (Recommended)'],
+                ['value' => '1_year', 'label' => '1 year'],
+                ['value' => 'never', 'label' => 'Never expires'],
+            ],
+            'apiBaseUrl' => url('/api'),
             'newToken' => $request->session()->pull('apiToken'),
         ]);
     }
@@ -51,15 +71,21 @@ class ApiTokenController extends Controller
         abort_unless($user instanceof User, 403);
 
         $validated = $request->validated();
+        $expiration = (string) ($validated['expiration'] ?? 'never');
+        $expiresAt = $this->resolveRequestedExpiration($expiration);
 
-        $token = $user->createToken($validated['name'], $validated['abilities']);
+        $token = $user->createToken($validated['name'], $validated['abilities'], $expiresAt);
 
         AuditLogService::logCustom(
             'api_token_create',
             __('API token :name created.', ['name' => $validated['name']]),
             $user,
             null,
-            ['token_name' => $validated['name'], 'abilities' => $validated['abilities']],
+            [
+                'token_name' => $validated['name'],
+                'abilities' => $validated['abilities'],
+                'expiration' => $expiration,
+            ],
         );
 
         Inertia::flash('toast', [
@@ -130,6 +156,16 @@ class ApiTokenController extends Controller
             },
             $this->normalizeAbilities($abilities),
         );
+    }
+
+    private function resolveRequestedExpiration(string $expiration): ?CarbonInterface
+    {
+        return match ($expiration) {
+            '30_days' => now()->addDays(30),
+            '90_days' => now()->addDays(90),
+            '1_year' => now()->addYear(),
+            default => null,
+        };
     }
 
     private function resolveExpiresAt(PersonalAccessToken $token): ?CarbonInterface

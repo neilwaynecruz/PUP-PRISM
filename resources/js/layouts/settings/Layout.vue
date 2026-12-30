@@ -2,7 +2,14 @@
 defineOptions({ name: 'SettingsLayout' });
 
 import { Link, usePage } from '@inertiajs/vue3';
-import { LoaderCircle } from 'lucide-vue-next';
+import {
+    Bell,
+    KeyRound,
+    LoaderCircle,
+    Palette,
+    Shield,
+    User,
+} from 'lucide-vue-next';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
@@ -10,6 +17,7 @@ import { Separator } from '@/components/ui/separator';
 import { useAppNavigation } from '@/composables/useAppNavigation';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
+import { index as adminUsersIndex } from '@/routes/admin/users';
 import { index as apiTokensIndex } from '@/routes/api-tokens';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editNotificationPreferences } from '@/routes/notification-preferences';
@@ -32,18 +40,22 @@ const sidebarNavItems = computed<NavItem[]>(() => {
         {
             title: 'Profile',
             href: editProfile(),
+            icon: User,
         },
         {
             title: 'Security',
             href: editSecurity(),
+            icon: Shield,
         },
         {
             title: 'Appearance',
             href: editAppearance(),
+            icon: Palette,
         },
         {
             title: 'Notifications',
             href: editNotificationPreferences(),
+            icon: Bell,
         },
     ];
 
@@ -51,6 +63,7 @@ const sidebarNavItems = computed<NavItem[]>(() => {
         items.splice(2, 0, {
             title: 'API tokens',
             href: apiTokensIndex(),
+            icon: KeyRound,
         });
     }
 
@@ -80,7 +93,13 @@ function isPendingItem(item: NavItem): boolean {
             >
                 To manage users, departments, positions, categories, sources, or
                 locations for everyone, go to
-                <span class="font-medium text-foreground">Administration</span>
+                <Link
+                    :href="adminUsersIndex()"
+                    class="font-medium text-primary underline decoration-primary/40 underline-offset-4 transition-colors hover:decoration-primary"
+                    @click="closeOverlays()"
+                >
+                    Administration
+                </Link>
                 in the sidebar.
             </p>
         </div>

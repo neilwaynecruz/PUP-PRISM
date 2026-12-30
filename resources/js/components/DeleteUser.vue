@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Form } from '@inertiajs/vue3';
-import { useTemplateRef } from 'vue';
+import { ShieldAlert } from 'lucide-vue-next';
+import { computed, useTemplateRef } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -18,7 +19,18 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 
+const props = defineProps<{
+    deletionGuard?: {
+        can_delete: boolean;
+        reason: string | null;
+    };
+}>();
+
 const passwordInput = useTemplateRef('passwordInput');
+
+const canDeleteAccount = computed(
+    () => props.deletionGuard?.can_delete ?? true,
+);
 </script>
 
 <template>
@@ -29,7 +41,31 @@ const passwordInput = useTemplateRef('passwordInput');
             title="Delete account"
             description="Permanently remove your PRISM account."
         />
+
         <div
+            v-if="!canDeleteAccount"
+            class="prism-panel prism-panel-body flex items-start gap-3 border-status-warning/35 bg-status-warning/5"
+            data-testid="delete-account-blocked-notice"
+        >
+            <ShieldAlert
+                class="mt-0.5 size-4 shrink-0 text-status-warning"
+                aria-hidden="true"
+            />
+            <div class="flex flex-col gap-1">
+                <p class="text-sm font-medium text-foreground">
+                    Account deletion is currently unavailable
+                </p>
+                <p class="text-sm leading-relaxed text-muted-foreground">
+                    {{
+                        deletionGuard?.reason ||
+                        'Your account cannot be deleted right now.'
+                    }}
+                </p>
+            </div>
+        </div>
+
+        <div
+            v-else
             class="prism-panel prism-panel-body flex flex-col gap-4 border-status-danger/30 bg-status-danger/5"
         >
             <div class="flex flex-col gap-1">
@@ -71,11 +107,12 @@ const passwordInput = useTemplateRef('passwordInput');
                         </DialogHeader>
 
                         <div class="grid grid-cols-1 gap-2">
-                            <Label for="password">Password</Label>
+                            <Label for="password" required>Password</Label>
                             <PasswordInput
                                 id="password"
                                 name="password"
                                 ref="passwordInput"
+                                required
                                 placeholder="Enter your password"
                             />
                             <InputError :message="errors.password" />

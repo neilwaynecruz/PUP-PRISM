@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\User;
 use App\Notifications\DailyNotificationDigest;
 use App\Notifications\LowStockAlertNotification;
+use App\Notifications\TestNotification;
 use App\Services\NotificationPreferenceSeeder;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\Notification;
@@ -192,4 +193,25 @@ test('notification service skips users with all delivery channels disabled', fun
     app(NotificationService::class)->lowStockAlert($product, 3);
 
     Notification::assertNothingSentTo($user);
+});
+
+test('notification settings page exposes defaults and sends a test notification', function () {
+    Notification::fake();
+
+    $user = User::factory()->create();
+    $user->assignRole('Supply Head');
+
+    $this->actingAs($user)
+        ->get(route('notification-preferences.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/NotificationPreferences')
+            ->has('defaultPreferences'),
+        );
+
+    $this->actingAs($user)
+        ->post(route('notification-preferences.test'))
+        ->assertRedirect(route('notification-preferences.edit'));
+
+    Notification::assertSentTo($user, TestNotification::class);
 });

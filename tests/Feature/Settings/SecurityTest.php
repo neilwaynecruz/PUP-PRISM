@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
@@ -313,4 +314,55 @@ test('correct password must be provided to update password', function () {
     $response
         ->assertSessionHasErrors('current_password')
         ->assertRedirect(route('security.edit'));
+});
+
+test('security page provides password requirement hints and can sign out other devices', function () {
+    config()->set('session.driver', 'database');
+
+    $user = User::factory()->create();
+
+    DB::table('sessions')->insert([
+        'id' => 'other-device-session-id',
+        'user_id' => $user->id,
+        'ip_address' => '10.0.0.42',
+        'user_agent' => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/125.0.0.0 Safari/537.36',
+        'payload' => base64_encode('test'),
+        'last_activity' => now()->subMinutes(10)->timestamp,
+    ]);
+
+    $this->actingAs($user)
+        ->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('security.edit'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/Security')
+            ->has('passwordRequirements')
+            ->where('supportsSessionManagement', true)
+            ->has('sessions', 1)
+            ->where('sessions.0.device_label', 'Chrome on Windows'),
+        );
+
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->delete(route('security.sessions.destroy'), [
+            'password' => 'wrong-password',
+        ])
+        ->assertSessionHasErrors('password');
+
+    expect(DB::table('sessions')->where('id', 'other-device-session-id')->exists())->toBeTrue();
+
+    $this->actingAs($user)
+        ->from(route('security.edit'))
+        ->delete(route('security.sessions.destroy'), [
+            'password' => 'password',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('security.edit'));
+
+    expect(DB::table('sessions')->where('id', 'other-device-session-id')->exists())->toBeFalse();
+
+    $this->assertDatabaseHas('audit_logs', [
+        'action' => 'sessions_revoked_other_devices',
+        'user_id' => $user->id,
+    ]);
 });

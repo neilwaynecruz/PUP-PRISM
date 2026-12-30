@@ -39,13 +39,18 @@ defineProps<{
     <div class="space-y-6">
         <Form v-bind="email.form()" v-slot="{ errors, processing }">
             <div class="grid gap-2">
-                <Label for="email" class="text-sm font-medium text-foreground">
+                <Label
+                    for="email"
+                    required
+                    class="text-sm font-medium text-foreground"
+                >
                     Email address
                 </Label>
                 <Input
                     id="email"
                     type="email"
                     name="email"
+                    required
                     autocomplete="email"
                     inputmode="email"
                     placeholder="you@example.com"

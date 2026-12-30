@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
 export const edit = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ edit.definition = {
 
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
 edit.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ edit.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
 edit.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ edit.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
 edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
     const editForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
         editForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::edit
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:20
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:23
  * @route '/settings/notifications'
  */
         editForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ edit.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     edit.form = editForm
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::update
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:54
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:68
  * @route '/settings/notifications'
  */
 export const update = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -94,7 +94,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::update
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:54
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:68
  * @route '/settings/notifications'
  */
 update.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ update.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::update
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:54
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:68
  * @route '/settings/notifications'
  */
 update.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -113,7 +113,7 @@ update.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
     /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::update
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:54
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:68
  * @route '/settings/notifications'
  */
     const updateForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -128,7 +128,7 @@ update.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
 
             /**
 * @see \App\Http\Controllers\Settings\NotificationPreferenceController::update
- * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:54
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:68
  * @route '/settings/notifications'
  */
         updateForm.put = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -142,6 +142,61 @@ update.put = (options?: RouteQueryOptions): RouteDefinition<'put'> => ({
         })
     
     update.form = updateForm
-const NotificationPreferenceController = { edit, update }
+/**
+* @see \App\Http\Controllers\Settings\NotificationPreferenceController::sendTest
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:116
+ * @route '/settings/notifications/test'
+ */
+export const sendTest = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: sendTest.url(options),
+    method: 'post',
+})
+
+sendTest.definition = {
+    methods: ["post"],
+    url: '/settings/notifications/test',
+} satisfies RouteDefinition<["post"]>
+
+/**
+* @see \App\Http\Controllers\Settings\NotificationPreferenceController::sendTest
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:116
+ * @route '/settings/notifications/test'
+ */
+sendTest.url = (options?: RouteQueryOptions) => {
+    return sendTest.definition.url + queryParams(options)
+}
+
+/**
+* @see \App\Http\Controllers\Settings\NotificationPreferenceController::sendTest
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:116
+ * @route '/settings/notifications/test'
+ */
+sendTest.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
+    url: sendTest.url(options),
+    method: 'post',
+})
+
+    /**
+* @see \App\Http\Controllers\Settings\NotificationPreferenceController::sendTest
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:116
+ * @route '/settings/notifications/test'
+ */
+    const sendTestForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+        action: sendTest.url(options),
+        method: 'post',
+    })
+
+            /**
+* @see \App\Http\Controllers\Settings\NotificationPreferenceController::sendTest
+ * @see app/Http/Controllers/Settings/NotificationPreferenceController.php:116
+ * @route '/settings/notifications/test'
+ */
+        sendTestForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
+            action: sendTest.url(options),
+            method: 'post',
+        })
+    
+    sendTest.form = sendTestForm
+const NotificationPreferenceController = { edit, update, sendTest }
 
 export default NotificationPreferenceController

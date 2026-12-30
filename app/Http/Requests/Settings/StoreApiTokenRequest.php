@@ -22,6 +22,7 @@ class StoreApiTokenRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'abilities' => ['required', 'array', 'min:1'],
             'abilities.*' => ['string', Rule::in(['read', 'write'])],
+            'expiration' => ['nullable', 'string', Rule::in(['30_days', '90_days', '1_year', 'never'])],
         ];
     }
 

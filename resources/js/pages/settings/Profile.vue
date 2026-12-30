@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head, Link, usePage } from '@inertiajs/vue3';
+import { BadgeCheck, Building2, ShieldCheck, UserCheck } from 'lucide-vue-next';
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
 import DeleteUser from '@/components/DeleteUser.vue';
@@ -11,12 +12,27 @@ import { Label } from '@/components/ui/label';
 import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
+type AccountSummary = {
+    roles: string[];
+    position_title: string | null;
+    department_name: string | null;
+    email_verified: boolean;
+    member_since: string | null;
+};
+
+type DeletionGuard = {
+    can_delete: boolean;
+    reason: string | null;
+};
+
 type Props = {
     mustVerifyEmail: boolean;
     status?: string;
+    accountSummary?: AccountSummary;
+    deletionGuard?: DeletionGuard;
 };
 
-defineProps<Props>();
+const props = defineProps<Props>();
 
 defineOptions({
     name: 'ProfileSettingsPage',
@@ -33,6 +49,12 @@ defineOptions({
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
+
+const displayRoles = computed(() => {
+    const roles = props.accountSummary?.roles ?? page.props.auth.roles ?? [];
+
+    return roles.length > 0 ? roles : ['Standard Staff'];
+});
 </script>
 
 <template>
@@ -42,6 +64,78 @@ const user = computed(() => page.props.auth.user);
         class="flex max-w-2xl min-w-0 flex-col gap-6"
         data-testid="profile-settings-page"
     >
+        <div
+            v-if="accountSummary"
+            class="prism-panel prism-panel-body flex flex-col gap-4"
+            data-testid="profile-account-summary"
+        >
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-sm font-semibold">
+                    <UserCheck class="size-4 text-primary" />
+                    <span>Account overview</span>
+                </div>
+                <span
+                    :class="[
+                        'prism-pill',
+                        accountSummary.email_verified
+                            ? 'border-status-success/30 bg-status-success/10 text-status-success'
+                            : 'border-status-warning/30 bg-status-warning/10 text-status-warning',
+                    ]"
+                >
+                    <BadgeCheck
+                        v-if="accountSummary.email_verified"
+                        class="size-3.5"
+                    />
+                    {{
+                        accountSummary.email_verified
+                            ? 'Email verified'
+                            : 'Email not verified'
+                    }}
+                </span>
+            </div>
+
+            <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                <div class="space-y-1">
+                    <dt
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                        <ShieldCheck class="size-3.5" />
+                        <span>Assigned role</span>
+                    </dt>
+                    <dd class="flex flex-wrap gap-1.5 pt-0.5">
+                        <span
+                            v-for="role in displayRoles"
+                            :key="role"
+                            class="prism-pill border-border bg-muted text-foreground"
+                        >
+                            {{ role }}
+                        </span>
+                    </dd>
+                </div>
+
+                <div class="space-y-1">
+                    <dt
+                        class="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                        <Building2 class="size-3.5" />
+                        <span>Office &amp; position</span>
+                    </dt>
+                    <dd class="font-medium text-foreground">
+                        {{
+                            accountSummary.position_title ||
+                            'No position assigned'
+                        }}
+                    </dd>
+                    <p
+                        v-if="accountSummary.department_name"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ accountSummary.department_name }}
+                    </p>
+                </div>
+            </dl>
+        </div>
+
         <Heading
             variant="small"
             :level="2"
@@ -55,7 +149,7 @@ const user = computed(() => page.props.auth.user);
             v-slot="{ errors, processing }"
         >
             <div class="grid grid-cols-1 gap-2">
-                <Label for="name">Name</Label>
+                <Label for="name" required>Name</Label>
                 <Input
                     id="name"
                     class="block w-full"
@@ -71,7 +165,7 @@ const user = computed(() => page.props.auth.user);
             </div>
 
             <div class="grid grid-cols-1 gap-2">
-                <Label for="email">Email address</Label>
+                <Label for="email" required>Email address</Label>
                 <Input
                     id="email"
                     type="email"
@@ -120,5 +214,5 @@ const user = computed(() => page.props.auth.user);
         </Form>
     </div>
 
-    <DeleteUser />
+    <DeleteUser :deletion-guard="deletionGuard" />
 </template>

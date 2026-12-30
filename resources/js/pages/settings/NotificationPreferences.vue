@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
+import { BellRing, MailCheck, MailX, RotateCcw } from 'lucide-vue-next';
 import { computed } from 'vue';
 import NotificationPreferenceController from '@/actions/App/Http/Controllers/Settings/NotificationPreferenceController';
 import Heading from '@/components/Heading.vue';
@@ -25,10 +26,16 @@ type PreferenceRow = {
     digest_frequency: 'instant' | 'daily';
 };
 
-const props = defineProps<{
-    preferences: PreferenceRow[];
-    eventTypes: EventTypeOption[];
-}>();
+const props = withDefaults(
+    defineProps<{
+        preferences: PreferenceRow[];
+        defaultPreferences?: PreferenceRow[];
+        eventTypes: EventTypeOption[];
+    }>(),
+    {
+        defaultPreferences: () => [],
+    },
+);
 
 defineOptions({
     layout: {
@@ -48,6 +55,8 @@ defineOptions({
 const form = useForm({
     preferences: props.preferences.map((preference) => ({ ...preference })),
 });
+
+const testForm = useForm({});
 
 const eventTypeMap = computed(() =>
     Object.fromEntries(
@@ -107,6 +116,39 @@ function descriptionFor(eventType: string): string {
     );
 }
 
+function setAllEmail(enabled: boolean): void {
+    form.preferences.forEach((preference) => {
+        preference.mail_enabled = enabled;
+    });
+}
+
+function resetToDefaults(): void {
+    if (props.defaultPreferences.length === 0) {
+        return;
+    }
+
+    const defaultsByType = new Map(
+        props.defaultPreferences.map((item) => [item.event_type, item]),
+    );
+
+    form.preferences.forEach((preference) => {
+        const match = defaultsByType.get(preference.event_type);
+
+        if (match) {
+            preference.mail_enabled = match.mail_enabled;
+            preference.database_enabled = match.database_enabled;
+            preference.broadcast_enabled = match.broadcast_enabled;
+            preference.digest_frequency = match.digest_frequency;
+        }
+    });
+}
+
+function sendTestNotification(): void {
+    testForm.post(NotificationPreferenceController.sendTest().url, {
+        preserveScroll: true,
+    });
+}
+
 function submit(): void {
     form.put(NotificationPreferenceController.update().url, {
         preserveScroll: true,
@@ -121,12 +163,80 @@ function submit(): void {
         class="flex min-w-0 flex-col gap-6"
         data-testid="notification-preferences-page"
     >
-        <Heading
-            variant="small"
-            :level="2"
-            title="Notification preferences"
-            description="Choose how you receive updates and how often we email you. Live updates appear on screen while you use PRISM."
-        />
+        <div
+            class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"
+        >
+            <Heading
+                variant="small"
+                :level="2"
+                title="Notification preferences"
+                description="Choose which alerts go to your email, your in-app bell menu, or appear live on screen while PRISM is open."
+            />
+
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="w-full shrink-0 sm:w-fit"
+                :disabled="testForm.processing"
+                data-testid="send-test-notification-button"
+                @click="sendTestNotification"
+            >
+                <BellRing class="size-4" />
+                {{
+                    testForm.processing
+                        ? 'Sending test…'
+                        : 'Send test notification'
+                }}
+            </Button>
+        </div>
+
+        <div
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/35 px-3.5 py-2.5 text-xs text-muted-foreground"
+        >
+            <p class="leading-relaxed">
+                <strong class="font-medium text-foreground">In-app</strong>
+                saves alerts in the bell menu;
+                <strong class="font-medium text-foreground"
+                    >Live updates</strong
+                >
+                show an instant banner while you are using PRISM.
+            </p>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs"
+                    @click="setAllEmail(true)"
+                >
+                    <MailCheck class="size-3.5" />
+                    All email on
+                </Button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs"
+                    @click="setAllEmail(false)"
+                >
+                    <MailX class="size-3.5" />
+                    Mute all email
+                </Button>
+                <Button
+                    v-if="defaultPreferences.length > 0"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="h-7 px-2.5 text-xs"
+                    data-testid="reset-notification-defaults-button"
+                    @click="resetToDefaults"
+                >
+                    <RotateCcw class="size-3.5" />
+                    Reset defaults
+                </Button>
+            </div>
+        </div>
 
         <form class="flex min-w-0 flex-col gap-6" @submit.prevent="submit">
             <div class="prism-panel overflow-hidden">
@@ -239,6 +349,12 @@ function submit(): void {
                                     <select
                                         :id="`${preference.event_type}-digest`"
                                         :aria-label="`Email frequency for ${labelFor(preference.event_type)}`"
+                                        :disabled="!preference.mail_enabled"
+                                        :title="
+                                            preference.mail_enabled
+                                                ? undefined
+                                                : 'Turn on Email to choose frequency'
+                                        "
                                         v-model="preference.digest_frequency"
                                         class="prism-field md:min-w-32"
                                     >
@@ -249,6 +365,12 @@ function submit(): void {
                                             Once a day
                                         </option>
                                     </select>
+                                    <p
+                                        v-if="!preference.mail_enabled"
+                                        class="mt-1 text-[11px] text-muted-foreground"
+                                    >
+                                        Email off
+                                    </p>
                                 </td>
                             </tr>
                         </tbody>

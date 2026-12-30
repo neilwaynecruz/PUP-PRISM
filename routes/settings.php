@@ -14,6 +14,10 @@ Route::middleware(['auth'])->group(function () {
     Route::put('settings/password', [SecurityController::class, 'update'])
         ->middleware('throttle:6,1')
         ->name('user-password.update');
+
+    Route::delete('settings/security/sessions', [SecurityController::class, 'destroyOtherSessions'])
+        ->middleware('throttle:6,1')
+        ->name('security.sessions.destroy');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -29,6 +33,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('notification-preferences.edit');
     Route::put('settings/notifications', [NotificationPreferenceController::class, 'update'])
         ->name('notification-preferences.update');
+    Route::post('settings/notifications/test', [NotificationPreferenceController::class, 'sendTest'])
+        ->middleware('throttle:5,1')
+        ->name('notification-preferences.test');
 });
 
 Route::middleware(['auth', 'verified', 'role:Admin|Supply Head'])->group(function () {

@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { useClipboard } from '@vueuse/core';
-import { Check, Copy, KeyRound } from 'lucide-vue-next';
+import {
+    AlertTriangle,
+    Check,
+    ChevronDown,
+    Code2,
+    Copy,
+    KeyRound,
+} from 'lucide-vue-next';
 import { computed, ref } from 'vue';
 import ApiTokenController from '@/actions/App/Http/Controllers/Settings/ApiTokenController';
 import Heading from '@/components/Heading.vue';
@@ -28,6 +35,11 @@ type AbilityOption = {
     description: string;
 };
 
+type ExpirationOption = {
+    value: string;
+    label: string;
+};
+
 type ApiToken = {
     id: number;
     name: string;
@@ -36,6 +48,7 @@ type ApiToken = {
     last_used_at: string | null;
     created_at: string | null;
     expires_at: string | null;
+    is_expired?: boolean;
 };
 
 type NewToken = {
@@ -46,11 +59,24 @@ type NewToken = {
     expires_at: string | null;
 };
 
-const props = defineProps<{
-    abilityOptions: AbilityOption[];
-    newToken?: NewToken | null;
-    tokens: ApiToken[];
-}>();
+const props = withDefaults(
+    defineProps<{
+        abilityOptions: AbilityOption[];
+        expirationOptions?: ExpirationOption[];
+        apiBaseUrl?: string;
+        newToken?: NewToken | null;
+        tokens: ApiToken[];
+    }>(),
+    {
+        expirationOptions: () => [
+            { value: '30_days', label: '30 days' },
+            { value: '90_days', label: '90 days (Recommended)' },
+            { value: '1_year', label: '1 year' },
+            { value: 'never', label: 'Never expires' },
+        ],
+        apiBaseUrl: '/api',
+    },
+);
 
 defineOptions({
     layout: {
@@ -70,13 +96,16 @@ defineOptions({
 const createTokenForm = useForm({
     name: '',
     abilities: ['read'] as string[],
+    expiration: '90_days',
 });
 
 const revokeTokenForm = useForm({});
 const revokeDialogOpen = ref(false);
 const selectedToken = ref<ApiToken | null>(null);
+const showUsageGuide = ref(false);
 
 const { copy, copied } = useClipboard();
+const { copy: copyExample, copied: exampleCopied } = useClipboard();
 
 const selectedAbilitySummary = computed(() => {
     const selectedLabels = props.abilityOptions
@@ -87,6 +116,11 @@ const selectedAbilitySummary = computed(() => {
         ? `Selected: ${selectedLabels.join(', ')}`
         : 'Select at least one permission.';
 });
+
+const curlExample = computed(
+    () =>
+        `curl -H "Authorization: Bearer YOUR_API_TOKEN" \\\n  -H "Accept: application/json" \\\n  "${props.apiBaseUrl}/products"`,
+);
 
 function formatDate(value: string | null, fallback = 'Never'): string {
     if (!value) {
@@ -121,6 +155,7 @@ function submit(): void {
         onSuccess: () => {
             createTokenForm.reset('name');
             createTokenForm.abilities = ['read'];
+            createTokenForm.expiration = '90_days';
         },
     });
 }
@@ -161,33 +196,58 @@ function revokeSelectedToken(): void {
             variant="small"
             :level="2"
             title="Add API token"
-            description="API tokens let other apps and scripts connect to PRISM on your behalf."
+            description="API tokens act like app-specific passwords so external reporting tools or campus scripts can connect to PRISM without your login password."
         />
 
         <form class="flex flex-col gap-5" @submit.prevent="submit">
-            <div class="grid max-w-2xl grid-cols-1 gap-2">
-                <Label for="api-token-name">Token name</Label>
-                <Input
-                    id="api-token-name"
-                    v-model="createTokenForm.name"
-                    autocomplete="off"
-                    placeholder="e.g. Inventory reporting tool"
-                    :aria-invalid="Boolean(createTokenForm.errors.name)"
-                    :aria-describedby="
-                        createTokenForm.errors.name
-                            ? 'api-token-name-error'
-                            : undefined
-                    "
-                />
-                <InputError
-                    id="api-token-name-error"
-                    :message="createTokenForm.errors.name"
-                />
+            <div class="grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-3">
+                <div class="grid grid-cols-1 gap-2 sm:col-span-2">
+                    <Label for="api-token-name" required>Token name</Label>
+                    <Input
+                        id="api-token-name"
+                        v-model="createTokenForm.name"
+                        required
+                        autocomplete="off"
+                        placeholder="e.g. Inventory reporting tool"
+                        :aria-invalid="Boolean(createTokenForm.errors.name)"
+                        :aria-describedby="
+                            createTokenForm.errors.name
+                                ? 'api-token-name-error'
+                                : undefined
+                        "
+                    />
+                    <InputError
+                        id="api-token-name-error"
+                        :message="createTokenForm.errors.name"
+                    />
+                </div>
+
+                <div class="grid grid-cols-1 gap-2">
+                    <Label for="api-token-expiration" required
+                        >Expiration</Label
+                    >
+                    <select
+                        id="api-token-expiration"
+                        v-model="createTokenForm.expiration"
+                        required
+                        class="prism-field"
+                        data-testid="api-token-expiration-select"
+                    >
+                        <option
+                            v-for="option in expirationOptions"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{ option.label }}
+                        </option>
+                    </select>
+                    <InputError :message="createTokenForm.errors.expiration" />
+                </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3">
                 <div class="space-y-1">
-                    <Label>Permissions</Label>
+                    <Label required>Permissions</Label>
                     <p class="text-sm text-muted-foreground">
                         {{ selectedAbilitySummary }}
                     </p>
@@ -225,6 +285,23 @@ function revokeSelectedToken(): void {
                     </label>
                 </div>
 
+                <div
+                    v-if="hasAbility('write')"
+                    class="flex items-start gap-2 rounded-lg border border-status-warning/35 bg-status-warning/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground"
+                >
+                    <AlertTriangle
+                        class="mt-0.5 size-3.5 shrink-0 text-status-warning"
+                        aria-hidden="true"
+                    />
+                    <span>
+                        <strong class="font-medium text-foreground"
+                            >Write access</strong
+                        >
+                        allows connected apps to submit new supply requests
+                        under your account. Only grant this to trusted tools.
+                    </span>
+                </div>
+
                 <InputError
                     id="api-token-abilities-error"
                     :message="
@@ -246,6 +323,103 @@ function revokeSelectedToken(): void {
                 </Button>
             </div>
         </form>
+
+        <div class="prism-panel overflow-hidden">
+            <button
+                type="button"
+                class="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left text-sm font-medium transition-colors hover:bg-muted/40"
+                :aria-expanded="showUsageGuide"
+                data-testid="toggle-api-usage-guide"
+                @click="showUsageGuide = !showUsageGuide"
+            >
+                <span class="flex items-center gap-2">
+                    <Code2 class="size-4 text-primary" aria-hidden="true" />
+                    <span>How to use an API token</span>
+                </span>
+                <ChevronDown
+                    :class="[
+                        'size-4 text-muted-foreground transition-transform duration-200',
+                        { 'rotate-180': showUsageGuide },
+                    ]"
+                    aria-hidden="true"
+                />
+            </button>
+
+            <div
+                v-if="showUsageGuide"
+                class="flex flex-col gap-4 border-t border-border p-4 text-sm"
+            >
+                <p class="leading-relaxed text-muted-foreground">
+                    Send your token in the
+                    <code
+                        class="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                        >Authorization: Bearer</code
+                    >
+                    header when calling PRISM endpoints. If you are not
+                    connecting external apps or scripts, you do not need to
+                    create any tokens.
+                </p>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div
+                        class="rounded-lg border border-border bg-muted/30 p-3"
+                    >
+                        <p class="text-xs font-semibold text-foreground">
+                            Read access endpoints
+                        </p>
+                        <ul
+                            class="mt-1.5 space-y-1 font-mono text-xs text-muted-foreground"
+                        >
+                            <li>GET {{ apiBaseUrl }}/products</li>
+                            <li>GET {{ apiBaseUrl }}/assets</li>
+                            <li>GET {{ apiBaseUrl }}/stock-movements</li>
+                            <li>GET {{ apiBaseUrl }}/requisitions</li>
+                        </ul>
+                    </div>
+
+                    <div
+                        class="rounded-lg border border-border bg-muted/30 p-3"
+                    >
+                        <p class="text-xs font-semibold text-foreground">
+                            Write access endpoints
+                        </p>
+                        <ul
+                            class="mt-1.5 space-y-1 font-mono text-xs text-muted-foreground"
+                        >
+                            <li>POST {{ apiBaseUrl }}/requisitions</li>
+                        </ul>
+                        <p class="mt-2 text-xs text-muted-foreground">
+                            Rate limited to 60 requests per minute.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-medium text-muted-foreground"
+                            >Example request</span
+                        >
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            class="h-7 px-2 text-xs"
+                            @click="copyExample(curlExample)"
+                        >
+                            <Check
+                                v-if="exampleCopied"
+                                class="size-3.5 text-status-success"
+                            />
+                            <Copy v-else class="size-3.5" />
+                            {{ exampleCopied ? 'Copied' : 'Copy example' }}
+                        </Button>
+                    </div>
+                    <pre
+                        class="overflow-x-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground"
+                    ><code>{{ curlExample }}</code></pre>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div
@@ -329,13 +503,23 @@ function revokeSelectedToken(): void {
                     class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
                 >
                     <div class="flex min-w-0 flex-col gap-2">
-                        <div class="flex min-w-0 items-center gap-2">
+                        <div class="flex min-w-0 flex-wrap items-center gap-2">
                             <KeyRound
                                 class="size-4 shrink-0 text-muted-foreground"
                             />
                             <h3 class="min-w-0 font-medium wrap-break-word">
                                 {{ token.name }}
                             </h3>
+                            <span
+                                :class="[
+                                    'prism-pill',
+                                    token.is_expired
+                                        ? 'border-status-danger/30 bg-status-danger/10 text-status-danger'
+                                        : 'border-status-success/30 bg-status-success/10 text-status-success',
+                                ]"
+                            >
+                                {{ token.is_expired ? 'Expired' : 'Active' }}
+                            </span>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <span
@@ -373,7 +557,10 @@ function revokeSelectedToken(): void {
                     </div>
                     <div class="min-w-0 space-y-1">
                         <dt class="text-muted-foreground">Expires</dt>
-                        <dd class="tabular-nums">
+                        <dd
+                            class="tabular-nums"
+                            :class="{ 'text-status-danger': token.is_expired }"
+                        >
                             {{
                                 formatDate(token.expires_at, 'Does not expire')
                             }}

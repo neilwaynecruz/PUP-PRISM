@@ -2233,7 +2233,9 @@ function confirmBulkAction(): void {
                 </DialogHeader>
                 <div class="grid min-w-0 grid-cols-1 gap-4">
                     <div class="grid min-w-0 grid-cols-1 content-start gap-2">
-                        <Label for="template-name">Template name</Label>
+                        <Label for="template-name" required
+                            >Template name</Label
+                        >
                         <Input
                             id="template-name"
                             v-model="saveTemplateForm.name"
@@ -2278,7 +2280,9 @@ function confirmBulkAction(): void {
 
                 <div class="grid min-w-0 grid-cols-1 gap-4">
                     <div class="grid min-w-0 grid-cols-1 content-start gap-2">
-                        <Label for="edit-template-name">Template name</Label>
+                        <Label for="edit-template-name" required
+                            >Template name</Label
+                        >
                         <Input
                             id="edit-template-name"
                             v-model="templateEditorForm.name"

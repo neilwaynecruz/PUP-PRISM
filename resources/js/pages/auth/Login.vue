@@ -113,6 +113,7 @@ function checkCapsLock(event: KeyboardEvent): void {
                 >
                     <Label
                         for="password"
+                        required
                         class="text-sm font-medium text-foreground"
                     >
                         Password

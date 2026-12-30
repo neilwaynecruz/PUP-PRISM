@@ -144,3 +144,34 @@ test('users cannot revoke another users api token', function () {
         'id' => $token->id,
     ]);
 });
+
+test('api tokens support expiration choices and flag expired tokens', function () {
+    $user = confirmedApiTokenUser('Admin');
+
+    $this->actingAs($user)
+        ->post(route('api-tokens.store'), [
+            'name' => 'Power BI Sync',
+            'abilities' => ['read'],
+            'expiration' => '30_days',
+        ])
+        ->assertRedirect(route('api-tokens.index'));
+
+    $created = $user->tokens()->where('name', 'Power BI Sync')->first();
+    expect($created?->expires_at)->not->toBeNull();
+    expect((int) round(now()->diffInDays($created->expires_at)))->toBeGreaterThanOrEqual(29);
+
+    $expiredToken = $user->createToken('Old Script', ['read'], now()->subDay())->accessToken;
+
+    $this->actingAs($user)
+        ->get(route('api-tokens.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('settings/ApiTokens')
+            ->has('expirationOptions', 4)
+            ->where('apiBaseUrl', url('/api'))
+            ->has('tokens', 2)
+            ->where('tokens.0.id', $expiredToken->id)
+            ->where('tokens.0.is_expired', true)
+            ->where('tokens.1.is_expired', false),
+        );
+});

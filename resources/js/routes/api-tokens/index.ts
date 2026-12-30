@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::store
- * @see app/Http/Controllers/Settings/ApiTokenController.php:47
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:67
  * @route '/settings/api-tokens'
  */
 export const store = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -94,7 +94,7 @@ store.definition = {
 
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::store
- * @see app/Http/Controllers/Settings/ApiTokenController.php:47
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:67
  * @route '/settings/api-tokens'
  */
 store.url = (options?: RouteQueryOptions) => {
@@ -103,7 +103,7 @@ store.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::store
- * @see app/Http/Controllers/Settings/ApiTokenController.php:47
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:67
  * @route '/settings/api-tokens'
  */
 store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
@@ -113,7 +113,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
     /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::store
- * @see app/Http/Controllers/Settings/ApiTokenController.php:47
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:67
  * @route '/settings/api-tokens'
  */
     const storeForm = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -123,7 +123,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
 
             /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::store
- * @see app/Http/Controllers/Settings/ApiTokenController.php:47
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:67
  * @route '/settings/api-tokens'
  */
         storeForm.post = (options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -134,7 +134,7 @@ store.post = (options?: RouteQueryOptions): RouteDefinition<'post'> => ({
     store.form = storeForm
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::destroy
- * @see app/Http/Controllers/Settings/ApiTokenController.php:79
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:105
  * @route '/settings/api-tokens/{token}'
  */
 export const destroy = (args: { token: string | number } | [token: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -149,7 +149,7 @@ destroy.definition = {
 
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::destroy
- * @see app/Http/Controllers/Settings/ApiTokenController.php:79
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:105
  * @route '/settings/api-tokens/{token}'
  */
 destroy.url = (args: { token: string | number } | [token: string | number ] | string | number, options?: RouteQueryOptions) => {
@@ -177,7 +177,7 @@ destroy.url = (args: { token: string | number } | [token: string | number ] | st
 
 /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::destroy
- * @see app/Http/Controllers/Settings/ApiTokenController.php:79
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:105
  * @route '/settings/api-tokens/{token}'
  */
 destroy.delete = (args: { token: string | number } | [token: string | number ] | string | number, options?: RouteQueryOptions): RouteDefinition<'delete'> => ({
@@ -187,7 +187,7 @@ destroy.delete = (args: { token: string | number } | [token: string | number ] |
 
     /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::destroy
- * @see app/Http/Controllers/Settings/ApiTokenController.php:79
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:105
  * @route '/settings/api-tokens/{token}'
  */
     const destroyForm = (args: { token: string | number } | [token: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -202,7 +202,7 @@ destroy.delete = (args: { token: string | number } | [token: string | number ] |
 
             /**
 * @see \App\Http\Controllers\Settings\ApiTokenController::destroy
- * @see app/Http/Controllers/Settings/ApiTokenController.php:79
+ * @see app/Http/Controllers/Settings/ApiTokenController.php:105
  * @route '/settings/api-tokens/{token}'
  */
         destroyForm.delete = (args: { token: string | number } | [token: string | number ] | string | number, options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

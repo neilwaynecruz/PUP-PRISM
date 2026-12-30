@@ -2400,7 +2400,7 @@ const proofOptions: Array<{
                         role="radiogroup"
                         aria-label="Returned condition"
                     >
-                        <Label>Returned Condition</Label>
+                        <Label required>Returned Condition</Label>
                         <button
                             type="button"
                             role="radio"
@@ -2525,7 +2525,7 @@ const proofOptions: Array<{
                     </DialogDescription>
                 </DialogHeader>
                 <div class="grid grid-cols-1 gap-1.5">
-                    <Label for="cancellation-reason">Reason</Label>
+                    <Label for="cancellation-reason" required>Reason</Label>
                     <textarea
                         id="cancellation-reason"
                         v-model="cancelForm.cancellation_reason"

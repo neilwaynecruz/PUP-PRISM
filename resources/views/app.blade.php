@@ -12,7 +12,7 @@
         <meta name="msapplication-TileImage" content="/Icons/prism-icon-192x192.png?v=8">
         <meta name="theme-color" content="#6f142f">
 
-        {{-- Inline script to detect system dark mode preference and apply it immediately --}}
+        {{-- Inline script to detect system dark mode and saved display preferences immediately --}}
         <script>
             (function() {
                 const appearance = @js($appearance ?? 'system');
@@ -24,6 +24,16 @@
                         document.documentElement.classList.add('dark');
                     }
                 }
+
+                try {
+                    if (localStorage.getItem('prism_table_density') === 'compact') {
+                        document.documentElement.dataset.density = 'compact';
+                    }
+
+                    if (localStorage.getItem('prism_reduced_motion') === 'true') {
+                        document.documentElement.dataset.reducedMotion = 'true';
+                    }
+                } catch (e) {}
             })();
         </script>
 

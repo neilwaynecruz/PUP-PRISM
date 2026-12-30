@@ -54,10 +54,11 @@ const inputEmail = ref(props.email);
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">New password</Label>
+                <Label for="password" required>New password</Label>
                 <PasswordInput
                     id="password"
                     name="password"
+                    required
                     autocomplete="new-password"
                     class="h-12 w-full"
                     autofocus
@@ -74,10 +75,13 @@ const inputEmail = ref(props.email);
             </div>
 
             <div class="grid gap-2">
-                <Label for="password_confirmation"> Confirm password </Label>
+                <Label for="password_confirmation" required>
+                    Confirm password
+                </Label>
                 <PasswordInput
                     id="password_confirmation"
                     name="password_confirmation"
+                    required
                     autocomplete="new-password"
                     class="h-12 w-full"
                     placeholder="Enter your new password again"
