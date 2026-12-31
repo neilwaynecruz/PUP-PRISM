@@ -33,10 +33,10 @@ Store real values in an approved secret manager or deployment environment. Never
 
 | Area | Production expectation |
 | --- | --- |
-| Application | `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, unique `APP_KEY` |
+| Application | `APP_ENV=production`, `APP_DEBUG=false`, HTTPS `APP_URL`, unique `APP_KEY`, and `TRUSTED_PROXIES` matching your reverse proxy |
 | Database | `DB_CONNECTION=pgsql` and least-privilege credentials |
 | Sessions | `SESSION_ENCRYPT=true`, `SESSION_SECURE_COOKIE=true`, HTTP-only cookie, `lax` or `strict` SameSite policy |
-| Accounts | `REGISTRATION_ENABLED=false` unless the institution explicitly approves self-registration |
+| Accounts & 2FA | `REGISTRATION_ENABLED=false` unless self-registration is explicitly approved; set `PRISM_REQUIRE_PRIVILEGED_2FA=true` if your institution mandates 2FA for Admin and Supply Head accounts (defaults to `false`, opt-in under Settings → Security) |
 | Queue | Persistent `database` or `redis` connection; never `sync` for normal production operation |
 | Cache | Database or Redis; never the `array` store |
 | Mail | Approved delivery transport and verified sender; never `log` or `array` |
@@ -92,10 +92,10 @@ The service worker uses an explicit public-shell allowlist. Deploy `sw.js`, `off
 Run under Supervisor, systemd, Laravel Cloud, or an equivalent process manager:
 
 ```bash
-php artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600
+php artisan queue:work --queue=security,mail,reports,default,notifications,broadcast --sleep=3 --tries=3 --timeout=180 --max-time=3600
 ```
 
-See [QUEUE_OPERATIONS.md](./QUEUE_OPERATIONS.md) for retry and failed-job procedures.
+See [QUEUE_OPERATIONS.md](./QUEUE_OPERATIONS.md) for retry, large PDF report queueing, and failed-job procedures.
 
 ### Scheduler
 

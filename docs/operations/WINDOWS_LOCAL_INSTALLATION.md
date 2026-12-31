@@ -8,7 +8,7 @@ After developer setup, double-click **Start PUP-PRISM.cmd** in the installation 
 
 Keep the laptop awake while working. Closing the browser does not stop the application. Background execution before Windows sign-in, operation while asleep, and automatic recovery from Windows shutdown are not promised. Network access from phones is deliberately excluded.
 
-Sign in with the account assigned to you for this installation. The retired `@local.test` addresses are no longer created by the seeders. If sign-in fails, ask the maintainer to confirm your account is active on this laptop. Admin and Supply Head users should complete two-factor setup when prompted.
+Sign in with the account assigned to you for this installation. The retired `@local.test` addresses are no longer created by the seeders. If sign-in fails, ask the maintainer to confirm your account is active on this laptop. Two-factor authentication is optional by default (`PRISM_REQUIRE_PRIVILEGED_2FA=false`) and can be enabled anytime under **Settings → Security**; if the maintainer enables `PRISM_REQUIRE_PRIVILEGED_2FA=true`, Admin and Supply Head users will be prompted to set it up on sign-in.
 
 Inventory data stays on this laptop. Resend requires internet; email links using `localhost` must be opened on this same laptop. A phone's `localhost` is the phone, not the professor's laptop. Never change signed URLs to work around this.
 
@@ -49,7 +49,7 @@ InstallStartup explicitly registers three path-specific tasks for the **current 
 
 Each component has an installation-specific named mutex. Runners retry failed children with a short bounded backoff and stop after five child exits. Task Scheduler can restart failed runners; inspect logs if a component keeps failing rather than endlessly restarting it. PostgreSQL must be configured separately as an automatic Windows service. Database or configuration failures stop startup rather than automatically creating or changing records.
 
-The queue reuses `queue:listen` for `security,mail,default,notifications,broadcast`, three ordinary attempts, a 60-second subprocess limit, and a retry-after greater than 60 seconds. Native Windows lacks PCNTL; `queue:work --timeout` alone is not sufficient. Notification-specific deadlines and retry safeguards remain in application code. Long PDF reports can exceed this listener limit; measure them and use a reviewed worker/retry-window design rather than blindly raising limits.
+The queue reuses `queue:listen` for `security,mail,reports,default,notifications,broadcast`, three ordinary attempts, and a retry-after window greater than the subprocess timeout. Native Windows lacks PCNTL; `queue:work --timeout` alone is not sufficient. Standard PDF reports (up to 5,000 rows by default) render directly in memory in under a second; exports above `REPORT_MAX_PDF_ROWS` offload to the `reports` queue. For temporary developer sharing via VS Code Port Forwarding, stop `composer run dev` and use `composer run share` (which clears `public/hot`, builds `public/build`, and enables `TRUSTED_PROXIES=*`).
 
 The scheduler can generate forecasts, alerts, and email digests. **Starting the package can therefore process real queued mail.** Review recipients/configuration before first activation. Scheduled times use Laravel's configured application timezone, not automatically the Windows clock timezone; review that policy for the school before activation. Startup does not test or claim email delivery.
 
@@ -94,3 +94,7 @@ Added the portable local runner and preflight; made destructive scheduled retent
 ### December 29, 2026 change note
 
 Clarified which accounts to use on the installed application and documented the launcher’s cache preparation step.
+
+### December 31, 2026 change note
+
+Documented optional privileged 2FA (`PRISM_REQUIRE_PRIVILEGED_2FA=false` default), the `reports` queue and fast direct PDF exports, and `composer run share` for developer testing over VS Code Port Forwarding.

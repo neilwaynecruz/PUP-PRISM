@@ -8,19 +8,22 @@ PRISM uses Laravel's queue system for notifications, broadcasts, and other async
 
 ## 1. Queue topology
 
-| Queue           | Used by                                            | Notes                              |
-| --------------- | -------------------------------------------------- | ---------------------------------- |
-| `default`       | General queued work                                | Default Laravel queue              |
-| `notifications` | `*Notification` classes implementing `ShouldQueue` | Mail, database, broadcast channels |
-| `broadcast`     | Laravel broadcast jobs                             | Real-time Reverb updates           |
+| Queue           | Used by                                                                 | Notes                                                                 |
+| --------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `security`      | Password resets, email verification, and security-critical notices      | Highest priority                                                      |
+| `mail`          | Transactional emails (handover approvals, receipts, purchase orders)    | Processed ahead of general background work                            |
+| `reports`       | Large PDF report exports (`GeneratePdfReportJob`, > 5,000 rows default) | Threshold controlled by `REPORT_MAX_PDF_ROWS` in `config/reports.php` |
+| `default`       | General queued work                                                     | Standard Laravel fallback queue                                       |
+| `notifications` | Workflow `*Notification` classes implementing `ShouldQueue`             | Mail, in-app database, and broadcast delivery                         |
+| `broadcast`     | Laravel broadcast jobs                                                  | Real-time Laravel Reverb updates                                      |
 
-**Recommended worker command:**
+**Recommended production worker command:**
 
 ```bash
-php artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600
+php artisan queue:work --queue=security,mail,reports,default,notifications,broadcast --sleep=3 --tries=3 --timeout=180 --max-time=3600
 ```
 
-Local development (`composer run dev`) uses `queue:work`. Restart the development command after changes to queue job code or `.env` so that the worker loads them. The packaged Windows launcher uses its own supervised `queue:listen` process. In production, run `queue:work` under Supervisor, systemd, Forge, or Laravel Cloud.
+Local development (`composer run dev` and `composer run share`) uses `queue:listen --queue=security,mail,reports,default,notifications,broadcast --tries=3 --timeout=180 --memory=512` so each job starts with fresh memory and code on Windows without needing PCNTL. The packaged Windows launcher also uses its own supervised `queue:listen` process. In production on Linux, run `queue:work` under Supervisor, systemd, Forge, or Laravel Cloud.
 
 ---
 
@@ -128,9 +131,10 @@ php artisan app:prune-operational-data --only=failed_jobs --dry-run
 
 ---
 
-## 5. Notification job layer
+## 5. Background jobs and notifications
 
-All workflow notifications implement `ShouldQueue` and target the `notifications` queue with `$tries = 3`. There is no separate `app/Jobs` layer yet; notifications are the primary async unit. Heavy exports or batch processing should use dedicated job classes under `app/Jobs` when added.
+- **Queued notifications (`app/Notifications/`):** Workflow notifications implement `ShouldQueue` and route through `security`, `mail`, or `notifications` with bounded retries and reliable mail delivery tracking.
+- **Queued large PDF reports (`app/Jobs/GeneratePdfReportJob.php`):** Ordinary PDF reports (up to `REPORT_MAX_PDF_ROWS`, default `5000` rows) render directly as lightweight vector PDFs during the HTTP download. Exports exceeding that limit are offloaded to the `reports` queue and notify the requester with a download link when ready (stored for `REPORT_QUEUED_PDF_TTL_HOURS`, default `24` hours).
 
 **Idempotency:** Retries may duplicate emails if a job fails after send but before acknowledgment. Monitor `failed_jobs` and prefer safe, repeatable notification content.
 
@@ -141,7 +145,7 @@ All workflow notifications implement `ShouldQueue` and target the `notifications
 ```ini
 [program:pup-prism-worker]
 process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/prism/artisan queue:work --queue=security,mail,default,notifications,broadcast --sleep=3 --tries=3 --max-time=3600
+command=php /var/www/prism/artisan queue:work --queue=security,mail,reports,default,notifications,broadcast --sleep=3 --tries=3 --timeout=180 --max-time=3600
 autostart=true
 autorestart=true
 stopasgroup=true
@@ -161,11 +165,12 @@ Scale `numprocs` with load. Database-backed queues add DB write pressure — see
 
 | Symptom                   | Check                                                                     |
 | ------------------------- | ------------------------------------------------------------------------- |
-| Emails never arrive       | Worker running? `jobs` table growing? `failed_jobs`? Resend API key?      |
+| Emails never arrive       | Worker running on `security,mail,notifications`? `failed_jobs`? Mail config? |
+| Large PDFs never arrive   | Worker running on `reports` queue? Sufficient PHP memory (`--memory=512`)? |
 | Real-time updates missing | `broadcast` queue worker; Reverb process; `BROADCAST_CONNECTION`          |
 | Jobs retry forever        | Exception in logs; fix code; `queue:retry` after deploy                   |
-| Health shows stuck jobs   | Restart workers; verify `DB_QUEUE_RETRY_AFTER` matches worker `--timeout` |
+| Health shows stuck jobs   | Restart workers; verify `DB_QUEUE_RETRY_AFTER` exceeds worker `--timeout` |
 
 ---
 
-_Last updated: 2026-07-04_
+_Last updated: 2026-12-31_

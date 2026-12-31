@@ -64,6 +64,8 @@ Use TLS and managed Redis (ElastiCache, Redis Cloud, institutional cluster) in p
 3. Deploy during low traffic; users re-login once.
 4. Remove reliance on `sessions` table for new traffic (table may remain for audit).
 
+> **Note:** The **Signed-in devices** list in **Settings → Security** reads active session rows from the database `sessions` table. When `SESSION_DRIVER=redis`, that UI section automatically hides; password-confirmed logout of other devices still invalidates remember tokens via `Auth::logoutOtherDevices()`.
+
 **Rollback:** `SESSION_DRIVER=database`; users re-login again.
 
 ### Phase C — Queue
@@ -72,11 +74,11 @@ Use TLS and managed Redis (ElastiCache, Redis Cloud, institutional cluster) in p
 
    ```bash
    # Run worker until jobs table is empty
-   php artisan queue:work database --queue=security,mail,default,notifications,broadcast --stop-when-empty
+   php artisan queue:work database --queue=security,mail,reports,default,notifications,broadcast --stop-when-empty
    ```
 
 2. Set `QUEUE_CONNECTION=redis`.
-3. Restart workers with the same `--queue=security,mail,default,notifications,broadcast` flags.
+3. Restart workers with the same `--queue=security,mail,reports,default,notifications,broadcast` flags.
 4. Confirm new jobs land in Redis (`redis-cli KEYS *queues*` or Horizon if adopted later).
 
 **Rollback:** Drain Redis queue if possible; revert `QUEUE_CONNECTION=database`; restart workers.
