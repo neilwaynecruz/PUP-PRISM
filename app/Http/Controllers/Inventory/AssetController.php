@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Inventory\AssetLifecycleService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,7 +28,7 @@ class AssetController extends Controller
         $locationId = $request->integer('location_id') ?: null;
         $lifecycleStatus = $request->string('lifecycle_status')->trim()->toString();
 
-        $assets = Asset::query()
+        $assets = static fn (): LengthAwarePaginator => Asset::query()
             ->with(['product:id,name,sku', 'position:id,title,department_id', 'position.department:id,name', 'currentLocation:id,code,name'])
             ->when($search !== '', fn ($query) => $query->where(
                 fn ($query) => $query->whereLike('tag_code', "%{$search}%")
@@ -56,19 +57,18 @@ class AssetController extends Controller
     public function show(Asset $asset): Response
     {
         $this->authorize('view', $asset);
-        $asset->load([
-            'product:id,name,sku',
-            'position:id,title,code,department_id',
-            'position.department:id,name',
-            'currentLocation:id,code,name,building,room',
-            'maintenances' => fn ($query) => $query->with(['reporter:id,name', 'assignee:id,name'])->latest(),
-            'transfers' => fn ($query) => $query->with(['fromLocation:id,code,name', 'toLocation:id,code,name', 'initiator:id,name', 'approver:id,name'])->latest(),
-            'lifecycleEvents' => fn ($query) => $query->with(['initiator:id,name', 'approver:id,name'])->latest(),
-            'attachments' => fn ($query) => $query->with('uploader:id,name')->latest(),
-        ]);
 
         return Inertia::render('inventory/assets/Show', [
-            'asset' => $asset,
+            'asset' => fn (): Asset => $asset->load([
+                'product:id,name,sku',
+                'position:id,title,code,department_id',
+                'position.department:id,name',
+                'currentLocation:id,code,name,building,room',
+                'maintenances' => fn ($query) => $query->with(['reporter:id,name', 'assignee:id,name'])->latest(),
+                'transfers' => fn ($query) => $query->with(['fromLocation:id,code,name', 'toLocation:id,code,name', 'initiator:id,name', 'approver:id,name'])->latest(),
+                'lifecycleEvents' => fn ($query) => $query->with(['initiator:id,name', 'approver:id,name'])->latest(),
+                'attachments' => fn ($query) => $query->with('uploader:id,name')->latest(),
+            ]),
             'locations' => fn () => Cache::remember(
                 Location::OPTIONS_CACHE_KEY,
                 now()->addMinutes(5),
@@ -80,7 +80,7 @@ class AssetController extends Controller
                 static fn () => Position::query()->where('is_active', true)->with('department:id,name')->orderBy('title')->get(['id', 'department_id', 'title', 'code']),
             ),
             'users' => fn () => User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'can' => [
+            'can' => fn (): array => [
                 'createMaintenance' => request()->user()->can('create', AssetMaintenance::class),
                 'createTransfer' => request()->user()->can('create', AssetTransfer::class),
                 'createLifecycle' => request()->user()->can('create', AssetLifecycleEvent::class),

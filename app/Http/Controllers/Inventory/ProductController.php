@@ -26,6 +26,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +49,7 @@ class ProductController extends Controller
         $unitId = $request->integer('unit_of_measurement_id') ?: null;
         $active = $request->has('active') ? $request->boolean('active') : null;
 
-        $products = Product::query()
+        $products = static fn (): LengthAwarePaginator => Product::query()
             ->with([
                 'category:id,name',
                 'origin:id,name',
@@ -86,7 +87,7 @@ class ProductController extends Controller
                 'unit_of_measurement_id' => $unitId,
                 'active' => $active,
             ],
-            'products' => (new ProductCollection($products))->toArray($request),
+            'products' => fn (): array => (new ProductCollection($products()))->toArray($request),
             'categories' => fn (): array => $this->categoryOptions(),
             'origins' => fn (): array => $this->originOptions(),
             'suppliers' => fn (): array => $this->supplierOptions(),
@@ -253,7 +254,6 @@ class ProductController extends Controller
                 'supplier:id,name',
                 'unitOfMeasurement:id,name,abbreviation',
                 'stock:id,product_id,on_hand_qty',
-                'forecastProfile:id,product_id,method,lookback_days,forecast_horizon_days,lead_time_days,safety_stock_days,smoothing_factor,trend_factor,is_active',
             ])
             ->withCount('assets')
             ->find($productId);
@@ -266,6 +266,21 @@ class ProductController extends Controller
 
         $this->authorize('view', $product);
 
+        return Inertia::render('inventory/products/Show', [
+            'product' => fn (): array => (new ProductResource($product))->resolve(),
+            'forecast' => fn (): ?array => $this->productForecast($product, $forecaster, $presenter),
+            'stockMovements' => fn (): array => $this->recentStockMovements($product),
+            'can' => fn (): array => [
+                'edit' => $request->user()?->can('update', $product) ?? false,
+                'printLabel' => $request->user()?->hasAnyRole(['Admin', 'Supply Head']) ?? false,
+            ],
+            'isDeleted' => $product->trashed(),
+        ]);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function recentStockMovements(Product $product): array
+    {
         /** @var Collection<int, StockMovement> $stockMovementModels */
         $stockMovementModels = StockMovement::query()
             ->where('product_id', $product->id)
@@ -281,7 +296,7 @@ class ProductController extends Controller
             ->limit(20)
             ->get();
 
-        $stockMovements = $stockMovementModels
+        return $stockMovementModels
             ->map(fn (StockMovement $m) => [
                 'id' => $m->id,
                 'movement_type' => $m->movement_type,
@@ -311,52 +326,33 @@ class ProductController extends Controller
                     : null,
             ])
             ->all();
+    }
 
-        $forecast = null;
-
-        if ($product->type === ProductType::Consumable) {
-            $latestSnapshot = ForecastSnapshot::query()
-                ->where('product_id', $product->id)
-                ->latest('forecast_date')
-                ->latest('generated_at')
-                ->first();
-
-            if (
-                $latestSnapshot instanceof ForecastSnapshot
-                && $presenter->isSnapshotFromToday($latestSnapshot)
-            ) {
-                $forecast = $presenter->fromSnapshot($latestSnapshot);
-            } else {
-                $forecast = $presenter->fromResult(
-                    $forecaster->forecast($product, $product->forecastProfile),
-                    'live',
-                );
-            }
+    /** @return array<string, mixed>|null */
+    private function productForecast(Product $product, DemandForecaster $forecaster, ForecastPresenter $presenter): ?array
+    {
+        if ($product->type !== ProductType::Consumable) {
+            return null;
         }
 
-        return Inertia::render('inventory/products/Show', [
-            'product' => (new ProductResource($product))->resolve(),
-            'forecast' => $forecast,
-            'stockMovements' => $stockMovements,
-            'can' => [
-                'edit' => $request->user()?->can('update', $product) ?? false,
-                'printLabel' => $request->user()?->hasAnyRole(['Admin', 'Supply Head']) ?? false,
-            ],
-            'isDeleted' => $product->trashed(),
-        ]);
+        $latestSnapshot = ForecastSnapshot::query()
+            ->where('product_id', $product->id)
+            ->latest('forecast_date')
+            ->latest('generated_at')
+            ->first();
+
+        if ($latestSnapshot instanceof ForecastSnapshot && $presenter->isSnapshotFromToday($latestSnapshot)) {
+            return $presenter->fromSnapshot($latestSnapshot);
+        }
+
+        $product->load('forecastProfile:id,product_id,method,lookback_days,forecast_horizon_days,lead_time_days,safety_stock_days,smoothing_factor,trend_factor,is_active');
+
+        return $presenter->fromResult($forecaster->forecast($product, $product->forecastProfile), 'live');
     }
 
     public function edit(Request $request, int $product): Response|SymfonyResponse
     {
-        $product = Product::query()->withTrashed()
-            ->with([
-                'category:id,name',
-                'origin:id,name',
-                'supplier:id,name',
-                'unitOfMeasurement:id,name,abbreviation',
-                'stock:id,product_id,on_hand_qty',
-            ])
-            ->find($product);
+        $product = Product::withTrashed()->find($product);
 
         if (! $product) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('We couldn\'t find this product. It may have been deleted permanently.')]);
@@ -374,12 +370,18 @@ class ProductController extends Controller
 
         return Inertia::render('inventory/products/Edit', [
             'productVersion' => $product->editVersion(),
-            'product' => (new ProductResource($product))->resolve(),
-            'categories' => $this->categoryOptions($product->category_id),
-            'origins' => $this->originOptions($product->origin_id),
-            'suppliers' => $this->supplierOptions(),
-            'unitsOfMeasurement' => $this->unitOptions($product->unit_of_measurement_id),
-            'can' => [
+            'product' => fn (): array => (new ProductResource($product->load([
+                'category:id,name',
+                'origin:id,name',
+                'supplier:id,name',
+                'unitOfMeasurement:id,name,abbreviation',
+                'stock:id,product_id,on_hand_qty',
+            ])))->resolve(),
+            'categories' => fn (): array => $this->categoryOptions($product->category_id),
+            'origins' => fn (): array => $this->originOptions($product->origin_id),
+            'suppliers' => fn (): array => $this->supplierOptions(),
+            'unitsOfMeasurement' => fn (): array => $this->unitOptions($product->unit_of_measurement_id),
+            'can' => fn (): array => [
                 'delete' => $request->user()?->can('delete', $product) ?? false,
             ],
         ]);

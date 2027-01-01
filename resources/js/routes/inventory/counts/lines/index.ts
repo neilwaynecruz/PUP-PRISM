@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::update
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:113
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:116
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}'
  */
 export const update = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -16,7 +16,7 @@ update.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::update
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:113
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:116
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}'
  */
 update.url = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -46,7 +46,7 @@ update.url = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::update
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:113
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:116
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}'
  */
 update.put = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -56,7 +56,7 @@ update.put = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
     /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::update
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:113
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:116
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}'
  */
     const updateForm = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -71,7 +71,7 @@ update.put = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
             /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::update
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:113
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:116
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}'
  */
         updateForm.put = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -87,7 +87,7 @@ update.put = (args: { inventoryCountSession: number | { id: number }, inventoryC
     update.form = updateForm
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::review
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:151
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:155
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}/review'
  */
 export const review = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -102,7 +102,7 @@ review.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::review
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:151
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:155
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}/review'
  */
 review.url = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions) => {
@@ -132,7 +132,7 @@ review.url = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
 /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::review
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:151
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:155
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}/review'
  */
 review.put = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteDefinition<'put'> => ({
@@ -142,7 +142,7 @@ review.put = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
     /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::review
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:151
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:155
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}/review'
  */
     const reviewForm = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({
@@ -157,7 +157,7 @@ review.put = (args: { inventoryCountSession: number | { id: number }, inventoryC
 
             /**
 * @see \App\Http\Controllers\Inventory\InventoryCountController::review
- * @see app/Http/Controllers/Inventory/InventoryCountController.php:151
+ * @see app/Http/Controllers/Inventory/InventoryCountController.php:155
  * @route '/inventory/counts/{inventoryCountSession}/lines/{inventoryCountLine}/review'
  */
         reviewForm.put = (args: { inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } } | [inventoryCountSession: number | { id: number }, inventoryCountLine: number | { id: number } ], options?: RouteQueryOptions): RouteFormDefinition<'post'> => ({

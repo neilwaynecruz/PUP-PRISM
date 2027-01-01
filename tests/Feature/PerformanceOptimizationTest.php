@@ -3,7 +3,9 @@
 use App\Enums\NotificationEventType;
 use App\Enums\PurchaseOrderStatus;
 use App\Exceptions\PdfRowLimitExceededException;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Jobs\GeneratePdfReportJob;
+use App\Models\Asset;
 use App\Models\ForecastSnapshot;
 use App\Models\NotificationPreference;
 use App\Models\Product;
@@ -86,6 +88,51 @@ test('daily inventory screens respond within their query budgets', function () {
             DB::disableQueryLog();
         }
     }
+});
+
+test('inventory partial reloads skip queries for props they did not request', function () {
+    $this->withoutVite();
+    $this->actingAs(perfAdminUser());
+    $product = Product::factory()->consumable()->create();
+    $asset = Asset::factory()->create();
+    PurchaseOrder::factory()->create(['status' => PurchaseOrderStatus::Sent]);
+
+    $checks = [
+        [route('dashboard'), 'Dashboard', 'notifications', 'stock_movements'],
+        [route('inventory.products.index'), 'inventory/products/Index', 'categories', 'products'],
+        [route('inventory.products.edit', $product), 'inventory/products/Edit', 'productVersion', 'categories'],
+        [route('inventory.products.show', $product), 'inventory/products/Show', 'product', 'stock_movements'],
+        [route('inventory.assets.index'), 'inventory/assets/Index', 'locations', 'assets'],
+        [route('inventory.assets.show', $asset), 'inventory/assets/Show', 'positions', 'asset_maintenances'],
+        [route('inventory.receiving.index'), 'inventory/receiving/Index', 'products', 'purchase_orders'],
+    ];
+
+    $queriedExcludedTables = [];
+    foreach ($checks as [$url, $component, $prop, $excludedTable]) {
+        $version = app(HandleInertiaRequests::class)->version(Request::create($url)) ?? '';
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $this->get($url, [
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => $version,
+                'X-Inertia-Partial-Component' => $component,
+                'X-Inertia-Partial-Data' => $prop,
+            ])->assertOk()->assertJsonPath('component', $component)->assertJsonStructure(['props' => [$prop]]);
+
+            $queries = collect(DB::getQueryLog())->pluck('query');
+            if (getenv('PRISM_PROFILE')) {
+                printf("%s %s: %d queries\n", $component, $prop, $queries->count());
+            }
+            if ($queries->contains(fn (string $query): bool => str_contains(str_replace(['"', '`'], '', $query), "from {$excludedTable}"))) {
+                $queriedExcludedTables[$component] = $excludedTable;
+            }
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+
+    expect($queriedExcludedTables)->toBeEmpty();
 });
 
 test('inventory optimization caches abc analysis and product snapshots and invalidates on model updates', function () {

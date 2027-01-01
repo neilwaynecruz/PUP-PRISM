@@ -23,7 +23,7 @@ class ReceivingController extends Controller
 {
     public function index(Request $request): Response
     {
-        $products = Product::query()
+        $products = static fn (): array => Product::query()
             ->with(['category:id,name', 'supplier:id,name', 'stock:id,product_id,on_hand_qty'])
             ->where('is_active', true)
             ->orderBy('name')
@@ -42,7 +42,7 @@ class ReceivingController extends Controller
             ->values()
             ->all();
 
-        $purchaseOrders = PurchaseOrder::query()
+        $purchaseOrders = static fn (): array => PurchaseOrder::query()
             ->with([
                 'supplier:id,name,contact_person,email,phone',
                 'lines.product:id,sku,name,type,variant,unit_of_measurement_id,supplier_id,category_id',

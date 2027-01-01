@@ -6,6 +6,7 @@ use App\Enums\AssetStatus;
 use App\Models\User;
 use App\Services\DashboardStatsService;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Validator as ValidationValidator;
@@ -76,41 +77,49 @@ class DashboardController extends Controller
             default => 'custodian',
         };
 
-        $stats = match ($dashboardVariant) {
-            'admin' => $this->statsService->getAdminStats($range),
-            'supply_head' => $this->statsService->getProcurementStats($range),
-            default => $this->statsService->getCustodianStats($user, $range),
+        $stats = null;
+        $loadStats = function () use (&$stats, $dashboardVariant, $range, $user): array {
+            return $stats ??= match ($dashboardVariant) {
+                'admin' => $this->statsService->getAdminStats($range),
+                'supply_head' => $this->statsService->getProcurementStats($range),
+                default => $this->statsService->getCustodianStats($user, $range),
+            };
         };
+        $stat = static fn (string $key, mixed $default = []): Closure => static fn (): mixed => $loadStats()[$key] ?? $default;
 
         return Inertia::render('Dashboard', [
             'dashboardVariant' => $dashboardVariant,
             'canViewForecasting' => $canViewForecasting,
             'dateRange' => $range,
-            'alerts' => $stats['alerts'] ?? [],
-            'forecastSummary' => $canViewForecasting
-                ? ($stats['forecastSummary'] ?? $this->statsService->getForecastSummary())
+            'alerts' => $stat('alerts'),
+            'forecastSummary' => fn (): array => $canViewForecasting
+                ? ($loadStats()['forecastSummary'] ?? $this->statsService->getForecastSummary())
                 : $emptyForecastSummary,
-            'lowStock' => $stats['lowStock'] ?? [],
-            'unserviceableAssets' => $stats['unserviceableAssets'] ?? [],
-            'kpiSummary' => $stats['kpiSummary'] ?? [],
-            'nearExpiryLots' => $stats['nearExpiryLots'] ?? [],
-            'expiredLots' => $stats['expiredLots'] ?? [],
-            'custodianSummary' => $stats['custodianSummary'] ?? null,
-            'assetStatusCounts' => [
-                'labels' => [AssetStatus::Unserviceable->value, AssetStatus::Condemned->value],
-                'data' => [
-                    (int) ($stats['assetStatusCounts'][AssetStatus::Unserviceable->value] ?? 0),
-                    (int) ($stats['assetStatusCounts'][AssetStatus::Condemned->value] ?? 0),
-                ],
-            ],
-            'receivingTrends' => $stats['receivingTrends'] ?? ['labels' => [], 'data' => []],
-            'issuingTrends' => $stats['issuingTrends'] ?? ['labels' => [], 'data' => []],
-            'requisitionSummary' => $stats['requisitionSummary'] ?? [],
-            'bookingSummary' => $stats['bookingSummary'] ?? [],
-            'purchaseOrderSummary' => $stats['purchaseOrderSummary'] ?? [],
-            'supplierPerformance' => $stats['supplierPerformance'] ?? [],
-            'assetConditionSummary' => $stats['assetConditionSummary'] ?? [],
-            'recentlyDeleted' => $stats['recentlyDeleted'] ?? [],
+            'lowStock' => $stat('lowStock'),
+            'unserviceableAssets' => $stat('unserviceableAssets'),
+            'kpiSummary' => $stat('kpiSummary'),
+            'nearExpiryLots' => $stat('nearExpiryLots'),
+            'expiredLots' => $stat('expiredLots'),
+            'custodianSummary' => $stat('custodianSummary', null),
+            'assetStatusCounts' => static function () use ($loadStats): array {
+                $counts = $loadStats()['assetStatusCounts'] ?? [];
+
+                return [
+                    'labels' => [AssetStatus::Unserviceable->value, AssetStatus::Condemned->value],
+                    'data' => [
+                        (int) ($counts[AssetStatus::Unserviceable->value] ?? 0),
+                        (int) ($counts[AssetStatus::Condemned->value] ?? 0),
+                    ],
+                ];
+            },
+            'receivingTrends' => $stat('receivingTrends', ['labels' => [], 'data' => []]),
+            'issuingTrends' => $stat('issuingTrends', ['labels' => [], 'data' => []]),
+            'requisitionSummary' => $stat('requisitionSummary'),
+            'bookingSummary' => $stat('bookingSummary'),
+            'purchaseOrderSummary' => $stat('purchaseOrderSummary'),
+            'supplierPerformance' => $stat('supplierPerformance'),
+            'assetConditionSummary' => $stat('assetConditionSummary'),
+            'recentlyDeleted' => $stat('recentlyDeleted'),
             'exportUrls' => $user->hasRole('Admin') ? [
                 'assetConditionsCsv' => route('inventory.reports.asset-conditions', ['format' => 'csv'], absolute: false),
                 'assetConditionsPdf' => route('inventory.reports.asset-conditions', ['format' => 'pdf'], absolute: false),
