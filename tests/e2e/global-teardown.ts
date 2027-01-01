@@ -1,5 +1,8 @@
 import { existsSync, readFileSync, rmSync } from 'fs';
 import {
+    e2eConfigCachePath,
+    e2eEventsCachePath,
+    e2eRoutesCachePath,
     e2eServerStatePath,
     e2eTemplateDatabasePath,
     e2eTwoFactorFixturesPath,
@@ -14,6 +17,9 @@ type ServerState = {
 export default function globalTeardown(): void {
     rmSync(e2eTemplateDatabasePath, { force: true });
     rmSync(e2eTwoFactorFixturesPath, { force: true });
+    rmSync(e2eConfigCachePath, { force: true });
+    rmSync(e2eRoutesCachePath, { force: true });
+    rmSync(e2eEventsCachePath, { force: true });
 
     if (!existsSync(e2eServerStatePath)) {
         return;

@@ -73,8 +73,11 @@ function createRealtimeNotifications() {
     let connectTimer: number | undefined;
     let cancelRefresh: (() => void) | undefined;
     let disconnectChannel: (() => void) | undefined;
+    let disconnectSocket: (() => void) | undefined;
     let generation = 0;
     let lastSync = Date.now();
+    let hasConnectedOnce = false;
+    let needsCatchUp = false;
 
     watch(
         () => page.props.notifications as SharedNotifications | undefined,
@@ -222,6 +225,11 @@ function createRealtimeNotifications() {
         connectionStatus.value = navigator.onLine ? 'connecting' : 'offline';
 
         if (!id) {
+            disconnectSocket?.();
+            disconnectSocket = undefined;
+            hasConnectedOnce = false;
+            needsCatchUp = false;
+
             return;
         }
 
@@ -248,10 +256,38 @@ function createRealtimeNotifications() {
             const name = `App.Models.User.${id}`;
             const channel = instance.private(name);
             const recentNotifications = new Set<string>();
+            const pusher = (
+                instance.connector as {
+                    pusher?: {
+                        connection?: { state?: string };
+                        connect?: () => void;
+                        disconnect?: () => void;
+                    };
+                }
+            )?.pusher;
+            disconnectSocket = () => {
+                pusher?.disconnect?.();
+            };
+
+            if (
+                navigator.onLine &&
+                pusher?.connect &&
+                pusher.connection?.state &&
+                ['disconnected', 'unavailable', 'failed'].includes(
+                    pusher.connection.state,
+                )
+            ) {
+                pusher.connect();
+            }
+
             const unsubscribe = instance.connector.onConnectionChange(
                 (status) => {
                     if (subscription !== generation || status === 'connected') {
                         return;
+                    }
+
+                    if (hasConnectedOnce) {
+                        needsCatchUp = true;
                     }
 
                     connectionStatus.value = !navigator.onLine
@@ -271,7 +307,13 @@ function createRealtimeNotifications() {
                     if (subscription === generation) {
                         window.clearTimeout(connectTimer);
                         connectionStatus.value = 'connected';
-                        invalidate(['*']);
+                        const shouldCatchUp = needsCatchUp;
+                        hasConnectedOnce = true;
+                        needsCatchUp = false;
+
+                        if (shouldCatchUp) {
+                            invalidate(['*']);
+                        }
                     }
                 })
                 .error(() => {
@@ -337,6 +379,18 @@ function createRealtimeNotifications() {
     }
 
     function markOffline(): void {
+        generation++;
+        needsCatchUp = true;
+        cancelRefresh?.();
+        cancelRefresh = undefined;
+        isSyncing.value = false;
+        pending.clear();
+        window.clearTimeout(refreshTimer);
+        refreshTimer = undefined;
+        window.clearTimeout(connectTimer);
+        disconnectChannel?.();
+        disconnectChannel = undefined;
+        disconnectSocket?.();
         connectionStatus.value = 'offline';
     }
 
@@ -371,8 +425,12 @@ function createRealtimeNotifications() {
         }, fallbackInterval);
         window.addEventListener('offline', markOffline);
         const reconnect = () => {
-            void subscribe(userId.value);
-            recover();
+            needsCatchUp = true;
+            void subscribe(userId.value).then(() => {
+                if (connectionStatus.value === 'disconnected') {
+                    recover();
+                }
+            });
         };
         window.addEventListener('online', reconnect);
         document.addEventListener('visibilitychange', recover);

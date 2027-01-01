@@ -97,3 +97,16 @@ test('an authenticated user cannot subscribe to another account or a legacy role
         'channel_name' => 'private-inventory.role.admin',
     ])->assertForbidden();
 });
+
+test('a deactivated user receives a 401 json response from the session status endpoint', function () {
+    $user = User::factory()->create(['is_active' => false]);
+
+    $this->actingAs($user)
+        ->getJson(route('session.status'))
+        ->assertUnauthorized()
+        ->assertJson([
+            'message' => __('Your account has been deactivated. Please contact an administrator.'),
+        ]);
+
+    $this->assertGuest();
+});

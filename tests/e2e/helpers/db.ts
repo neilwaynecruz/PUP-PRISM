@@ -326,6 +326,34 @@ export function getProductIdBySku(sku: string): number {
     });
 }
 
+export function getAssetIdByTagCode(tagCode: string): number {
+    return withDatabase(true, (database) => {
+        const row = database
+            .prepare('select id from assets where tag_code = ? limit 1')
+            .get(tagCode) as { id?: number } | undefined;
+
+        if (typeof row?.id !== 'number') {
+            throw new Error(`Unable to find asset ID for tag [${tagCode}].`);
+        }
+
+        return row.id;
+    });
+}
+
+export function getSupplierIdByName(name: string): number {
+    return withDatabase(true, (database) => {
+        const row = database
+            .prepare('select id from suppliers where name = ? limit 1')
+            .get(name) as { id?: number } | undefined;
+
+        if (typeof row?.id !== 'number') {
+            throw new Error(`Unable to find supplier ID for [${name}].`);
+        }
+
+        return row.id;
+    });
+}
+
 /**
  * Insert an unread in-app notification for a user directly into the isolated E2E database.
  */

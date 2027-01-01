@@ -24,6 +24,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import PurchaseOrderController from '@/actions/App/Http/Controllers/Inventory/PurchaseOrderController';
 import ReceivingController from '@/actions/App/Http/Controllers/Inventory/ReceivingController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -43,7 +44,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { manilaCalendarDate } from '@/lib/dateFormatting';
 import { statusLabel } from '@/lib/statusLabels';
-import PurchaseOrderController from '@/actions/App/Http/Controllers/Inventory/PurchaseOrderController';
 
 type CatalogProductOption = {
     id: number;

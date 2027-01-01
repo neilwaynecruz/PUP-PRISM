@@ -51,6 +51,18 @@ export const e2eSsrBundlePath = resolve(
     'ssr',
     'app.js',
 );
+export const e2eConfigCachePath = resolve(
+    e2eProjectRoot,
+    'bootstrap/cache/' + e2eName + '-config.php',
+);
+export const e2eRoutesCachePath = resolve(
+    e2eProjectRoot,
+    'bootstrap/cache/' + e2eName + '-routes.php',
+);
+export const e2eEventsCachePath = resolve(
+    e2eProjectRoot,
+    'bootstrap/cache/' + e2eName + '-events.php',
+);
 export const e2eServerStatePath = resolve(
     e2eProjectRoot,
     'storage',
@@ -63,10 +75,9 @@ export function e2eEnvironment(): NodeJS.ProcessEnv {
     return {
         ...process.env,
         APP_ENV: 'e2e',
-        APP_CONFIG_CACHE: resolve(
-            e2eProjectRoot,
-            'bootstrap/cache/' + e2eName + '-config.php',
-        ),
+        APP_CONFIG_CACHE: 'bootstrap/cache/' + e2eName + '-config.php',
+        APP_ROUTES_CACHE: 'bootstrap/cache/' + e2eName + '-routes.php',
+        APP_EVENTS_CACHE: 'bootstrap/cache/' + e2eName + '-events.php',
         APP_URL: e2eBaseUrl,
         BOOST_BROWSER_LOGS_WATCHER: 'false',
         BCRYPT_ROUNDS: '4',

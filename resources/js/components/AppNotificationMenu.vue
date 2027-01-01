@@ -166,6 +166,7 @@ function formatTimestamp(timestamp: string | null): string {
                 size="icon"
                 class="relative rounded-xl border-border/80 bg-background/75 text-muted-foreground shadow-2xs hover:border-primary/40 hover:bg-card hover:text-foreground dark:bg-surface-elevated/70"
                 aria-label="Open notifications"
+                :data-realtime-status="connectionStatus"
             >
                 <Bell aria-hidden="true" class="h-4 w-4" />
                 <span

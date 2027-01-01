@@ -3,10 +3,12 @@ import {
     copyFileSync,
     existsSync,
     mkdirSync,
+    openSync,
     readdirSync,
     rmSync,
     writeFileSync,
 } from 'fs';
+import { createConnection } from 'net';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, resolve } from 'path';
 import {
@@ -29,6 +31,21 @@ type TwoFactorRow = {
     two_factor_secret: string;
     two_factor_recovery_codes: string;
 };
+
+async function isPortListening(host: string, port: number): Promise<boolean> {
+    return new Promise((resolvePromise) => {
+        const socket = createConnection({ host, port });
+        const finish = (open: boolean) => {
+            socket.destroy();
+            resolvePromise(open);
+        };
+
+        socket.setTimeout(1_000);
+        socket.once('connect', () => finish(true));
+        socket.once('error', () => finish(false));
+        socket.once('timeout', () => finish(false));
+    });
+}
 
 async function isServerAvailable(): Promise<boolean> {
     try {
@@ -169,6 +186,17 @@ function prepareDatabaseSnapshot(
 
     removeSqliteSidecars(e2eDatabasePath);
     copyFileSync(e2eTemplateDatabasePath, e2eDatabasePath);
+
+    if (e2eRealtime) {
+        const runtimeDb = new DatabaseSync(e2eDatabasePath);
+
+        try {
+            runtimeDb.exec('pragma journal_mode = wal;');
+            runtimeDb.exec('pragma synchronous = normal;');
+        } finally {
+            runtimeDb.close();
+        }
+    }
 }
 
 export default async function globalSetup(): Promise<void> {
@@ -187,7 +215,10 @@ export default async function globalSetup(): Promise<void> {
         'manifest.json',
     );
 
-    if (e2eRealtime) {
+    if (
+        e2eRealtime &&
+        (!existsSync(buildManifest) || process.env.PRISM_E2E_REBUILD === '1')
+    ) {
         execFileSync(
             process.execPath,
             [
@@ -232,16 +263,23 @@ export default async function globalSetup(): Promise<void> {
 
     clearStaleSessionFiles();
 
-    execFileSync(
-        phpBinary,
-        ['artisan', 'config:clear', '--env=e2e', '--no-interaction'],
-        {
-            cwd: e2eProjectRoot,
-            env: environment,
-            stdio: 'ignore',
-            timeout: 120_000,
-        },
-    );
+    for (const command of [
+        'config:clear',
+        'config:cache',
+        'route:cache',
+        'event:cache',
+    ]) {
+        execFileSync(
+            phpBinary,
+            ['artisan', command, '--env=e2e', '--no-interaction'],
+            {
+                cwd: e2eProjectRoot,
+                env: environment,
+                stdio: 'ignore',
+                timeout: 120_000,
+            },
+        );
+    }
 
     prepareDatabaseSnapshot(phpBinary, environment);
 
@@ -253,13 +291,24 @@ export default async function globalSetup(): Promise<void> {
                   ...environment,
                   PHP_CLI_SERVER_WORKERS: '4',
               };
+    const loadedModules = execFileSync(phpBinary, ['-m'], {
+        cwd: e2eProjectRoot,
+        encoding: 'utf8',
+    });
+    const opcacheArgs =
+        process.platform === 'win32' && !/opcache/i.test(loadedModules)
+            ? ['-d', 'zend_extension=opcache']
+            : [];
     const server = spawn(
         phpBinary,
         [
+            ...opcacheArgs,
             '-d',
             'opcache.enable=1',
             '-d',
             'opcache.enable_cli=1',
+            '-d',
+            'opcache.validate_timestamps=0',
             '-S',
             `${applicationUrl.hostname}:${applicationUrl.port || '8000'}`,
             '../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php',
@@ -280,36 +329,56 @@ export default async function globalSetup(): Promise<void> {
     const realtimePids: number[] = [];
 
     if (e2eRealtime) {
-        for (const args of [
-            ['reverb:start', '--host=127.0.0.1', `--port=${e2eReverbPort}`],
-            [
-                'queue:work',
-                'database',
-                '--queue=default,broadcast,notifications',
-                '--sleep=1',
-                '--tries=1',
-            ],
-        ]) {
-            const process = spawn(
+        mkdirSync(dirname(e2eServerStatePath), { recursive: true });
+        const realtimeServices: Array<{ name: string; args: string[] }> = [
+            {
+                name: 'reverb',
+                args: [
+                    'reverb:start',
+                    '--host=127.0.0.1',
+                    `--port=${e2eReverbPort}`,
+                ],
+            },
+            {
+                name: 'queue',
+                args: [
+                    'queue:work',
+                    'database',
+                    '--queue=security,mail,reports,default,notifications,broadcast',
+                    '--sleep=1',
+                    '--tries=3',
+                ],
+            },
+        ];
+
+        for (const service of realtimeServices) {
+            const logFd = openSync(
+                resolve(
+                    dirname(e2eServerStatePath),
+                    `e2e-realtime-${service.name}.log`,
+                ),
+                'w',
+            );
+            const child = spawn(
                 phpBinary,
-                ['artisan', ...args, '--env=e2e', '--no-interaction'],
+                ['artisan', ...service.args, '--env=e2e', '--no-interaction'],
                 {
                     cwd: e2eProjectRoot,
                     env: environment,
                     detached: true,
-                    stdio: 'ignore',
+                    stdio: ['ignore', logFd, logFd],
                     windowsHide: true,
                 },
             );
 
-            if (!process.pid) {
+            if (!child.pid) {
                 throw new Error(
-                    `Failed to start ${args[0]} for real-time tests.`,
+                    `Failed to start ${service.name} for real-time tests.`,
                 );
             }
 
-            realtimePids.push(process.pid);
-            process.unref();
+            realtimePids.push(child.pid);
+            child.unref();
         }
     }
 
@@ -324,7 +393,12 @@ export default async function globalSetup(): Promise<void> {
     const deadline = Date.now() + startupTimeoutMilliseconds;
 
     while (Date.now() < deadline) {
-        if (await isServerAvailable()) {
+        const httpReady = await isServerAvailable();
+        const reverbReady =
+            !e2eRealtime ||
+            (await isPortListening('127.0.0.1', Number(e2eReverbPort)));
+
+        if (httpReady && reverbReady) {
             return;
         }
 

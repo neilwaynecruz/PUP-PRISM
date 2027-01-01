@@ -37,6 +37,12 @@ class EnsureActiveUser
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'message' => __('Your account has been deactivated. Please contact an administrator.'),
+            ], 401);
+        }
+
         Inertia::flash('toast', [
             'type' => 'error',
             'message' => __('Your account has been deactivated. Please contact an administrator.'),

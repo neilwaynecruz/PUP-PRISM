@@ -18,7 +18,7 @@ import {
     UserCheck,
     XCircle,
 } from 'lucide-vue-next';
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import PurchaseOrderController from '@/actions/App/Http/Controllers/Inventory/PurchaseOrderController';
 import SupplierController from '@/actions/App/Http/Controllers/Inventory/SupplierController';
 import Heading from '@/components/Heading.vue';
@@ -141,6 +141,25 @@ const receiveForm = useForm<{
     })),
     idempotency_key: '',
 });
+
+watch(
+    () => props.purchaseOrder.lines,
+    (latestLines) => {
+        const remainingById = new Map(
+            latestLines.map((line) => [line.id, line.qty_remaining]),
+        );
+
+        for (const formLine of receiveForm.lines) {
+            const latestRemaining = remainingById.get(
+                formLine.purchase_order_line_id,
+            );
+
+            if (latestRemaining !== undefined) {
+                formLine.qty_remaining = latestRemaining;
+            }
+        }
+    },
+);
 
 const receiveSearchQuery = ref('');
 const sharedReferenceNo = ref('');
