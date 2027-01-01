@@ -94,7 +94,7 @@ class AppServiceProvider extends ServiceProvider
 
         if (app()->environment('e2e')) {
             Vite::useHotFile(storage_path('framework/vite.e2e.hot'));
-            if (env('PRISM_E2E_REALTIME') === '1') {
+            if (config('broadcasting.e2e_realtime')) {
                 Vite::useBuildDirectory('build-realtime');
             }
         }

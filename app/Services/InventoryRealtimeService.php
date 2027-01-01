@@ -328,7 +328,7 @@ class InventoryRealtimeService
                 $model instanceof InventoryCountSession => $this->countParticipants($model),
                 $model instanceof InventoryCountLine && $model->session instanceof InventoryCountSession => $this->countParticipants($model->session),
                 $model instanceof HandoverLog && $model->to_user_id !== null => [(int) $model->to_user_id],
-                ($model instanceof Booking || $model instanceof Requisition) && $model->requester_id !== null => [(int) $model->requester_id],
+                $model instanceof Booking || $model instanceof Requisition => [(int) $model->requester_id],
                 $model instanceof RequisitionTemplate => [(int) $model->user_id],
                 default => [],
             };

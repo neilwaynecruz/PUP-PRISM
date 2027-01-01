@@ -17,6 +17,8 @@ return [
 
     'default' => env('BROADCAST_CONNECTION', 'null'),
 
+    'e2e_realtime' => env('PRISM_E2E_REALTIME', '0') === '1',
+
     /*
     |--------------------------------------------------------------------------
     | Broadcast Connections
