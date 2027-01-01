@@ -3,14 +3,19 @@
 namespace App\Services;
 
 use App\Events\InventoryRealtimeMessage;
+use App\Models\Attachment;
 use App\Models\Booking;
 use App\Models\HandoverLog;
 use App\Models\InventoryAlert;
+use App\Models\InventoryCountLine;
 use App\Models\InventoryCountSession;
 use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\Requisition;
+use App\Models\RequisitionTemplate;
 use App\Models\Supplier;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 
 class InventoryRealtimeService
 {
@@ -29,6 +34,7 @@ class InventoryRealtimeService
             message: __('Request #:id is ready for review.', ['id' => $requisition->id]),
             roles: [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD],
             modules: ['dashboard', 'requisitions', 'audit-logs'],
+            userIds: [(int) $requisition->requester_id],
             url: route('inventory.requisitions.show', $requisition, absolute: false),
             context: [
                 'requisition_id' => $requisition->id,
@@ -47,6 +53,7 @@ class InventoryRealtimeService
             message: __('Request #:id was :action.', ['id' => $requisition->id, 'action' => $action === 'issued' ? __('released') : $action]),
             roles: [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD],
             modules: ['dashboard', 'requisitions', 'audit-logs'],
+            userIds: [(int) $requisition->requester_id],
             url: route('inventory.requisitions.show', $requisition, absolute: false),
             context: [
                 'requisition_id' => $requisition->id,
@@ -64,7 +71,8 @@ class InventoryRealtimeService
             title: __('New booking request'),
             message: __('Booking #:id is waiting for review.', ['id' => $booking->id]),
             roles: [self::ROLE_ADMIN, self::ROLE_PROPERTY_CUSTODIAN],
-            modules: ['dashboard', 'bookings', 'audit-logs'],
+            modules: ['dashboard', 'bookings', 'assets', 'handover', 'audit-logs'],
+            userIds: [(int) $booking->requester_id],
             url: route('inventory.bookings.show', $booking->id, absolute: false),
             context: [
                 'booking_id' => $booking->id,
@@ -82,7 +90,8 @@ class InventoryRealtimeService
             title: __('Booking updated'),
             message: __('Booking #:id was :action.', ['id' => $booking->id, 'action' => $action]),
             roles: [self::ROLE_ADMIN, self::ROLE_PROPERTY_CUSTODIAN],
-            modules: ['dashboard', 'bookings', 'audit-logs'],
+            modules: ['dashboard', 'bookings', 'assets', 'handover', 'audit-logs'],
+            userIds: [(int) $booking->requester_id],
             url: route('inventory.bookings.show', $booking->id, absolute: false),
             context: [
                 'booking_id' => $booking->id,
@@ -94,13 +103,14 @@ class InventoryRealtimeService
 
     public function stockReceived(Product $product, ?int $onHandQuantity, int $delta): void
     {
+        $this->invalidate(['assets', 'products', 'bookings'], [self::ROLE_PROPERTY_CUSTODIAN]);
         $this->dispatch(
             entity: 'stock',
             action: 'received',
             title: __('Stock received'),
             message: __('Stock for :sku increased.', ['sku' => $product->sku]),
             roles: [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD],
-            modules: ['dashboard', 'products', 'receiving', 'movements', 'audit-logs'],
+            modules: ['dashboard', 'products', 'receiving', 'purchase-orders', 'assets', 'requisitions', 'movements', 'forecasting', 'audit-logs'],
             url: route('inventory.products.show', $product, absolute: false),
             context: [
                 'product_id' => $product->id,
@@ -113,13 +123,14 @@ class InventoryRealtimeService
 
     public function stockIssued(Product $product, int $onHandQuantity, int $delta, ?int $requisitionId = null): void
     {
+        $this->invalidate(['products', 'requisitions'], [self::ROLE_PROPERTY_CUSTODIAN]);
         $this->dispatch(
             entity: 'stock',
             action: 'issued',
             title: __('Stock released'),
             message: __('Stock for :sku decreased.', ['sku' => $product->sku]),
             roles: [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD],
-            modules: ['dashboard', 'products', 'requisitions', 'movements', 'audit-logs'],
+            modules: ['dashboard', 'products', 'requisitions', 'receiving', 'movements', 'forecasting', 'audit-logs'],
             url: route('inventory.products.show', $product, absolute: false),
             context: [
                 'product_id' => $product->id,
@@ -226,8 +237,9 @@ class InventoryRealtimeService
             action: $action,
             title: __('Physical count updated'),
             message: __('Physical count :ref was :action.', ['ref' => $session->reference_no, 'action' => $action]),
-            roles: [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD, self::ROLE_PROPERTY_CUSTODIAN],
-            modules: ['dashboard', 'counts', 'products', 'assets', 'movements', 'audit-logs'],
+            roles: [self::ROLE_ADMIN],
+            modules: ['counts', 'audit-logs'],
+            userIds: $this->countParticipants($session),
             url: route('inventory.counts.show', $session, absolute: false),
             context: [
                 'session_id' => $session->id,
@@ -271,6 +283,86 @@ class InventoryRealtimeService
     }
 
     /**
+     * @param  list<string>  $modules
+     * @param  list<string>  $roles
+     * @param  list<int>  $userIds
+     */
+    public function invalidate(array $modules, array $roles = [], array $userIds = []): void
+    {
+        $this->dispatch('inventory', 'changed', '', '', $roles, $modules, userIds: $userIds);
+    }
+
+    /** @param list<Model|null> $models */
+    public function auditedChanges(array $models): void
+    {
+        $admin = [self::ROLE_ADMIN];
+        $supply = [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD];
+        $custody = [self::ROLE_ADMIN, self::ROLE_PROPERTY_CUSTODIAN];
+        $staff = [self::ROLE_ADMIN, self::ROLE_SUPPLY_HEAD, self::ROLE_PROPERTY_CUSTODIAN];
+        $audiences = [];
+
+        foreach ($models as $model) {
+            if ($model instanceof Attachment) {
+                $model = $model->attachable;
+            }
+
+            [$modules, $roles] = match ($model ? class_basename($model) : '') {
+                'Product' => [['products', 'dashboard', 'receiving', 'purchase-orders', 'requisitions', 'forecasting', 'trash', 'search'], $staff],
+                'Asset', 'AssetMaintenance', 'AssetTransfer', 'AssetLifecycleEvent' => [['assets', 'dashboard', 'bookings', 'handover', 'movements', 'search'], $staff],
+                'Supplier' => [['suppliers', 'products', 'purchase-orders', 'dashboard', 'search'], $supply],
+                'PurchaseOrder' => [['purchase-orders', 'receiving', 'dashboard', 'suppliers'], $supply],
+                'Booking' => [['bookings', 'dashboard', 'trash'], $custody],
+                'Requisition' => [['requisitions', 'dashboard', 'trash'], $staff],
+                'RequisitionTemplate' => [['requisitions'], []],
+                'HandoverLog' => [['handover', 'dashboard', 'assets', 'bookings'], $custody],
+                'InventoryCountSession', 'InventoryCountLine' => [['counts'], $admin],
+                'StockMovement' => [['movements', 'dashboard', 'products', 'receiving', 'requisitions', 'forecasting'], $supply],
+                'InventoryAlert', 'ForecastProfile', 'ForecastSnapshot' => [['admin-alerts', 'forecasting', 'dashboard'], $supply],
+                'Category', 'Origin', 'UnitOfMeasurement' => [['master-data', 'products', 'purchase-orders', 'search'], $staff],
+                'Department', 'Position', 'Location' => [['master-data', 'assets', 'counts', 'handover', 'movements', 'admin-users', 'search'], $staff],
+                'User' => [['admin-users'], $admin],
+                default => [[], []],
+            };
+
+            $userIds = match (true) {
+                $model instanceof InventoryCountSession => $this->countParticipants($model),
+                $model instanceof InventoryCountLine && $model->session instanceof InventoryCountSession => $this->countParticipants($model->session),
+                $model instanceof HandoverLog && $model->to_user_id !== null => [(int) $model->to_user_id],
+                ($model instanceof Booking || $model instanceof Requisition) && $model->requester_id !== null => [(int) $model->requester_id],
+                $model instanceof RequisitionTemplate => [(int) $model->user_id],
+                default => [],
+            };
+
+            if ($model instanceof User) {
+                $audiences['user:'.$model->id] = [['account', 'settings'], [], [(int) $model->id]];
+            }
+
+            if ($modules !== [] && ($roles !== [] || $userIds !== [])) {
+                sort($userIds);
+                $key = implode(',', $roles).'|'.implode(',', $userIds);
+                $audiences[$key] ??= [[], $roles, $userIds];
+                $audiences[$key][0] = array_values(array_unique([...$audiences[$key][0], ...$modules]));
+            }
+        }
+
+        if (collect($audiences)->contains(static fn (array $audience): bool => in_array('dashboard', $audience[0], true))) {
+            app(DashboardStatsCache::class)->invalidate();
+        }
+
+        foreach ($audiences as [$modules, $roles, $userIds]) {
+            $this->invalidate($modules, $roles, $userIds);
+        }
+
+        $this->invalidate(['audit-logs'], $admin);
+    }
+
+    /** @return list<int> */
+    private function countParticipants(InventoryCountSession $session): array
+    {
+        return array_values(array_unique(array_map('intval', array_filter([$session->created_by, $session->assigned_to]))));
+    }
+
+    /**
      * @param  list<string>  $roles
      * @param  list<string>  $modules
      * @param  array<string, mixed>  $context
@@ -284,6 +376,7 @@ class InventoryRealtimeService
         array $modules,
         ?string $url = null,
         array $context = [],
+        array $userIds = [],
     ): void {
         event(new InventoryRealtimeMessage(
             entity: $entity,
@@ -294,6 +387,7 @@ class InventoryRealtimeService
             modules: $modules,
             url: $url,
             context: $context,
+            userIds: $userIds,
         ));
     }
 }

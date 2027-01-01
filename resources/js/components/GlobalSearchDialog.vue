@@ -408,12 +408,23 @@ function itemKey(item: InventorySearchItem): string {
     return `${item.title}-${toUrl(item.href)}`;
 }
 
+function refreshActiveSearch(): void {
+    if (open.value && currentTerm.value.length >= 2) {
+        void fetchEntityResults(currentTerm.value);
+    }
+}
+
 onMounted(() => {
+    window.addEventListener('app:refresh-search-results', refreshActiveSearch);
     window.addEventListener('app:open-global-search', openDialog);
     window.addEventListener('app:close-overlays', closeDialog);
 });
 
 onBeforeUnmount(() => {
+    window.removeEventListener(
+        'app:refresh-search-results',
+        refreshActiveSearch,
+    );
     window.clearTimeout(entitySearchTimer);
     entitySearchAbort?.abort();
     window.removeEventListener('app:open-global-search', openDialog);

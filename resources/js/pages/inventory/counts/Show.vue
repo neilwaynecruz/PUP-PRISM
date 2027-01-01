@@ -92,6 +92,7 @@ type CountSession = {
 
 const props = defineProps<{
     session: CountSession;
+    observationVersions: Record<number, string>;
     can: {
         update: boolean;
         review: boolean;
@@ -121,31 +122,39 @@ const countValues = reactive<Record<number, string>>({});
 const countNotes = reactive<Record<number, string>>({});
 const reviewNotes = reactive<Record<number, string>>({});
 
-function syncCountInputs(lines: CountLine[]): void {
-    const activeIds = new Set(lines.map((line) => line.id));
+const draftObservationVersions = reactive<Record<number, string>>({});
 
-    for (const key of Object.keys(countValues)) {
-        const id = Number(key);
-
-        if (!activeIds.has(id)) {
-            delete countValues[id];
-            delete countNotes[id];
-            delete reviewNotes[id];
-        }
-    }
-
-    for (const line of lines) {
-        countValues[line.id] =
-            line.counted_qty === null ? '' : String(line.counted_qty);
-        countNotes[line.id] = line.count_notes ?? '';
-        reviewNotes[line.id] = line.review_notes ?? '';
-    }
+function loadSavedCount(line: CountLine): void {
+    countValues[line.id] =
+        line.counted_qty === null ? '' : String(line.counted_qty);
+    countNotes[line.id] = line.count_notes ?? '';
+    reviewNotes[line.id] = line.review_notes ?? '';
+    draftObservationVersions[line.id] = props.observationVersions[line.id];
 }
 
 watch(
-    () => props.session.lines,
-    (lines) => {
-        syncCountInputs(lines);
+    () => [props.session.lines, props.observationVersions] as const,
+    ([lines], previous) => {
+        const priorLines = new Map(
+            previous?.[0].map((line) => [line.id, line]),
+        );
+
+        for (const line of lines) {
+            const prior = priorLines.get(line.id);
+            const wasEdited =
+                prior !== undefined &&
+                (draftObservationVersions[line.id] !== previous?.[1][line.id] ||
+                    countValues[line.id] !==
+                        (prior.counted_qty === null
+                            ? ''
+                            : String(prior.counted_qty)) ||
+                    countNotes[line.id] !== (prior.count_notes ?? '') ||
+                    reviewNotes[line.id] !== (prior.review_notes ?? ''));
+
+            if (!wasEdited) {
+                loadSavedCount(line);
+            }
+        }
     },
     { immediate: true },
 );
@@ -159,10 +168,23 @@ function saveCount(line: CountLine): void {
     router.put(
         update([props.session.id, line.id]).url,
         {
+            observation_version: draftObservationVersions[line.id],
             counted_qty: Number(countValues[line.id]),
             count_notes: countNotes[line.id] || null,
         },
-        { preserveScroll: true, onFinish: () => (busyLine.value = null) },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                const saved = props.session.lines.find(
+                    (item) => item.id === line.id,
+                );
+
+                if (saved) {
+                    loadSavedCount(saved);
+                }
+            },
+            onFinish: () => (busyLine.value = null),
+        },
     );
 }
 
@@ -174,6 +196,7 @@ function reviewLine(
     router.put(
         review([props.session.id, line.id]).url,
         {
+            observation_version: draftObservationVersions[line.id],
             review_status: status,
             review_notes: reviewNotes[line.id] || null,
         },
@@ -566,6 +589,24 @@ const visibleLines = computed(() => {
                     class="mt-4 grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-end lg:grid-cols-[11rem_minmax(0,1fr)_auto]"
                     @submit.prevent="saveCount(line)"
                 >
+                    <div
+                        v-if="
+                            draftObservationVersions[line.id] !==
+                            props.observationVersions[line.id]
+                        "
+                        class="text-sm sm:col-span-full"
+                        role="status"
+                    >
+                        This line changed in another session. Load the saved
+                        count before saving a new observation.
+                        <Button
+                            type="button"
+                            variant="outline"
+                            @click="loadSavedCount(line)"
+                        >
+                            Load saved count
+                        </Button>
+                    </div>
                     <label
                         class="grid min-w-0 grid-cols-1 gap-1.5 text-sm font-medium"
                         >Counted quantity
@@ -594,7 +635,11 @@ const visibleLines = computed(() => {
                     </label>
                     <Button
                         type="submit"
-                        :disabled="busyLine === line.id"
+                        :disabled="
+                            busyLine === line.id ||
+                            draftObservationVersions[line.id] !==
+                                props.observationVersions[line.id]
+                        "
                         class="sm:col-span-2 sm:justify-self-end lg:col-span-1"
                         >{{
                             busyLine === line.id ? 'Saving…' : 'Save count'
@@ -662,7 +707,11 @@ const visibleLines = computed(() => {
                         <div class="prism-actions">
                             <Button
                                 type="button"
-                                :disabled="busyLine === line.id"
+                                :disabled="
+                                    busyLine === line.id ||
+                                    draftObservationVersions[line.id] !==
+                                        props.observationVersions[line.id]
+                                "
                                 @click="reviewLine(line, 'approved')"
                                 ><CheckCircle2
                                     aria-hidden="true"
@@ -671,7 +720,11 @@ const visibleLines = computed(() => {
                             <Button
                                 type="button"
                                 variant="outline"
-                                :disabled="busyLine === line.id"
+                                :disabled="
+                                    busyLine === line.id ||
+                                    draftObservationVersions[line.id] !==
+                                        props.observationVersions[line.id]
+                                "
                                 @click="reviewLine(line, 'recount_requested')"
                                 ><RotateCcw aria-hidden="true" />Request
                                 recount</Button
@@ -679,7 +732,11 @@ const visibleLines = computed(() => {
                             <Button
                                 type="button"
                                 variant="destructive"
-                                :disabled="busyLine === line.id"
+                                :disabled="
+                                    busyLine === line.id ||
+                                    draftObservationVersions[line.id] !==
+                                        props.observationVersions[line.id]
+                                "
                                 @click="reviewLine(line, 'rejected')"
                                 ><XCircle aria-hidden="true" />Reject</Button
                             >

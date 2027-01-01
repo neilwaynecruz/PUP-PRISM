@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Services\InventoryRealtimeService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Http\RedirectResponse;
@@ -84,7 +85,7 @@ class NotificationController extends Controller
 
         return Inertia::render('notifications/Index', [
             'filters' => $filters,
-            'notifications' => $notifications,
+            'notificationPage' => $notifications,
             'categories' => fn (): array => $categories,
             'unreadCount' => $unreadCount,
         ]);
@@ -101,6 +102,7 @@ class NotificationController extends Controller
         if ($record->read_at === null) {
             $record->markAsRead();
             HandleInertiaRequests::forgetNotificationCache((int) $request->user()->id);
+            app(InventoryRealtimeService::class)->invalidate(['notifications'], userIds: [(int) $request->user()->id]);
         }
 
         return redirect()->back(303);
@@ -112,6 +114,7 @@ class NotificationController extends Controller
             ->unreadNotifications()
             ->update(['read_at' => now()]);
         HandleInertiaRequests::forgetNotificationCache((int) $request->user()->id);
+        app(InventoryRealtimeService::class)->invalidate(['notifications'], userIds: [(int) $request->user()->id]);
 
         return redirect()->back(303);
     }

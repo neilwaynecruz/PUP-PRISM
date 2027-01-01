@@ -3,7 +3,12 @@ import { copyFileSync, existsSync, readFileSync, rmSync } from 'fs';
 import { DatabaseSync } from 'node:sqlite';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
-import { e2eEnvironment } from '../server-environment';
+import {
+    e2eDatabasePath as E2E_DATABASE,
+    e2eTemplateDatabasePath as E2E_TEMPLATE_DATABASE,
+    e2eTwoFactorFixturesPath as E2E_TWO_FACTOR_FIXTURES,
+    e2eEnvironment,
+} from '../server-environment';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -11,22 +16,6 @@ const __dirname = dirname(__filename);
 const PHP_BINARY = process.env.PHP_BINARY || 'php';
 const PROJECT_ROOT = resolve(__dirname, '..', '..', '..');
 const ARTISAN = resolve(PROJECT_ROOT, 'artisan');
-const E2E_DATABASE = resolve(PROJECT_ROOT, 'database', 'e2e.sqlite');
-const E2E_TEMPLATE_DATABASE = resolve(
-    PROJECT_ROOT,
-    'storage',
-    'framework',
-    'testing',
-    'e2e.template.sqlite',
-);
-const E2E_TWO_FACTOR_FIXTURES = resolve(
-    PROJECT_ROOT,
-    'storage',
-    'framework',
-    'testing',
-    'e2e-two-factor.json',
-);
-
 type TwoFactorRow = {
     two_factor_secret: string;
     two_factor_recovery_codes: string;

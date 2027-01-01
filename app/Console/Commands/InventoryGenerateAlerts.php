@@ -7,6 +7,7 @@ use App\Models\InventoryAlert;
 use App\Models\Product;
 use App\Models\StockLot;
 use App\Services\DashboardStatsCache;
+use App\Services\InventoryRealtimeService;
 use App\Services\NotificationService;
 use App\Support\SchedulerHeartbeat;
 use Carbon\CarbonImmutable;
@@ -156,6 +157,7 @@ class InventoryGenerateAlerts extends Command
         $this->info('Inventory alerts generated.');
 
         SchedulerHeartbeat::record(SchedulerHeartbeat::COMMAND_INVENTORY_GENERATE_ALERTS);
+        app(InventoryRealtimeService::class)->invalidate(['admin-alerts', 'dashboard'], ['admin', 'supply-head']);
 
         return self::SUCCESS;
     }

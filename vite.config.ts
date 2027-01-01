@@ -30,6 +30,9 @@ export default defineConfig({
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
+            ...(process.env.PRISM_E2E_REALTIME === '1'
+                ? { buildDirectory: 'build-realtime' }
+                : {}),
         }),
         inertia(
             process.env.INERTIA_SSR_ENABLED === 'false' ? { ssr: false } : {},

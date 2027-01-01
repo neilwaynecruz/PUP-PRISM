@@ -199,6 +199,7 @@ test('supply head can update but cannot destroy products', function () {
     $this->actingAs($user)
         ->withSession(['_token' => $csrfToken])
         ->put(route('inventory.products.update', $product, absolute: false), [
+            'edit_version' => $product->fresh()->editVersion(),
             '_token' => $csrfToken,
             'sku' => 'SKU-UPDATED-0001',
             'name' => 'Updated Product',
@@ -237,6 +238,7 @@ test('supply head can update product classification attributes without resending
 
     $this->actingAs($user)
         ->put(route('inventory.products.update', $product, absolute: false), [
+            'edit_version' => $product->fresh()->editVersion(),
             'sku' => 'SKU-ORIG-01',
             'name' => 'Updated Display Name',
             'category_id' => $category->id,
@@ -281,6 +283,7 @@ test('supply head can update product with empty string optional fields', functio
     $this->actingAs($user)
         ->withSession(['_token' => $csrfToken])
         ->put(route('inventory.products.update', $product, absolute: false), [
+            'edit_version' => $product->fresh()->editVersion(),
             '_token' => $csrfToken,
             'sku' => 'SKU-OPT-01',
             'name' => 'Renamed Item',
@@ -329,4 +332,24 @@ test('admin can destroy products', function () {
         ->assertRedirect(route('inventory.products.index', absolute: false));
 
     expect(Product::query()->whereKey($product->getKey())->exists())->toBeFalse();
+});
+
+test('a stale edit does not replace a product edited in another session', function () {
+    $admin = User::factory()->withTwoFactor()->create();
+    $admin->assignRole('Admin');
+    $product = Product::factory()->create()->fresh();
+    $originalVersion = $product->editVersion();
+
+    $product->update(['name' => 'Name from first session']);
+
+    $this->actingAs($admin)
+        ->put(route('inventory.products.update', $product, absolute: false), [
+            'edit_version' => $originalVersion,
+            'sku' => $product->sku,
+            'name' => 'Name from stale session',
+            'is_active' => true,
+        ])
+        ->assertSessionHasErrors('edit_version');
+
+    expect($product->fresh()->name)->toBe('Name from first session');
 });

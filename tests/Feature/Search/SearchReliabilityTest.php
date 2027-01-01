@@ -99,17 +99,17 @@ test('notification history search and category filters return matching notificat
     $this->actingAs($user)
         ->get(route('notifications.index', ['search' => 'sku-stapler'], absolute: false))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('notifications.data', 1));
+        ->assertInertia(fn ($page) => $page->has('notificationPage.data', 1));
 
     $this->actingAs($user)
         ->get(route('notifications.index', ['category' => $category], absolute: false))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('notifications.data', 2));
+        ->assertInertia(fn ($page) => $page->has('notificationPage.data', 2));
 
     $this->actingAs($user)
         ->get(route('notifications.index', ['date_from' => 'not-a-date'], absolute: false))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('notifications.data', 2));
+        ->assertInertia(fn ($page) => $page->has('notificationPage.data', 2));
 });
 
 test('notification search and category filters work on postgresql', function () {
@@ -123,7 +123,7 @@ test('notification search and category filters work on postgresql', function () 
         $this->actingAs($user)
             ->get(route('notifications.index', ['search' => 'sku-laminate', 'category' => $category], absolute: false))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->has('notifications.data', 1));
+            ->assertInertia(fn ($page) => $page->has('notificationPage.data', 1));
     });
 });
 

@@ -1,8 +1,19 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue';
+import {
+    computed,
+    inject,
+    onMounted,
+    onUnmounted,
+    provide,
+    shallowRef,
+    watch,
+} from 'vue';
+import type { InjectionKey } from 'vue';
 import { toast } from 'vue-sonner';
-import { isAppNavigating } from '@/composables/useAppNavigation';
-import { ensureEchoConfigured, hasReverbConfig } from '@/lib/echo';
+import { ensureEchoConfigured } from '@/lib/echo';
+import { realtimeProps } from '@/lib/realtimeProps';
+import { verifyAuthenticatedSession } from '@/lib/sessionGuard';
+import { dashboard } from '@/routes';
 import { read, readAll } from '@/routes/notifications';
 import type {
     Auth,
@@ -10,369 +21,376 @@ import type {
     SharedNotifications,
 } from '@/types';
 
-type ConnectionStatusValue =
-    | 'connected'
-    | 'connecting'
-    | 'disconnected'
-    | 'failed'
-    | 'reconnecting';
+export const realtimeRefreshHeader = 'X-Prism-Realtime';
 
-type InventoryRealtimePayload = {
-    entity?: string;
-    action?: string;
-    title?: string;
-    message?: string;
-    modules?: string[];
-    url?: string | null;
-    context?: Record<string, unknown>;
-    occurred_at?: string;
-};
+const realtimeKey: InjectionKey<
+    ReturnType<typeof createRealtimeNotifications>
+> = Symbol('PRISM realtime');
+const fallbackInterval = 60_000;
+const reconciliationInterval = 120_000;
 
-type BroadcastNotificationPayload = Partial<RealtimeNotificationItem> & {
-    type?: string;
-};
-
-const defaultNotifications: SharedNotifications = {
-    unreadCount: 0,
-    items: [],
-};
-
-const fallbackPollInterval = 60_000;
-const initialConnectTimeoutMs = 6_000;
-const isClient = typeof window !== 'undefined';
+export function provideRealtimeNotifications(): void {
+    provide(realtimeKey, createRealtimeNotifications());
+}
 
 export function useRealtimeNotifications() {
+    const realtime = inject(realtimeKey);
+
+    if (!realtime) {
+        throw new Error('Real-time updates require the application shell.');
+    }
+
+    return realtime;
+}
+
+function createRealtimeNotifications() {
     const page = usePage();
-    const connectionStatus = shallowRef<ConnectionStatusValue>('disconnected');
+    const userId = computed(
+        () => (page.props.auth as Auth | undefined)?.user?.id,
+    );
     const notifications = shallowRef<RealtimeNotificationItem[]>([]);
     const unreadCount = shallowRef(0);
     const isSyncing = shallowRef(false);
-
-    let isDisposed = false;
-    let unsubscribeConnectionStatus: (() => void) | null = null;
-    let connectGraceTimer: number | null = null;
-    let fallbackTimer: number | null = null;
-    let notificationsReloadTimer: number | null = null;
-    let pageReloadTimer: number | null = null;
-    const cleanups: Array<() => void> = [];
-
-    const auth = computed<Auth | undefined>(
-        () => page.props.auth as Auth | undefined,
+    const connectionStatus = shallowRef<
+        'connected' | 'connecting' | 'reconnecting' | 'disconnected' | 'offline'
+    >('disconnected');
+    const connectionLabel = computed(
+        () =>
+            ({
+                connected: 'Live updates',
+                connecting: 'Connecting…',
+                reconnecting: 'Reconnecting…',
+                disconnected: 'Updates delayed',
+                offline: 'Offline',
+            })[connectionStatus.value],
     );
-    const sharedNotifications = computed<SharedNotifications>(() => {
-        return (
-            (page.props.notifications as SharedNotifications | undefined) ??
-            defaultNotifications
-        );
-    });
-
     const hasUnread = computed(() => unreadCount.value > 0);
     const hasNotifications = computed(() => notifications.value.length > 0);
-    const connectionLabel = computed(() => {
-        switch (connectionStatus.value) {
-            case 'connected':
-                return 'Live';
-            case 'connecting':
-                return 'Connecting…';
-            case 'reconnecting':
-                return 'Reconnecting…';
-            case 'failed':
-                return 'Auto-refresh';
-            default:
-                return 'Auto-refresh';
-        }
-    });
+
+    const pending = new Set<string>();
+    let foregroundVisits = 0;
+    let refreshTimer: number | undefined;
+    let connectTimer: number | undefined;
+    let cancelRefresh: (() => void) | undefined;
+    let disconnectChannel: (() => void) | undefined;
+    let generation = 0;
+    let lastSync = Date.now();
 
     watch(
-        sharedNotifications,
+        () => page.props.notifications as SharedNotifications | undefined,
         (value) => {
-            notifications.value = value.items;
-            unreadCount.value = value.unreadCount;
+            notifications.value = value?.items ?? [];
+            unreadCount.value = value?.unreadCount ?? 0;
         },
         { immediate: true },
     );
 
-    if (isClient) {
-        watch(
-            connectionStatus,
-            (status) => {
-                if (status === 'connected') {
-                    clearConnectGraceTimer();
-                    stopFallbackPolling();
+    function invalidate(modules: string[]): void {
+        for (const module of modules) {
+            pending.add(module);
+        }
 
-                    return;
-                }
-
-                if (status === 'connecting') {
-                    armConnectGraceTimer();
-
-                    return;
-                }
-
-                clearConnectGraceTimer();
-                startFallbackPolling();
-            },
-            { immediate: true },
-        );
+        scheduleRefresh();
     }
 
-    function armConnectGraceTimer(): void {
-        if (!isClient || connectGraceTimer !== null) {
+    function scheduleRefresh(): void {
+        if (
+            refreshTimer !== undefined ||
+            isSyncing.value ||
+            foregroundVisits ||
+            !pending.size ||
+            document.hidden ||
+            !navigator.onLine ||
+            !userId.value
+        ) {
             return;
         }
 
-        // If Reverb isn't running or takes > 6s to connect, fall back cleanly to
-        // Auto-refresh while keeping the Echo connection listener active so it
-        // flips back to "Live" the moment the WebSocket server responds.
-        connectGraceTimer = window.setTimeout(() => {
-            connectGraceTimer = null;
-
-            if (connectionStatus.value === 'connecting') {
-                connectionStatus.value = 'disconnected';
-            }
-        }, initialConnectTimeoutMs);
-    }
-
-    function clearConnectGraceTimer(): void {
-        if (!isClient || connectGraceTimer === null) {
-            return;
-        }
-
-        window.clearTimeout(connectGraceTimer);
-        connectGraceTimer = null;
-    }
-
-    function queueNotificationsReload(): void {
-        if (notificationsReloadTimer !== null) {
-            window.clearTimeout(notificationsReloadTimer);
-        }
-
-        notificationsReloadTimer = window.setTimeout(() => {
-            reloadNotifications();
+        refreshTimer = window.setTimeout(() => {
+            refreshTimer = undefined;
+            refresh();
         }, 120);
     }
 
-    function queuePageReload(modules: string[]): void {
-        if (pageReloadTimer !== null) {
-            window.clearTimeout(pageReloadTimer);
-        }
-
-        pageReloadTimer = window.setTimeout(() => {
-            if (isAppNavigating()) {
-                return;
-            }
-
-            if (!shouldReloadCurrentPage(modules)) {
-                return;
-            }
-
-            router.reload();
-        }, 180);
-    }
-
-    function reloadNotifications(): void {
-        if (isSyncing.value || isAppNavigating()) {
+    function refresh(): void {
+        if (
+            isSyncing.value ||
+            foregroundVisits ||
+            document.hidden ||
+            !navigator.onLine ||
+            !userId.value
+        ) {
             return;
         }
 
-        isSyncing.value = true;
+        const modules = [...pending];
+        pending.clear();
+        const only = realtimeProps(page.component, modules);
 
+        if (modules.includes('*') || modules.includes('search')) {
+            window.dispatchEvent(new Event('app:refresh-search-results'));
+        }
+
+        if (
+            modules.includes('*') ||
+            modules.includes('products') ||
+            modules.includes('master-data')
+        ) {
+            window.dispatchEvent(new Event('app:refresh-product-options'));
+        }
+
+        if (!only.length) {
+            return;
+        }
+
+        const refreshGeneration = generation;
+        const refreshUrl = page.url;
+        isSyncing.value = true;
+        let interrupted = false;
         router.reload({
-            only: ['notifications'],
+            only,
+            preserveErrors: true,
+            showProgress: false,
+            headers: { [realtimeRefreshHeader]: '1' },
+            onCancelToken: (token) => {
+                cancelRefresh = token.cancel;
+            },
+            onCancel: () => {
+                interrupted = true;
+            },
+            onSuccess: () => {
+                lastSync = Date.now();
+            },
+            onNetworkError: () => {
+                connectionStatus.value = navigator.onLine
+                    ? 'disconnected'
+                    : 'offline';
+
+                return false;
+            },
+            onHttpException: ({ status }) => {
+                if (
+                    status === 401 ||
+                    status === 403 ||
+                    status === 404 ||
+                    status === 419
+                ) {
+                    void verifyAuthenticatedSession({ force: true });
+
+                    if (status === 403) {
+                        router.visit(dashboard().url, { replace: true });
+                    }
+
+                    if (status === 403 || status === 404) {
+                        connectionStatus.value = 'disconnected';
+                        toast.info(
+                            status === 404
+                                ? 'This record is no longer available.'
+                                : 'Your access to this page has changed.',
+                        );
+                    }
+                }
+
+                return false;
+            },
             onFinish: () => {
+                if (generation !== refreshGeneration) {
+                    return;
+                }
+
                 isSyncing.value = false;
+                cancelRefresh = undefined;
+
+                if (interrupted && page.url === refreshUrl) {
+                    modules.forEach((module) => pending.add(module));
+                }
+
+                scheduleRefresh();
             },
         });
     }
 
-    function startFallbackPolling(): void {
-        if (!isClient || fallbackTimer !== null) {
+    async function subscribe(id: number | undefined): Promise<void> {
+        const subscription = ++generation;
+        disconnectChannel?.();
+        disconnectChannel = undefined;
+        cancelRefresh?.();
+        cancelRefresh = undefined;
+        isSyncing.value = false;
+        pending.clear();
+        window.clearTimeout(connectTimer);
+        connectionStatus.value = navigator.onLine ? 'connecting' : 'offline';
+
+        if (!id) {
             return;
         }
 
-        fallbackTimer = window.setInterval(() => {
-            if (document.visibilityState !== 'visible') {
+        connectTimer = window.setTimeout(() => {
+            if (connectionStatus.value === 'connecting') {
+                connectionStatus.value = 'disconnected';
+            }
+        }, 6000);
+
+        try {
+            const mod = await ensureEchoConfigured();
+
+            if (subscription !== generation) {
                 return;
             }
 
-            reloadNotifications();
-        }, fallbackPollInterval);
-    }
+            if (!mod) {
+                connectionStatus.value = 'disconnected';
 
-    function stopFallbackPolling(): void {
-        if (!isClient || fallbackTimer === null) {
-            return;
-        }
+                return;
+            }
 
-        window.clearInterval(fallbackTimer);
-        fallbackTimer = null;
-    }
+            const instance = mod.echo<'reverb'>();
+            const name = `App.Models.User.${id}`;
+            const channel = instance.private(name);
+            const recentNotifications = new Set<string>();
+            const unsubscribe = instance.connector.onConnectionChange(
+                (status) => {
+                    if (subscription !== generation || status === 'connected') {
+                        return;
+                    }
 
-    function normalizeRole(role: string): string {
-        return role.trim().toLowerCase().replace(/\s+/g, '-');
-    }
+                    connectionStatus.value = !navigator.onLine
+                        ? 'offline'
+                        : status === 'connecting' || status === 'reconnecting'
+                          ? 'reconnecting'
+                          : 'disconnected';
+                },
+            );
+            disconnectChannel = () => {
+                unsubscribe();
+                instance.leave(name);
+            };
 
-    function currentModule(): string | null {
-        const currentUrl = page.url.split('?')[0];
+            channel
+                .subscribed(() => {
+                    if (subscription === generation) {
+                        window.clearTimeout(connectTimer);
+                        connectionStatus.value = 'connected';
+                        invalidate(['*']);
+                    }
+                })
+                .error(() => {
+                    if (subscription === generation) {
+                        connectionStatus.value = 'disconnected';
+                        void verifyAuthenticatedSession({ force: true });
+                    }
+                });
+            channel.listen(
+                '.inventory.updated',
+                ({ modules }: { modules?: string[] }) => {
+                    if (subscription === generation) {
+                        invalidate(modules ?? []);
+                    }
+                },
+            );
+            channel.notification(
+                (notification: Partial<RealtimeNotificationItem>) => {
+                    if (subscription !== generation) {
+                        return;
+                    }
 
-        if (currentUrl === '/dashboard') {
-            return 'dashboard';
-        }
+                    if (
+                        !notification.id ||
+                        !recentNotifications.has(notification.id)
+                    ) {
+                        if (notification.id) {
+                            if (recentNotifications.size >= 100) {
+                                recentNotifications.delete(
+                                    recentNotifications.values().next().value!,
+                                );
+                            }
 
-        if (currentUrl.startsWith('/inventory/products')) {
-            return 'products';
-        }
+                            recentNotifications.add(notification.id);
+                        }
 
-        if (currentUrl.startsWith('/inventory/assets')) {
-            return 'assets';
-        }
+                        toast[notification.severity ?? 'info'](
+                            notification.title ?? 'New notification',
+                            {
+                                description: notification.message,
+                            },
+                        );
+                    }
 
-        if (currentUrl.startsWith('/inventory/purchase-orders')) {
-            return 'purchase-orders';
-        }
-
-        if (currentUrl.startsWith('/inventory/counts')) {
-            return 'counts';
-        }
-
-        if (currentUrl.startsWith('/inventory/forecasting')) {
-            return 'forecasting';
-        }
-
-        if (currentUrl.startsWith('/inventory/suppliers')) {
-            return 'suppliers';
-        }
-
-        if (currentUrl.startsWith('/inventory/handover')) {
-            return 'handover';
-        }
-
-        if (currentUrl.startsWith('/inventory/bookings')) {
-            return 'bookings';
-        }
-
-        if (currentUrl.startsWith('/inventory/requisitions')) {
-            return 'requisitions';
-        }
-
-        if (currentUrl.startsWith('/inventory/receiving')) {
-            return 'receiving';
-        }
-
-        if (currentUrl.startsWith('/inventory/movements')) {
-            return 'movements';
-        }
-
-        if (currentUrl.startsWith('/inventory/audit-logs')) {
-            return 'audit-logs';
-        }
-
-        if (currentUrl.startsWith('/inventory/trash')) {
-            return 'trash';
-        }
-
-        if (currentUrl.startsWith('/notifications')) {
-            return 'notifications';
-        }
-
-        if (currentUrl.startsWith('/admin/alerts')) {
-            return 'admin-alerts';
-        }
-
-        if (currentUrl.startsWith('/admin/operations')) {
-            return 'admin-operations';
-        }
-
-        if (currentUrl.startsWith('/admin/users')) {
-            return 'admin-users';
-        }
-
-        if (currentUrl.startsWith('/admin/categories')) {
-            return 'admin-categories';
-        }
-
-        if (currentUrl.startsWith('/admin/departments')) {
-            return 'admin-departments';
-        }
-
-        if (currentUrl.startsWith('/admin/origins')) {
-            return 'admin-origins';
-        }
-
-        if (currentUrl.startsWith('/admin/positions')) {
-            return 'admin-positions';
-        }
-
-        if (currentUrl.startsWith('/admin/locations')) {
-            return 'admin-locations';
-        }
-
-        if (currentUrl.startsWith('/settings')) {
-            return 'settings';
-        }
-
-        return null;
-    }
-
-    function modulesForNotification(
-        notification: BroadcastNotificationPayload,
-    ): string[] {
-        switch (notification.category) {
-            case 'booking':
-                return ['dashboard', 'bookings', 'notifications'];
-            case 'requisition':
-                return ['dashboard', 'requisitions', 'notifications'];
-            case 'inventory':
-                return [
-                    'dashboard',
-                    'products',
-                    'receiving',
-                    'movements',
-                    'assets',
-                    'counts',
-                    'purchase-orders',
-                    'forecasting',
-                    'admin-alerts',
-                    'notifications',
-                ];
-            case 'handover':
-                return ['dashboard', 'handover', 'assets', 'notifications'];
-            case 'procurement':
-                return [
-                    'dashboard',
-                    'purchase-orders',
-                    'receiving',
-                    'products',
-                    'forecasting',
-                    'suppliers',
-                    'notifications',
-                ];
-            case 'reports':
-                return ['dashboard', 'reports', 'forecasting', 'notifications'];
-            default:
-                return ['notifications'];
+                    invalidate(['notifications']);
+                },
+            );
+        } catch {
+            if (subscription === generation) {
+                connectionStatus.value = 'disconnected';
+            }
         }
     }
 
-    function shouldReloadCurrentPage(modules: string[]): boolean {
-        const module = currentModule();
-
-        if (module === null) {
-            return false;
+    function recover(): void {
+        if (!document.hidden && navigator.onLine && userId.value) {
+            void verifyAuthenticatedSession().then((valid) => {
+                if (valid && userId.value) {
+                    invalidate(['*']);
+                }
+            });
         }
-
-        return modules.includes(module);
     }
 
-    function showToast(notification: BroadcastNotificationPayload): void {
-        const title = notification.title ?? 'New notification';
-        const message = notification.message ?? '';
-        const severity = notification.severity ?? 'info';
+    function markOffline(): void {
+        connectionStatus.value = 'offline';
+    }
 
-        toast[severity](title, {
-            description: message,
+    const cleanups: Array<() => void> = [];
+    onMounted(() => {
+        cleanups.push(
+            router.on('start', ({ detail: { visit } }) => {
+                if (!visit.headers[realtimeRefreshHeader] && !visit.prefetch) {
+                    foregroundVisits++;
+                    cancelRefresh?.();
+                }
+            }),
+            router.on('finish', ({ detail: { visit } }) => {
+                if (!visit.headers[realtimeRefreshHeader] && !visit.prefetch) {
+                    foregroundVisits = Math.max(0, foregroundVisits - 1);
+                }
+
+                scheduleRefresh();
+            }),
+            watch(userId, (id) => void subscribe(id), { immediate: true }),
+        );
+
+        const timer = window.setInterval(() => {
+            const delay =
+                connectionStatus.value === 'connected'
+                    ? reconciliationInterval
+                    : fallbackInterval;
+
+            if (Date.now() - lastSync >= delay) {
+                recover();
+            }
+        }, fallbackInterval);
+        window.addEventListener('offline', markOffline);
+        const reconnect = () => {
+            void subscribe(userId.value);
+            recover();
+        };
+        window.addEventListener('online', reconnect);
+        document.addEventListener('visibilitychange', recover);
+        cleanups.push(() => {
+            window.clearInterval(timer);
+            window.removeEventListener('offline', markOffline);
+            window.removeEventListener('online', reconnect);
+            document.removeEventListener('visibilitychange', recover);
         });
-    }
+    });
+    onUnmounted(() => {
+        generation++;
+        cancelRefresh?.();
+        disconnectChannel?.();
+        window.clearTimeout(refreshTimer);
+        window.clearTimeout(connectTimer);
+        cleanups.forEach((cleanup) => cleanup());
+    });
 
     function markReadLocally(notificationId: string): void {
         notifications.value = notifications.value.map((notification) => {
@@ -425,7 +443,7 @@ export function useRealtimeNotifications() {
                 only: ['notifications'],
                 preserveScroll: true,
                 preserveState: true,
-                onError: () => queueNotificationsReload(),
+                onError: () => invalidate(['notifications']),
                 onSuccess: visit,
             },
         );
@@ -445,182 +463,10 @@ export function useRealtimeNotifications() {
                 only: ['notifications'],
                 preserveScroll: true,
                 preserveState: true,
-                onError: () => queueNotificationsReload(),
+                onError: () => invalidate(['notifications']),
             },
         );
     }
-
-    function unregisterRealtimeChannels(): void {
-        while (cleanups.length > 0) {
-            cleanups.pop()?.();
-        }
-    }
-
-    function mapEchoStatus(rawStatus: string): ConnectionStatusValue {
-        switch (rawStatus) {
-            case 'connected':
-                return 'connected';
-            case 'connecting':
-                return 'connecting';
-            case 'reconnecting':
-                return 'reconnecting';
-            case 'failed':
-                return 'failed';
-            default:
-                return 'disconnected';
-        }
-    }
-
-    function registerRealtimeChannels(): void {
-        unregisterRealtimeChannels();
-
-        const user = auth.value?.user;
-
-        if (!user) {
-            notifications.value = [];
-            unreadCount.value = 0;
-
-            return;
-        }
-
-        if (!hasReverbConfig) {
-            connectionStatus.value = 'disconnected';
-
-            return;
-        }
-
-        void ensureEchoConfigured()
-            .then((mod) => {
-                if (isDisposed || !mod || !mod.echoIsConfigured()) {
-                    return;
-                }
-
-                if (auth.value?.user?.id !== user.id) {
-                    return;
-                }
-
-                const instance = mod.echo<'reverb'>();
-
-                // Subscribe directly to Echo's connector lifecycle instead of calling
-                // useConnectionStatus() after an async await (which misses Vue onMounted).
-                if (!unsubscribeConnectionStatus) {
-                    connectionStatus.value = mapEchoStatus(
-                        instance.connectionStatus(),
-                    );
-                    unsubscribeConnectionStatus =
-                        instance.connector.onConnectionChange((nextStatus) => {
-                            if (isDisposed) {
-                                return;
-                            }
-
-                            connectionStatus.value = mapEchoStatus(nextStatus);
-                        });
-                } else {
-                    connectionStatus.value = mapEchoStatus(
-                        instance.connectionStatus(),
-                    );
-                }
-
-                const userChannelName = `App.Models.User.${user.id}`;
-                const userChannel = instance.private(userChannelName);
-
-                const onNotification = (
-                    payload: BroadcastNotificationPayload,
-                ) => {
-                    showToast(payload);
-                    queueNotificationsReload();
-
-                    if (
-                        shouldReloadCurrentPage(modulesForNotification(payload))
-                    ) {
-                        queuePageReload(modulesForNotification(payload));
-                    }
-                };
-
-                userChannel.notification(onNotification);
-                cleanups.push(() => {
-                    userChannel.stopListeningForNotification(onNotification);
-                    instance.leaveChannel(`private-${userChannelName}`);
-                });
-
-                for (const role of auth.value?.roles ?? []) {
-                    const channelName = `inventory.role.${normalizeRole(role)}`;
-                    const channel = instance.private(channelName);
-                    const onRoleUpdate = (
-                        payload: InventoryRealtimePayload,
-                    ) => {
-                        queueNotificationsReload();
-
-                        if (shouldReloadCurrentPage(payload.modules ?? [])) {
-                            queuePageReload(payload.modules ?? []);
-                        }
-                    };
-
-                    channel.listen('.inventory.updated', onRoleUpdate);
-                    cleanups.push(() => {
-                        channel.stopListening(
-                            '.inventory.updated',
-                            onRoleUpdate,
-                        );
-                        instance.leaveChannel(`private-${channelName}`);
-                    });
-                }
-            })
-            .catch(() => {
-                if (!isDisposed) {
-                    connectionStatus.value = 'disconnected';
-                }
-            });
-    }
-
-    watch(
-        () =>
-            [
-                auth.value?.user?.id ?? null,
-                (auth.value?.roles ?? []).join(','),
-            ] as const,
-        ([nextUserId, nextRoles], [prevUserId, prevRoles]) => {
-            if (
-                !isClient ||
-                (nextUserId === prevUserId && nextRoles === prevRoles)
-            ) {
-                return;
-            }
-
-            registerRealtimeChannels();
-        },
-    );
-
-    onMounted(() => {
-        if (!isClient) {
-            return;
-        }
-
-        registerRealtimeChannels();
-    });
-
-    onUnmounted(() => {
-        isDisposed = true;
-
-        if (!isClient) {
-            return;
-        }
-
-        clearConnectGraceTimer();
-        stopFallbackPolling();
-        unsubscribeConnectionStatus?.();
-        unsubscribeConnectionStatus = null;
-
-        if (notificationsReloadTimer !== null) {
-            window.clearTimeout(notificationsReloadTimer);
-        }
-
-        if (pageReloadTimer !== null) {
-            window.clearTimeout(pageReloadTimer);
-        }
-
-        unregisterRealtimeChannels();
-    });
 
     return {
         connectionLabel,

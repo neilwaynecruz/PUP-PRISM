@@ -17,7 +17,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useRealtimeNotifications } from '@/composables/useRealtimeNotifications';
+import {
+    realtimeRefreshHeader,
+    useRealtimeNotifications,
+} from '@/composables/useRealtimeNotifications';
 import { index as notificationsIndex } from '@/routes/notifications';
 
 const {
@@ -79,12 +82,16 @@ watch(open, (isOpen) => {
 });
 
 onMounted(() => {
-    const removeBefore = router.on('before', () => {
-        open.value = false;
+    const removeBefore = router.on('before', ({ detail: { visit } }) => {
+        if (!visit.headers[realtimeRefreshHeader]) {
+            open.value = false;
+        }
     });
     const removeNavigate = router.on('navigate', () => {
-        open.value = false;
-        releaseStaleBodyPointerLock();
+        if (!isSyncing.value) {
+            open.value = false;
+            releaseStaleBodyPointerLock();
+        }
     });
 
     removeRouterListeners = () => {
@@ -122,13 +129,15 @@ const connectionTone = computed(() => {
 const connectionHint = computed(() => {
     switch (connectionStatus.value) {
         case 'connected':
-            return 'New notifications appear right away.';
+            return 'Changes appear automatically when this device is connected.';
         case 'connecting':
             return 'Connecting to live updates.';
         case 'reconnecting':
             return 'Reconnecting to live updates. Auto-refresh is active in the meantime.';
+        case 'offline':
+            return 'Updates will resume when this device reconnects.';
         default:
-            return 'Notifications refresh automatically every minute.';
+            return 'PRISM checks for updates while this page is open.';
     }
 });
 

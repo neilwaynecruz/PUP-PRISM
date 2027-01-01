@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Services\DashboardStatsCache;
 use App\Services\Forecasting\Data\ForecastResult;
 use App\Services\Forecasting\DemandForecaster;
+use App\Services\InventoryRealtimeService;
 use App\Services\NotificationService;
 use App\Services\Optimization\InventoryOptimizationCache;
 use App\Support\SchedulerHeartbeat;
@@ -46,6 +47,7 @@ class GenerateDemandForecasts extends Command
         $this->components->info(sprintf('Generated %d demand forecast snapshot(s).', count($results)));
 
         SchedulerHeartbeat::record(SchedulerHeartbeat::COMMAND_GENERATE_DEMAND_FORECASTS);
+        app(InventoryRealtimeService::class)->invalidate(['forecasting', 'admin-alerts', 'dashboard'], ['admin', 'supply-head']);
 
         return self::SUCCESS;
     }

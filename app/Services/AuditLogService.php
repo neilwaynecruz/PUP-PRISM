@@ -31,6 +31,8 @@ class AuditLogService
             'ip_address' => Request::ip(),
             'user_agent' => Request::userAgent(),
         ]);
+
+        app(InventoryRealtimeService::class)->auditedChanges([$model]);
     }
 
     public static function logCreated(Model $model, ?string $description = null): void
@@ -149,6 +151,11 @@ class AuditLogService
         foreach (array_chunk($rows, 100) as $chunk) {
             AuditLog::query()->insert($chunk);
         }
+
+        app(InventoryRealtimeService::class)->auditedChanges(array_map(
+            static fn (array $entry): ?Model => $entry['model'] ?? null,
+            $entries,
+        ));
     }
 
     private static function defaultDescription(string $action, Model $model): string

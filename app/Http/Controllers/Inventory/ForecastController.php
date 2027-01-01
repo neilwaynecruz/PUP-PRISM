@@ -13,6 +13,7 @@ use App\Services\DashboardStatsService;
 use App\Services\Forecasting\DemandForecaster;
 use App\Services\Forecasting\ForecastBacktester;
 use App\Services\Forecasting\ForecastPresenter;
+use App\Services\InventoryRealtimeService;
 use App\Services\Optimization\InventoryOptimizationCache;
 use App\Services\Optimization\InventoryOptimizationService;
 use Carbon\CarbonImmutable;
@@ -182,6 +183,7 @@ class ForecastController extends Controller
             ],
         );
 
+        app(InventoryRealtimeService::class)->invalidate(['forecasting'], ['admin', 'supply-head']);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Forecast settings updated.')]);
 
         return to_route('inventory.forecasting.show', $product);

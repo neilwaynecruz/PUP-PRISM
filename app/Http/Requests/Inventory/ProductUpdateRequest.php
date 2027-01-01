@@ -48,6 +48,7 @@ class ProductUpdateRequest extends FormRequest
         $product = $this->targetProduct();
 
         return [
+            'edit_version' => ['required', 'string', 'size:64'],
             'sku' => ['required', 'string', 'max:64', Rule::unique('products', 'sku')->ignore($product->id)],
             'name' => ['required', 'string', 'max:255'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],

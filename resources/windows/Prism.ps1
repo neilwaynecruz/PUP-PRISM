@@ -3,11 +3,13 @@
 param(
     [ValidateSet('Configure', 'Check', 'Prepare', 'Start', 'Run', 'Stop', 'InstallStartup', 'RemoveStartup')]
     [string] $Action = 'Start',
-    [ValidateSet('Web', 'Queue', 'Scheduler')]
+    [ValidateSet('Web', 'Queue', 'Scheduler', 'Reverb')]
     [string] $Component = 'Web',
     [string] $PhpPath,
     [ValidateRange(1024, 65535)]
     [int] $Port = 8000,
+    [ValidateRange(0, 65535)]
+    [int] $ReverbPort = 0,
     [switch] $NoBrowser,
     [switch] $ResumeAtLogon
 )
@@ -87,16 +89,19 @@ function Run-Component($Settings) {
         if (Test-Path -LiteralPath $stopFile) { return }
         $process = Get-Process -Id $PID
         @{pid=$PID; started=$process.StartTime.ToUniversalTime().Ticks} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $runtimePath "$Component.json")
+        if ($Component -eq 'Reverb' -and [int]$Settings.reverbPort -lt 1024) { throw 'Reverb is disabled for this installation.' }
         $arguments = switch ($Component) {
             'Web' { @('artisan', 'serve', '--host=127.0.0.1', "--port=$($Settings.port)", '--tries=1', '--no-reload', '--no-interaction') }
             'Queue' { @('artisan', 'queue:listen', '--queue=security,mail,reports,default,notifications,broadcast', '--sleep=3', '--tries=3', '--timeout=180', '--no-interaction') }
             'Scheduler' { @('artisan', 'schedule:work', '--no-interaction') }
+            'Reverb' { @('artisan', 'reverb:start', '--host=127.0.0.1', "--port=$($Settings.reverbPort)", '--no-interaction') }
         }
         $failures = 0
         while (!(Test-Path -LiteralPath $stopFile)) {
-            if ($Component -eq 'Web') {
+            if ($Component -in @('Web', 'Reverb')) {
+                $componentPort = if ($Component -eq 'Web') { [int]$Settings.port } else { [int]$Settings.reverbPort }
                 $listener = [Net.Sockets.TcpClient]::new()
-                try { $listener.Connect('127.0.0.1', [int]$Settings.port); throw 'Port is already in use. Stop the other server; PRISM will not take over an unknown process.' }
+                try { $listener.Connect('127.0.0.1', $componentPort); throw 'Port is already in use. Stop the other server; PRISM will not take over an unknown process.' }
                 catch [Net.Sockets.SocketException] { }
                 finally { $listener.Dispose() }
             }
@@ -128,17 +133,20 @@ try {
     if (!$IsWindows) { throw 'This package supports Windows with PowerShell 7.2 or newer.' }
     if ($Action -eq 'Configure') {
         if ($roles | Where-Object { Test-Runner $_ }) { throw 'Stop this installation before reconfiguring it.' }
+        if (Test-Runner 'Reverb') { throw 'Stop Reverb before reconfiguring this installation.' }
+        if ($ReverbPort -ne 0 -and ($ReverbPort -lt 1024 -or $ReverbPort -eq $Port)) { throw 'Choose a separate Reverb port between 1024 and 65535.' }
         if (!$PhpPath) { $PhpPath = (Get-Command php -CommandType Application).Source }
         $PhpPath = (Resolve-Path -LiteralPath $PhpPath).Path
         if ([IO.Path]::GetFileName($PhpPath) -ne 'php.exe') { throw 'Select the PHP CLI executable (php.exe).' }
         $versionId = & $PhpPath -r 'echo PHP_VERSION_ID;'
         if ($LASTEXITCODE -ne 0 -or [int]$versionId -lt 80400) { throw 'PHP 8.4 or newer is required.' }
         Initialize-PrivateDirectory
-        @{php=$PhpPath; port=$Port} | ConvertTo-Json | Set-Content -LiteralPath $configPath
+        @{php=$PhpPath; port=$Port; reverbPort=$ReverbPort} | ConvertTo-Json | Set-Content -LiteralPath $configPath
         Write-Host 'Local paths saved. No .env, key, database, network, task, or service was changed. Run Check next.'
         exit 0
     }
     $settings = Read-Settings
+    if ([int]$settings.reverbPort -ge 1024 -or $Action -in @('Stop', 'RemoveStartup')) { $roles += 'Reverb' }
     if ($Action -eq 'Prepare') {
         if ($roles | Where-Object { Test-Runner $_ }) { throw 'Stop this installation before preparing caches.' }
         Assert-Ready $settings
@@ -176,6 +184,12 @@ try {
             try {
                 $response = Invoke-WebRequest "http://127.0.0.1:$($settings.port)/up" -NoProxy -TimeoutSec 2
                 $ready = $response.StatusCode -eq 200 -and $response.Content -match 'Application up' -and !($roles | Where-Object { !(Test-Runner $_) })
+                if ($ready -and [int]$settings.reverbPort -ge 1024) {
+                    $reverbProbe = [Net.Sockets.TcpClient]::new()
+                    try { $reverbProbe.Connect('127.0.0.1', [int]$settings.reverbPort) }
+                    catch [Net.Sockets.SocketException] { $ready = $false }
+                    finally { $reverbProbe.Dispose() }
+                }
             } catch { }
             if (!$ready) { Start-Sleep -Milliseconds 500 }
         } while (!$ready -and [DateTime]::UtcNow -lt $deadline)

@@ -35,7 +35,7 @@ const props = defineProps<{
         date_from: string;
         date_to: string;
     };
-    notifications: {
+    notificationPage: {
         data: NotificationRow[];
         links: PaginationLink[];
     };
@@ -59,7 +59,7 @@ const markingAllRead = ref(false);
 const optimisticState = useOptimisticState();
 
 watch(
-    () => props.notifications.data,
+    () => props.notificationPage.data,
     (rows) => {
         optimisticState.initialize(rows);
     },
@@ -403,7 +403,7 @@ function severityToneClass(severity: string): string {
         </div>
 
         <AdminPagination
-            :links="notifications.links"
+            :links="notificationPage.links"
             label="Notification pages"
         />
     </div>

@@ -30,6 +30,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -372,6 +373,7 @@ class ProductController extends Controller
         }
 
         return Inertia::render('inventory/products/Edit', [
+            'productVersion' => $product->editVersion(),
             'product' => (new ProductResource($product))->resolve(),
             'categories' => $this->categoryOptions($product->category_id),
             'origins' => $this->originOptions($product->origin_id),
@@ -387,10 +389,20 @@ class ProductController extends Controller
     {
         $this->authorize('update', $product);
 
-        $oldValues = $product->toArray();
-        $product->update($request->validated());
+        DB::transaction(function () use ($request, $product): void {
+            $lockedProduct = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $this->authorize('update', $lockedProduct);
 
-        AuditLogService::logUpdated($product, $oldValues);
+            if ($request->validated('edit_version') !== $lockedProduct->editVersion()) {
+                throw ValidationException::withMessages([
+                    'edit_version' => __('This product changed in another session. Review the latest record before saving again.'),
+                ]);
+            }
+
+            $oldValues = $lockedProduct->toArray();
+            $lockedProduct->update($request->safe()->except('edit_version'));
+            AuditLogService::logUpdated($lockedProduct, $oldValues);
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Product updated.')]);
 

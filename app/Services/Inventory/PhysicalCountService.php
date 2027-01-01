@@ -157,8 +157,9 @@ class PhysicalCountService
         InventoryCountLine $line,
         int $countedQuantity,
         ?string $notes,
+        ?string $observationVersion = null,
     ): InventoryCountLine {
-        return DB::transaction(function () use ($user, $session, $line, $countedQuantity, $notes): InventoryCountLine {
+        return DB::transaction(function () use ($user, $session, $line, $countedQuantity, $notes, $observationVersion): InventoryCountLine {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             $line = InventoryCountLine::query()
                 ->whereKey($line->id)
@@ -168,6 +169,10 @@ class PhysicalCountService
 
             if (! in_array($session->status, [InventoryCountStatus::Draft, InventoryCountStatus::InProgress], true)) {
                 throw new \RuntimeException('You can only enter quantities while the count is a draft or in progress.');
+            }
+
+            if ($observationVersion !== null && $observationVersion !== $line->observationVersion()) {
+                throw new \RuntimeException('This count line was changed in another session. Review the saved count before trying again.');
             }
 
             $lot = null;
@@ -267,8 +272,9 @@ class PhysicalCountService
         InventoryCountLine $line,
         InventoryCountReviewStatus $status,
         ?string $notes,
+        ?string $observationVersion = null,
     ): InventoryCountLine {
-        return DB::transaction(function () use ($reviewer, $session, $line, $status, $notes): InventoryCountLine {
+        return DB::transaction(function () use ($reviewer, $session, $line, $status, $notes, $observationVersion): InventoryCountLine {
             $session = InventoryCountSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
             $line = InventoryCountLine::query()
                 ->whereKey($line->id)
@@ -278,6 +284,10 @@ class PhysicalCountService
 
             if ($session->status !== InventoryCountStatus::Submitted) {
                 throw new \RuntimeException('You can only review items after the count is submitted.');
+            }
+
+            if ($observationVersion !== null && $observationVersion !== $line->observationVersion()) {
+                throw new \RuntimeException('This count line was changed in another session. Load the saved observation before reviewing it.');
             }
 
             if ($line->counted_by === $reviewer->id) {

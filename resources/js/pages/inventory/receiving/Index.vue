@@ -24,7 +24,6 @@ import {
     ref,
     watch,
 } from 'vue';
-import PurchaseOrderController from '@/actions/App/Http/Controllers/Inventory/PurchaseOrderController';
 import ReceivingController from '@/actions/App/Http/Controllers/Inventory/ReceivingController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -44,6 +43,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { manilaCalendarDate } from '@/lib/dateFormatting';
 import { statusLabel } from '@/lib/statusLabels';
+import PurchaseOrderController from '@/actions/App/Http/Controllers/Inventory/PurchaseOrderController';
 
 type CatalogProductOption = {
     id: number;
@@ -679,14 +679,16 @@ const selectedPoId = ref<string>(
           : '',
 );
 
-const selectedPo = computed<ReceivablePurchaseOrder | null>(() => {
-    const id = Number(selectedPoId.value || 0);
-
-    if (!id) {
-        return null;
-    }
-
-    return props.purchaseOrders.find((po) => po.id === id) ?? null;
+const receivablePo = computed(() =>
+    props.purchaseOrders.find((po) => po.id === Number(selectedPoId.value)),
+);
+const selectedPo = computed<ReceivablePurchaseOrder | null>((previous) => {
+    return (
+        receivablePo.value ??
+        (previous && String(previous.id) === selectedPoId.value
+            ? previous
+            : null)
+    );
 });
 
 type PoReceiveLineState = {
@@ -738,13 +740,22 @@ function syncPoReceiveLines(po: ReceivablePurchaseOrder | null): void {
 }
 
 watch(
-    () => selectedPo.value?.id,
+    selectedPoId,
     () => {
         lastReceipt = '';
         syncPoReceiveLines(selectedPo.value);
     },
     { immediate: true },
 );
+
+watch(receivablePo, (order) => {
+    for (const draft of poReceiveForm.lines) {
+        draft.qty_remaining =
+            order?.lines.find(
+                (line) => line.id === draft.purchase_order_line_id,
+            )?.qty_remaining ?? 0;
+    }
+});
 
 const filteredPoLineIndices = computed<number[]>(() => {
     if (!selectedPo.value) {
@@ -948,11 +959,32 @@ function handlePoProductMatch(rawQuery: string): void {
 }
 
 function submitPoReceipt(): void {
-    if (!selectedPo.value || poReceiveForm.processing) {
+    const order = receivablePo.value;
+
+    if (!order || poReceiveForm.processing) {
         return;
     }
 
     poReceiveForm.clearErrors();
+
+    for (const [index, draft] of poReceiveForm.lines.entries()) {
+        const quantity =
+            draft.product_type === 'asset'
+                ? parseTagCodes(draft.tag_codes_text).length
+                : Number(draft.qty_received || 0);
+        const remaining =
+            order.lines.find((line) => line.id === draft.purchase_order_line_id)
+                ?.qty_remaining ?? 0;
+
+        if (quantity > remaining) {
+            poReceiveForm.setError(
+                `lines.${index}.qty_received`,
+                `Enter ${remaining} or fewer. The remaining quantity changed.`,
+            );
+
+            return;
+        }
+    }
 
     const lines = poReceiveForm.lines
         .map((line) => {
@@ -961,10 +993,6 @@ function submitPoReceipt(): void {
                 line.product_type === 'asset'
                     ? tags.length
                     : Number(line.qty_received || 0);
-
-            if (line.qty_remaining <= 0) {
-                return null;
-            }
 
             if (line.product_type === 'asset' && tags.length === 0) {
                 return null;
@@ -1011,7 +1039,7 @@ function submitPoReceipt(): void {
     if (lastReceipt !== receipt) {
         poReceiveForm.idempotency_key =
             globalThis.crypto?.randomUUID?.() ??
-            `po-rcv-${selectedPo.value.id}-${Date.now()}`;
+            `po-rcv-${order.id}-${Date.now()}`;
         lastReceipt = receipt;
     }
 
@@ -1027,7 +1055,7 @@ function submitPoReceipt(): void {
             lines,
             idempotency_key: poReceiveForm.idempotency_key,
         }))
-        .post(PurchaseOrderController.receive(selectedPo.value.id).url, {
+        .post(PurchaseOrderController.receive(order.id).url, {
             preserveScroll: true,
             onError: (errors) => {
                 // Partial receipts omit untouched lines from the server payload.
@@ -1047,7 +1075,12 @@ function submitPoReceipt(): void {
             },
             onSuccess: () => {
                 lastReceipt = '';
-                syncPoReceiveLines(selectedPo.value);
+
+                if (receivablePo.value) {
+                    syncPoReceiveLines(receivablePo.value);
+                } else {
+                    selectedPoId.value = '';
+                }
             },
         });
 }
@@ -2416,7 +2449,7 @@ function submitPoReceipt(): void {
         <!-- ========================================================== -->
         <div v-else-if="mode === 'po'" class="grid min-w-0 grid-cols-1 gap-6">
             <div
-                v-if="purchaseOrders.length === 0"
+                v-if="purchaseOrders.length === 0 && !selectedPo"
                 class="prism-panel px-4 py-10 text-center sm:p-12"
             >
                 <div class="prism-icon-box mx-auto">
@@ -2539,6 +2572,13 @@ function submitPoReceipt(): void {
                                 class="prism-field truncate font-medium"
                             >
                                 <option
+                                    v-if="selectedPo && !receivablePo"
+                                    :value="String(selectedPo.id)"
+                                >
+                                    {{ selectedPo.po_number }} — no longer open
+                                    for receiving
+                                </option>
+                                <option
                                     v-for="po in purchaseOrders"
                                     :key="po.id"
                                     :value="String(po.id)"
@@ -2599,6 +2639,15 @@ function submitPoReceipt(): void {
                             </div>
                         </div>
                     </div>
+
+                    <p
+                        v-if="selectedPo && !receivablePo"
+                        role="status"
+                        class="mt-4 text-sm text-muted-foreground"
+                    >
+                        This order is no longer open for receiving. Your entries
+                        are still shown for review.
+                    </p>
 
                     <!-- Selected PO Summary & Search Bar -->
                     <div
@@ -3085,7 +3134,9 @@ function submitPoReceipt(): void {
 
                         <Button
                             type="submit"
-                            :disabled="poReceiveForm.processing"
+                            :disabled="
+                                poReceiveForm.processing || !receivablePo
+                            "
                             class="w-full sm:w-auto"
                         >
                             <PackageCheck aria-hidden="true" class="size-4" />

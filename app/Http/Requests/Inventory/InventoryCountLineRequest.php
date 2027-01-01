@@ -27,6 +27,7 @@ class InventoryCountLineRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'observation_version' => ['required', 'string', 'size:64'],
             'counted_qty' => ['required', 'integer', 'min:0'],
             'count_notes' => ['nullable', 'string', 'max:2000'],
         ];

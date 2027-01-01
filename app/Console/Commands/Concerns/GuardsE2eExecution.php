@@ -17,15 +17,17 @@ trait GuardsE2eExecution
 
         $connection = (string) config('database.default');
         $database = realpath((string) config("database.connections.{$connection}.database"));
-        $e2eDatabase = realpath(database_path('e2e.sqlite'));
+        $name = app()->environment('e2e') && env('PRISM_E2E_REALTIME') === '1' ? 'e2e-realtime.sqlite' : 'e2e.sqlite';
+        $e2eDatabase = realpath(database_path($name));
 
         if (
             $connection !== 'sqlite'
+            || filled(config("database.connections.{$connection}.url"))
             || $database === false
             || $e2eDatabase === false
             || $database !== $e2eDatabase
         ) {
-            $this->components->error('This E2E helper command requires the dedicated database/e2e.sqlite connection.');
+            $this->components->error("This E2E helper command requires the dedicated database/{$name} connection.");
 
             return false;
         }

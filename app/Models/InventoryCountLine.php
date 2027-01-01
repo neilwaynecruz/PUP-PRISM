@@ -78,4 +78,9 @@ class InventoryCountLine extends Model
     {
         return $this->belongsTo(StockMovement::class, 'adjustment_movement_id');
     }
+
+    public function observationVersion(): string
+    {
+        return hash('sha256', json_encode($this->getAttributes(), JSON_THROW_ON_ERROR));
+    }
 }

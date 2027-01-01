@@ -188,6 +188,29 @@ const auth = computed(() => page.props.auth as Auth);
 const isAdmin = computed(() => auth.value.roles.includes('Admin'));
 const pendingActions = ref<string[]>([]);
 const maintenanceDetails = reactive<Record<number, MaintenanceDetails>>({});
+const maintenanceBaselines = reactive<
+    Record<number, { status: string; details: string }>
+>({});
+
+function loadMaintenanceDetails(record: Maintenance): void {
+    const details: MaintenanceDetails = {
+        assigned_to: record.assignee?.id ? String(record.assignee.id) : '',
+        service_provider: record.service_provider ?? '',
+        scheduled_for: record.scheduled_for ?? '',
+        repair_cost: record.repair_cost ?? '',
+        findings: record.findings ?? '',
+        notes: '',
+    };
+    maintenanceDetails[record.id] = details;
+    maintenanceBaselines[record.id] = {
+        status: record.status,
+        details: JSON.stringify(details),
+    };
+}
+
+function maintenanceChanged(record: Maintenance): boolean {
+    return maintenanceBaselines[record.id]?.status !== record.status;
+}
 
 watch(
     () => props.asset.maintenances,
@@ -197,20 +220,18 @@ watch(
         for (const existingId of Object.keys(maintenanceDetails)) {
             if (!activeIds.has(Number(existingId))) {
                 delete maintenanceDetails[Number(existingId)];
+                delete maintenanceBaselines[Number(existingId)];
             }
         }
 
         for (const record of records) {
-            maintenanceDetails[record.id] = {
-                assigned_to: record.assignee?.id
-                    ? String(record.assignee.id)
-                    : '',
-                service_provider: record.service_provider ?? '',
-                scheduled_for: record.scheduled_for ?? '',
-                repair_cost: record.repair_cost ?? '',
-                findings: record.findings ?? '',
-                notes: '',
-            };
+            if (
+                !maintenanceBaselines[record.id] ||
+                maintenanceBaselines[record.id].details ===
+                    JSON.stringify(maintenanceDetails[record.id])
+            ) {
+                loadMaintenanceDetails(record);
+            }
         }
     },
     { immediate: true },
@@ -461,6 +482,10 @@ function transitionMaintenanceStatus(
     record: Maintenance,
     status: string,
 ): void {
+    if (maintenanceChanged(record)) {
+        return;
+    }
+
     const actionKey = `maintenance-${record.id}`;
 
     openAssetConfirmDialog({
@@ -475,9 +500,22 @@ function transitionMaintenanceStatus(
             pendingActions.value.push(actionKey);
             router.put(
                 transitionMaintenance(record.id).url,
-                { status, ...maintenanceDetails[record.id] },
+                {
+                    status,
+                    expected_status: record.status,
+                    ...maintenanceDetails[record.id],
+                },
                 {
                     preserveScroll: true,
+                    onSuccess: () => {
+                        const saved = props.asset.maintenances.find(
+                            (item) => item.id === record.id,
+                        );
+
+                        if (saved) {
+                            loadMaintenanceDetails(saved);
+                        }
+                    },
                     onFinish: () => {
                         pendingActions.value = pendingActions.value.filter(
                             (key) => key !== actionKey,
@@ -1059,9 +1097,12 @@ function removeAttachment(record: Attachment): void {
                     </p>
                     <details
                         v-if="
-                            ['reported', 'scheduled', 'in_progress'].includes(
-                                record.status,
-                            ) &&
+                            (maintenanceChanged(record) ||
+                                [
+                                    'reported',
+                                    'scheduled',
+                                    'in_progress',
+                                ].includes(record.status)) &&
                             (isAdmin ||
                                 auth.roles.includes('Property Custodian'))
                         "
@@ -1072,6 +1113,23 @@ function removeAttachment(record: Attachment): void {
                         >
                             Service details
                         </summary>
+                        <div
+                            v-if="maintenanceChanged(record)"
+                            role="status"
+                            class="flex flex-wrap items-center gap-2 p-3 text-sm"
+                        >
+                            Maintenance changed in another session. Review the
+                            saved details before updating the status. Your draft
+                            is still shown below.
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                @click="loadMaintenanceDetails(record)"
+                            >
+                                Load saved details
+                            </Button>
+                        </div>
                         <div
                             class="grid w-full min-w-0 grid-cols-1 gap-4 border-t border-border p-3 sm:grid-cols-2 sm:p-4"
                         >

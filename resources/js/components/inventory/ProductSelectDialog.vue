@@ -8,7 +8,7 @@ import {
     Search,
     X,
 } from 'lucide-vue-next';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -93,7 +93,8 @@ async function fetchProducts(append = false): Promise<void> {
     }
 
     activeRequest?.abort();
-    activeRequest = new AbortController();
+    const controller = new AbortController();
+    activeRequest = controller;
     errorMessage.value = '';
     isLoading.value = !append;
     isLoadingMore.value = append;
@@ -126,7 +127,7 @@ async function fetchProducts(append = false): Promise<void> {
                 Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
             },
-            signal: activeRequest.signal,
+            signal: controller.signal,
         });
 
         if (!response.ok) {
@@ -159,8 +160,10 @@ async function fetchProducts(append = false): Promise<void> {
 
         errorMessage.value = "We couldn't load products. Please try again.";
     } finally {
-        isLoading.value = false;
-        isLoadingMore.value = false;
+        if (activeRequest === controller) {
+            isLoading.value = false;
+            isLoadingMore.value = false;
+        }
     }
 }
 
@@ -239,7 +242,17 @@ function resetFilters(): void {
     selectedCategory.value = 'all';
 }
 
+function refreshProducts(): void {
+    if (props.open) {
+        void fetchProducts();
+    }
+}
+
+onMounted(() =>
+    window.addEventListener('app:refresh-product-options', refreshProducts),
+);
 onBeforeUnmount(() => {
+    window.removeEventListener('app:refresh-product-options', refreshProducts);
     clearTimeout(searchDebounceTimer);
     activeRequest?.abort();
 });

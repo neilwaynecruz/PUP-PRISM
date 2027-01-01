@@ -84,8 +84,31 @@ test('supply personnel cannot change maintenance status', function () {
     $maintenance = AssetMaintenance::factory()->create();
 
     $this->actingAs($supply)
-        ->put(route('inventory.maintenance.transition', $maintenance, absolute: false), ['status' => 'cancelled'])
+        ->put(route('inventory.maintenance.transition', $maintenance, absolute: false), [
+            'status' => 'cancelled',
+            'expected_status' => $maintenance->status->value,
+        ])
         ->assertForbidden();
+});
+
+test('a stale maintenance transition cannot overwrite newer service details', function () {
+    $custodian = User::factory()->create();
+    $custodian->assignRole('Property Custodian');
+    $maintenance = AssetMaintenance::factory()->create([
+        'status' => MaintenanceStatus::Scheduled,
+        'service_provider' => 'Campus services',
+    ]);
+
+    $this->actingAs($custodian)
+        ->put(route('inventory.maintenance.transition', $maintenance, absolute: false), [
+            'status' => 'in_progress',
+            'expected_status' => 'reported',
+            'service_provider' => 'Old draft',
+        ])
+        ->assertSessionHasErrors('status');
+
+    expect($maintenance->fresh()->status)->toBe(MaintenanceStatus::Scheduled)
+        ->and($maintenance->fresh()->service_provider)->toBe('Campus services');
 });
 
 test('an open maintenance report blocks incompatible new bookings', function () {

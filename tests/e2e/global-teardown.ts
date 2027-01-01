@@ -8,6 +8,7 @@ import {
 type ServerState = {
     pid: number;
     url: string;
+    realtimePids?: number[];
 };
 
 export default function globalTeardown(): void {
@@ -23,7 +24,15 @@ export default function globalTeardown(): void {
     ) as ServerState;
 
     try {
-        process.kill(state.pid);
+        for (const pid of [...(state.realtimePids ?? []), state.pid]) {
+            try {
+                process.kill(pid);
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+                    throw error;
+                }
+            }
+        }
     } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
 

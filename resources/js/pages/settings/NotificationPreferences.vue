@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { BellRing, MailCheck, MailX, RotateCcw } from 'lucide-vue-next';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import NotificationPreferenceController from '@/actions/App/Http/Controllers/Settings/NotificationPreferenceController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -55,6 +55,35 @@ defineOptions({
 const form = useForm({
     preferences: props.preferences.map((preference) => ({ ...preference })),
 });
+
+const preferencesChangedElsewhere = ref(false);
+
+function loadSavedPreferences(): void {
+    const preferences = props.preferences.map((preference) => ({
+        ...preference,
+    }));
+    form.defaults('preferences', preferences);
+    form.reset('preferences');
+    preferencesChangedElsewhere.value = false;
+}
+
+watch(
+    () => props.preferences,
+    (next, previous) => {
+        if (
+            JSON.stringify(next) === JSON.stringify(previous) ||
+            form.processing
+        ) {
+            return;
+        }
+
+        if (form.isDirty) {
+            preferencesChangedElsewhere.value = true;
+        } else {
+            loadSavedPreferences();
+        }
+    },
+);
 
 const testForm = useForm({});
 
@@ -150,8 +179,13 @@ function sendTestNotification(): void {
 }
 
 function submit(): void {
+    if (preferencesChangedElsewhere.value) {
+        return;
+    }
+
     form.put(NotificationPreferenceController.update().url, {
         preserveScroll: true,
+        onSuccess: loadSavedPreferences,
     });
 }
 </script>
@@ -238,6 +272,22 @@ function submit(): void {
             </div>
         </div>
 
+        <div
+            v-if="preferencesChangedElsewhere"
+            class="rounded-xl border border-border bg-muted p-4 text-sm"
+            role="status"
+        >
+            Preferences changed in another session. Loading the saved
+            preferences will replace your unsaved choices.
+            <Button
+                type="button"
+                variant="outline"
+                class="mt-2"
+                @click="loadSavedPreferences"
+            >
+                Load saved preferences
+            </Button>
+        </div>
         <form class="flex min-w-0 flex-col gap-6" @submit.prevent="submit">
             <div class="prism-panel overflow-hidden">
                 <div class="prism-table-scroll">
@@ -384,7 +434,10 @@ function submit(): void {
             />
 
             <div class="prism-actions">
-                <Button type="submit" :disabled="form.processing">
+                <Button
+                    type="submit"
+                    :disabled="form.processing || preferencesChangedElsewhere"
+                >
                     {{ form.processing ? 'Saving…' : 'Save changes' }}
                 </Button>
             </div>

@@ -8,6 +8,7 @@ use App\Models\Booking;
 use App\Models\Product;
 use App\Models\ProductStock;
 use App\Models\Requisition;
+use App\Services\InventoryRealtimeService;
 use App\Support\SchedulerHeartbeat;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
@@ -71,6 +72,9 @@ class CleanupTrash extends Command
         } else {
             $this->info("✓ Cleanup complete. Deleted {$total} item(s) in total");
             SchedulerHeartbeat::record(SchedulerHeartbeat::COMMAND_TRASH_CLEANUP);
+            if ($total > 0) {
+                app(InventoryRealtimeService::class)->invalidate(['trash', 'dashboard'], ['admin', 'supply-head', 'property-custodian']);
+            }
         }
 
         return self::SUCCESS;

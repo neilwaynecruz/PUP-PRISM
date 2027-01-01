@@ -159,4 +159,9 @@ class Product extends Model
     {
         return $this->belongsTo(User::class, 'deleted_by');
     }
+
+    public function editVersion(): string
+    {
+        return hash('sha256', json_encode(array_intersect_key($this->getAttributes(), array_flip($this->getFillable())), JSON_THROW_ON_ERROR));
+    }
 }

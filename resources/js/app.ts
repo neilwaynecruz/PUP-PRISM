@@ -4,13 +4,8 @@ import type { DefineComponent } from 'vue';
 import { initializeTheme } from '@/composables/useAppearance';
 import { initializeAppNavigation } from '@/composables/useAppNavigation';
 import { initializePwa } from '@/composables/usePwa';
-import { ensureEchoConfigured, hasReverbConfig } from '@/lib/echo';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { initializeSessionGuard } from '@/lib/sessionGuard';
-
-if (hasReverbConfig) {
-    void ensureEchoConfigured();
-}
 
 const appName = import.meta.env.VITE_APP_NAME || 'PRISM';
 

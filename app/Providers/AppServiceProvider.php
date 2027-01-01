@@ -19,6 +19,7 @@ use App\Observers\PurchaseOrderObserver;
 use App\Observers\RequisitionObserver;
 use App\Observers\StockMovementObserver;
 use App\Observers\UserObserver;
+use App\Services\InventoryRealtimeService;
 use App\Services\Operations\EmailDeliveryException;
 use App\Services\Operations\EmailDeliveryService;
 use App\Services\Operations\ReliableMailChannel;
@@ -69,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(NotificationSent::class, function (NotificationSent $event): void {
             if ($event->channel === 'database' && $event->notifiable instanceof User) {
                 HandleInertiaRequests::forgetNotificationCache((int) $event->notifiable->id);
+                app(InventoryRealtimeService::class)->invalidate(['notifications'], userIds: [(int) $event->notifiable->id]);
             }
         });
         Mail::extend('resend', function (array $config): ResendTransport {
@@ -92,6 +94,9 @@ class AppServiceProvider extends ServiceProvider
 
         if (app()->environment('e2e')) {
             Vite::useHotFile(storage_path('framework/vite.e2e.hot'));
+            if (env('PRISM_E2E_REALTIME') === '1') {
+                Vite::useBuildDirectory('build-realtime');
+            }
         }
 
         Booking::observe(BookingObserver::class);

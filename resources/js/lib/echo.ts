@@ -58,15 +58,25 @@ export function ensureEchoConfigured(): Promise<EchoModule | null> {
         .then((mod) => {
             if (!mod.echoIsConfigured()) {
                 const rawScheme = String(
-                    import.meta.env.VITE_REVERB_SCHEME ?? 'http',
+                    import.meta.env.VITE_REVERB_SCHEME ||
+                        window.location.protocol.slice(0, -1),
                 ).toLowerCase();
-                const forceTLS = rawScheme === 'https';
+                const forceTLS =
+                    rawScheme === 'https' ||
+                    window.location.protocol === 'https:';
                 const parsedPort = Number(
                     import.meta.env.VITE_REVERB_PORT || (forceTLS ? 443 : 8080),
                 );
+                const configuredHost = String(
+                    import.meta.env.VITE_REVERB_HOST ?? '',
+                ).trim();
+                const loopback = ['localhost', '127.0.0.1', '[::1]', '::1'];
                 const wsHost =
-                    String(import.meta.env.VITE_REVERB_HOST ?? '').trim() ||
-                    window.location.hostname;
+                    !configuredHost ||
+                    (loopback.includes(configuredHost) &&
+                        !loopback.includes(window.location.hostname))
+                        ? window.location.hostname
+                        : configuredHost;
 
                 mod.configureEcho({
                     broadcaster: 'reverb',

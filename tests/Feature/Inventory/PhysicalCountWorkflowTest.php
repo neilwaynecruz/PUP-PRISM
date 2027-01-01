@@ -250,3 +250,24 @@ test('a location-specific asset count rejects assets without that recorded locat
         'asset_ids' => [$asset->id],
     ]))->toThrow(RuntimeException::class, 'different location or has no location recorded');
 });
+
+test('a stale observation cannot replace another session’s saved count', function () {
+    $counter = phaseFourCounter();
+    $product = Product::factory()->consumable()->create();
+    ProductStock::factory()->create(['product_id' => $product->id, 'on_hand_qty' => 4]);
+    StockLot::factory()->create(['product_id' => $product->id, 'qty_received' => 4, 'qty_remaining' => 4]);
+    $session = phaseFourCountSession($counter, $product);
+    $line = $session->lines()->firstOrFail();
+    $oldVersion = $line->observationVersion();
+
+    app(PhysicalCountService::class)->recordLine($counter, $session, $line, 3, null, $oldVersion);
+
+    $this->actingAs($counter)
+        ->put(route('inventory.counts.lines.update', [$session, $line], absolute: false), [
+            'counted_qty' => 1,
+            'observation_version' => $oldVersion,
+        ])
+        ->assertSessionHasErrors('counted_qty');
+
+    expect($line->fresh()->counted_qty)->toBe(3);
+});

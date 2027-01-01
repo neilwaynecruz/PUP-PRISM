@@ -37,3 +37,6 @@ yarn-error.log
 
 /database/e2e.sqlite
 /tests/e2e/report
+
+/public/build-realtime
+/database/e2e-realtime.sqlite*

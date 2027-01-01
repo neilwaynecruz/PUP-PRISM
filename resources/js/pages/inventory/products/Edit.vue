@@ -61,6 +61,7 @@ type Product = {
 
 const props = defineProps<{
     product: Product;
+    productVersion: string;
     categories: Option[];
     origins: Option[];
     suppliers: Option[];
@@ -69,6 +70,15 @@ const props = defineProps<{
         delete: boolean;
     };
 }>();
+
+const editVersion = ref(props.productVersion);
+
+function reviewSavedProduct(): void {
+    router.visit(ProductController.edit(props.product.id).url, {
+        replace: true,
+        preserveScroll: true,
+    });
+}
 
 defineOptions({
     name: 'InventoryProductEditPage',
@@ -174,8 +184,27 @@ function confirmDelete(): void {
         <Form
             v-bind="ProductController.update.form(product.id)"
             class="flex w-full max-w-5xl min-w-0 flex-col gap-5 sm:gap-6"
+            @success="editVersion = productVersion"
             v-slot="{ errors, processing }"
         >
+            <input type="hidden" name="edit_version" :value="editVersion" />
+            <div
+                v-if="editVersion !== productVersion"
+                class="rounded-xl border border-border bg-muted p-4 text-sm"
+                role="status"
+            >
+                This product changed in another session. Loading the latest
+                record will replace the values in this form.
+                <Button
+                    type="button"
+                    variant="outline"
+                    class="mt-2"
+                    @click="reviewSavedProduct"
+                >
+                    Load latest product
+                </Button>
+            </div>
+
             <!-- Form Validation Summary Banner -->
             <div
                 v-if="Object.keys(errors).length > 0"

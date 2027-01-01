@@ -1,8 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
-import { e2eBaseUrl } from './tests/e2e/server-environment';
+import { e2eBaseUrl, e2eRealtime } from './tests/e2e/server-environment';
 
 export default defineConfig({
     testDir: './tests/e2e',
+    ...(e2eRealtime
+        ? { testMatch: '**/realtime.spec.ts' }
+        : { testIgnore: '**/realtime.spec.ts' }),
     globalSetup: './tests/e2e/global-setup.ts',
     globalTeardown: './tests/e2e/global-teardown.ts',
     fullyParallel: false,

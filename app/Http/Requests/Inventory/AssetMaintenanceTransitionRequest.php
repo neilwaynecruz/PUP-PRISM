@@ -30,6 +30,7 @@ class AssetMaintenanceTransitionRequest extends FormRequest
     {
         return [
             'status' => ['required', Rule::enum(MaintenanceStatus::class)],
+            'expected_status' => ['required', Rule::enum(MaintenanceStatus::class)],
             'assigned_to' => ['nullable', 'integer', 'exists:users,id'],
             'service_provider' => ['nullable', 'string', 'max:255'],
             'scheduled_for' => ['nullable', 'date'],

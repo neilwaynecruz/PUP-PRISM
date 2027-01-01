@@ -29,6 +29,7 @@ class InventoryCountReviewRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'observation_version' => ['required', 'string', 'size:64'],
             'review_status' => ['required', Rule::enum(InventoryCountReviewStatus::class)],
             'review_notes' => ['nullable', 'string', 'max:2000'],
         ];

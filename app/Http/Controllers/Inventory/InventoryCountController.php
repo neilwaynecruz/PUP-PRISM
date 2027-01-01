@@ -100,6 +100,9 @@ class InventoryCountController extends Controller
         ]);
 
         return Inertia::render('inventory/counts/Show', [
+            'observationVersions' => $inventoryCountSession->lines->mapWithKeys(
+                fn (InventoryCountLine $line): array => [$line->id => $line->observationVersion()],
+            ),
             'session' => $inventoryCountSession,
             'can' => [
                 'update' => request()->user()->can('update', $inventoryCountSession),
@@ -123,6 +126,7 @@ class InventoryCountController extends Controller
                 $inventoryCountLine,
                 (int) $request->validated('counted_qty'),
                 $request->validated('count_notes'),
+                $request->validated('observation_version'),
             );
         } catch (\RuntimeException $exception) {
             return back()->withErrors(['counted_qty' => $exception->getMessage()]);
@@ -161,6 +165,7 @@ class InventoryCountController extends Controller
                 $inventoryCountLine,
                 InventoryCountReviewStatus::from($request->validated('review_status')),
                 $request->validated('review_notes'),
+                $request->validated('observation_version'),
             );
         } catch (\RuntimeException $exception) {
             return back()->withErrors(['review_status' => $exception->getMessage()]);

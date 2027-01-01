@@ -19,7 +19,7 @@ Inventory data stays on this laptop. Resend requires internet; email links using
 3. Create `.env` **only if it does not exist**. Configure the database, approved Resend key and sender, `APP_DEBUG=false`, `APP_URL=http://localhost:8000`, `QUEUE_CONNECTION=database`, `DB_QUEUE_RETRY_AFTER=90`, `CACHE_STORE=file` (or database), and `RETENTION_SCHEDULING_ENABLED=false`. Set `INERTIA_SSR_ENABLED=false` for this non-SSR local package. Use an appropriate persistent session driver. Never paste keys into support reports.
 4. Generate an `APP_KEY` **only for a new installation with no existing key**. Never regenerate it when updating or restoring an installation.
 5. Review migrations and back up any existing target records before applying them. Run the reviewed `php artisan migrate --force --no-interaction` against the confirmed target. Never use `migrate:fresh`, `db:wipe`, demo seeders, or `composer run setup` on active inventory.
-6. Build assets using `npm run build`. Do not leave `public/hot` pointing at a developer Vite server. Configure/verify any Reverb build settings separately; this package does not supervise Reverb or claim real-time WebSocket verification.
+6. Build assets using `npm run build`. Do not leave `public/hot` pointing at a developer Vite server. With Reverb enabled, build with the browser-facing WebSocket settings for this installation. See the real-time section below.
 7. Configure the detected PHP CLI and selected stable local port:
 
 ```powershell
@@ -45,7 +45,7 @@ pwsh -NoProfile -File resources/windows/Prism.ps1 -Action Start
 pwsh -NoProfile -File resources/windows/Prism.ps1 -Action InstallStartup
 ```
 
-InstallStartup explicitly registers three path-specific tasks for the **current Windows user at sign-in**, with limited privileges and no stored password. Windows policy may require administrator assistance; an access-denied result is not a successful installation. Tasks are not started by registration. Other professor accounts must be configured under the correct account. Never copy the private local configuration from the developer's installation.
+InstallStartup explicitly registers three path-specific tasks, plus a Reverb task when configured, for the **current Windows user at sign-in**, with limited privileges and no stored password. Windows policy may require administrator assistance; an access-denied result is not a successful installation. Tasks are not started by registration. Other professor accounts must be configured under the correct account. Never copy the private local configuration from the developer's installation.
 
 Each component has an installation-specific named mutex. Runners retry failed children with a short bounded backoff and stop after five child exits. Task Scheduler can restart failed runners; inspect logs if a component keeps failing rather than endlessly restarting it. PostgreSQL must be configured separately as an automatic Windows service. Database or configuration failures stop startup rather than automatically creating or changing records.
 
@@ -56,6 +56,12 @@ The scheduler can generate forecasts, alerts, and email digests. **Starting the 
 Destructive scheduled cleanup is **off by default**. `RETENTION_SCHEDULING_ENABLED=true` explicitly enables all existing scheduled pruning and 30-day trash cleanup in Laravel, but this safety-first local launcher deliberately rejects that setting. Activating retention later requires approval and a reviewed change to the launcher policy. Manual cleanup commands are not disabled by this flag. Expired-email send prevention is independent of cleanup and remains enforced. If a previous installation caches configuration, a developer must review and clear/rebuild that cache; the launcher rejects cached configuration rather than silently overriding it.
 
 Runtime configuration and last-attempt child logs are under `storage/app/private/local-runtime`, restricted to the configuring Windows account and SYSTEM. Treat Laravel and runtime logs as potentially sensitive. There is no application status page exposed without authentication. A passing startup check is not a substitute for workflow tests.
+
+### Real-time updates on the local installation
+
+Use `Prism.ps1 -Action Configure -Port 8000 -ReverbPort 8080` to let the existing supervisor start Reverb alongside the application, queues, and scheduler. The Reverb port is optional and must match its local server port. Use `BROADCAST_CONNECTION=reverb` and an installation-specific application ID, key, and secret. Keep the secret server-side. Build the frontend with the public key and matching browser-facing host, scheme, and port. Restart the supervised components after configuration changes. The startup check confirms the opted-in listener accepts a connection.
+
+The Windows launcher binds Web and Reverb to loopback. For another device, have campus IT provide a trusted HTTPS address and a secure WebSocket proxy to the same server. Set `REVERB_ALLOWED_ORIGINS` to the application hostname (without scheme or port), configure the browser build to use the same reachable WebSocket hostname and TLS, and keep database and worker connections local. Verify two signed-in sessions before handing off a network installation.
 
 ## Stop and remove startup
 

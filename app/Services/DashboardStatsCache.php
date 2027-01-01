@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Closure;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 class DashboardStatsCache
 {
@@ -41,11 +42,10 @@ class DashboardStatsCache
 
     public function invalidate(): void
     {
-        if (! Cache::has(self::VERSION_KEY)) {
-            Cache::put(self::VERSION_KEY, 1, now()->addYear());
-        }
-
-        Cache::increment(self::VERSION_KEY);
+        DB::afterCommit(static function (): void {
+            Cache::add(self::VERSION_KEY, 1, now()->addYear());
+            Cache::increment(self::VERSION_KEY);
+        });
     }
 
     /**

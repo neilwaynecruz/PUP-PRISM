@@ -55,6 +55,10 @@ class AssetMaintenanceService
     {
         return DB::transaction(function () use ($maintenance, $nextStatus, $payload): AssetMaintenance {
             $maintenance = AssetMaintenance::query()->whereKey($maintenance->id)->lockForUpdate()->firstOrFail();
+            if (isset($payload['expected_status']) && $payload['expected_status'] !== $maintenance->status->value) {
+                throw new \RuntimeException('This maintenance record changed in another session. Review the latest status before continuing.');
+            }
+
             $asset = Asset::query()->whereKey($maintenance->asset_id)->lockForUpdate()->firstOrFail();
 
             $allowed = match ($maintenance->status) {

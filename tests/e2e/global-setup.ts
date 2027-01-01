@@ -14,6 +14,8 @@ import {
     e2eDatabasePath,
     e2eEnvironment,
     e2eProjectRoot,
+    e2eRealtime,
+    e2eReverbPort,
     e2eServerStatePath,
     e2eSessionDirectory,
     e2eSsrBundlePath,
@@ -179,7 +181,28 @@ export default async function globalSetup(): Promise<void> {
     const environment = e2eEnvironment();
     const phpBinary = process.env.PHP_BINARY || 'php';
     const publicDirectory = resolve(e2eProjectRoot, 'public');
-    const buildManifest = resolve(publicDirectory, 'build', 'manifest.json');
+    const buildManifest = resolve(
+        publicDirectory,
+        e2eRealtime ? 'build-realtime' : 'build',
+        'manifest.json',
+    );
+
+    if (e2eRealtime) {
+        execFileSync(
+            process.execPath,
+            [
+                resolve(e2eProjectRoot, 'node_modules/vite/bin/vite.js'),
+                'build',
+                '--mode=e2e',
+            ],
+            {
+                cwd: e2eProjectRoot,
+                env: { ...environment, INERTIA_SSR_ENABLED: 'false' },
+                stdio: 'inherit',
+                timeout: 180_000,
+            },
+        );
+    }
 
     if (!existsSync(buildManifest)) {
         throw new Error(
@@ -187,7 +210,7 @@ export default async function globalSetup(): Promise<void> {
         );
     }
 
-    if (!existsSync(e2eSsrBundlePath)) {
+    if (!e2eRealtime && !existsSync(e2eSsrBundlePath)) {
         const viteCli = resolve(
             e2eProjectRoot,
             'node_modules',
@@ -254,10 +277,46 @@ export default async function globalSetup(): Promise<void> {
         throw new Error('The isolated E2E application server could not start.');
     }
 
+    const realtimePids: number[] = [];
+
+    if (e2eRealtime) {
+        for (const args of [
+            ['reverb:start', '--host=127.0.0.1', `--port=${e2eReverbPort}`],
+            [
+                'queue:work',
+                'database',
+                '--queue=default,broadcast,notifications',
+                '--sleep=1',
+                '--tries=1',
+            ],
+        ]) {
+            const process = spawn(
+                phpBinary,
+                ['artisan', ...args, '--env=e2e', '--no-interaction'],
+                {
+                    cwd: e2eProjectRoot,
+                    env: environment,
+                    detached: true,
+                    stdio: 'ignore',
+                    windowsHide: true,
+                },
+            );
+
+            if (!process.pid) {
+                throw new Error(
+                    `Failed to start ${args[0]} for real-time tests.`,
+                );
+            }
+
+            realtimePids.push(process.pid);
+            process.unref();
+        }
+    }
+
     mkdirSync(dirname(e2eServerStatePath), { recursive: true });
     writeFileSync(
         e2eServerStatePath,
-        JSON.stringify({ pid: server.pid, url: e2eBaseUrl }),
+        JSON.stringify({ pid: server.pid, url: e2eBaseUrl, realtimePids }),
         'utf8',
     );
     server.unref();
@@ -272,7 +331,9 @@ export default async function globalSetup(): Promise<void> {
         await new Promise((resolvePromise) => setTimeout(resolvePromise, 250));
     }
 
-    process.kill(server.pid);
+    for (const pid of [server.pid, ...realtimePids]) {
+        process.kill(pid);
+    }
 
     throw new Error(
         `The isolated E2E application server did not become available within ${startupTimeoutMilliseconds / 1000} seconds.`,

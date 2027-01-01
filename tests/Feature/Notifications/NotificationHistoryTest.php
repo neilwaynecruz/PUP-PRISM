@@ -25,13 +25,13 @@ test('users can browse paginated notification history with filters', function ()
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('notifications/Index')
-            ->has('notifications.data', 1)
+            ->has('notificationPage.data', 1)
             ->where('unreadCount', 1));
 
     $this->actingAs($user)
         ->get(route('notifications.index', ['read' => 'read'], absolute: false))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('notifications.data', 1));
+        ->assertInertia(fn ($page) => $page->has('notificationPage.data', 1));
 });
 
 test('users only see their own notification history', function () {
@@ -48,5 +48,5 @@ test('users only see their own notification history', function () {
     $this->actingAs($owner)
         ->get(route('notifications.index', absolute: false))
         ->assertOk()
-        ->assertInertia(fn ($page) => $page->has('notifications.data', 1));
+        ->assertInertia(fn ($page) => $page->has('notificationPage.data', 1));
 });
