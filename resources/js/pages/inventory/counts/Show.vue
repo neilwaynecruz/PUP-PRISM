@@ -55,7 +55,7 @@ type CountLine = {
         qty_after: number;
         performed_at: string;
     } | null;
-    product: { id: number; sku: string; name: string };
+    product: { id: number; sku: string; name: string } | null;
     stock_lot: {
         id: number;
         reference_no: string | null;
@@ -332,9 +332,9 @@ const visibleLines = computed(() => {
             !query ||
             [
                 line.asset?.tag_code,
-                line.product.sku,
+                line.product?.sku,
                 line.stock_lot?.reference_no,
-                line.product.name,
+                line.product?.name,
             ].some((value) => value?.toLowerCase().includes(query)),
     );
 });
@@ -508,7 +508,9 @@ const visibleLines = computed(() => {
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <h3 class="min-w-0 font-semibold wrap-break-word">
-                                {{ line.product.name }}
+                                {{
+                                    line.product?.name ?? 'Product unavailable'
+                                }}
                             </h3>
                             <span
                                 class="max-w-full rounded-lg bg-muted px-2 py-0.5 font-mono text-xs leading-5 wrap-anywhere"
@@ -528,7 +530,7 @@ const visibleLines = computed(() => {
                         <p
                             class="mt-1 text-sm wrap-break-word text-muted-foreground"
                         >
-                            Product code: {{ line.product.sku
+                            Product code: {{ line.product?.sku ?? 'Unavailable'
                             }}<template v-if="line.stock_lot?.expires_at">
                                 · Expiry date:
                                 {{

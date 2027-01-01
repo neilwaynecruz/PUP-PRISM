@@ -145,7 +145,7 @@ type Asset = {
     warranty_expires_at: string | null;
     installed_at: string | null;
     maintenance_interval_days: number | null;
-    product: { name: string; sku: string };
+    product: { name: string; sku: string } | null;
     position: (Position & { department: { name: string } | null }) | null;
     current_location: Location | null;
     maintenances: Maintenance[];
@@ -655,7 +655,11 @@ function removeAttachment(record: Attachment): void {
                 ><Heading
                     variant="small"
                     :title="asset.tag_code"
-                    :description="`${asset.product.name} · ${asset.product.sku}`"
+                    :description="
+                        asset.product
+                            ? `${asset.product.name} · ${asset.product.sku}`
+                            : 'Product unavailable'
+                    "
                 />
             </div>
 

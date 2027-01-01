@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { loginAs } from './fixtures/auth';
 import { expect, test } from './fixtures/test';
+import { getProductIdBySku } from './helpers/db';
 
 type ModuleLink = {
     name: string;
@@ -176,6 +177,62 @@ test.describe('Inventory Navigation', () => {
         ]) {
             await expect(moduleLink(page, module)).toHaveCount(1);
         }
+    });
+
+    test('assets with a trashed product do not interrupt module navigation', async ({
+        page,
+    }) => {
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        await loginAs(page, 'admin@e2e.test', 'password', {
+            redirectTo: false,
+        });
+        const productId = getProductIdBySku('AST-E2E-001');
+        await page.goto(`/inventory/products/${productId}/edit`, {
+            waitUntil: 'domcontentloaded',
+        });
+        await page.getByTestId('delete-product-button').click();
+        await page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Move to trash' })
+            .click();
+        await expect(page.getByTestId('products-index-page')).toBeVisible();
+
+        const sidebar = page.locator('[data-slot="sidebar-content"]');
+        await sidebar.evaluate((element) =>
+            element.setAttribute('data-navigation-test-instance', 'original'),
+        );
+        await sidebar
+            .getByRole('link', { name: 'Assets', exact: true })
+            .click();
+        const asset = page
+            .getByTestId('assets-index-page')
+            .getByRole('link', { name: /AST-E2E-0001/ });
+        await expect(asset).toContainText('Product unavailable');
+        await asset.click();
+        await expect(
+            page.getByRole('heading', { name: 'AST-E2E-0001' }),
+        ).toBeVisible();
+        await expect(
+            page.getByText('Product unavailable', { exact: true }),
+        ).toBeVisible();
+
+        await sidebar
+            .getByRole('link', { name: 'Physical counts', exact: true })
+            .click();
+        await expect(
+            page.getByRole('heading', { name: 'Physical counts', exact: true }),
+        ).toBeVisible();
+        await sidebar
+            .getByRole('link', { name: 'Products', exact: true })
+            .click();
+        await expect(page.getByTestId('products-index-page')).toBeVisible();
+        await expect(page).toHaveURL(/\/inventory\/products$/);
+        await expect(sidebar).toHaveAttribute(
+            'data-navigation-test-instance',
+            'original',
+        );
+        expect(errors).toEqual([]);
     });
 
     test('admin can switch rapidly across modules without stale content or client errors', async ({

@@ -32,7 +32,7 @@ type Asset = {
     id: number;
     tag_code: string;
     status: string;
-    product: { name: string };
+    product: { name: string } | null;
     current_location: Location | null;
 };
 type Session = {
@@ -113,7 +113,7 @@ const filteredAssets = computed(() => {
             asset.current_location?.id === Number(form.location_id);
         const matchesSearch =
             query === '' ||
-            `${asset.tag_code} ${asset.product.name}`
+            `${asset.tag_code} ${asset.product?.name ?? ''}`
                 .toLocaleLowerCase()
                 .includes(query);
 
@@ -461,7 +461,10 @@ function statusClass(value: string): string {
                                 <span class="min-w-0 flex-1 wrap-break-word"
                                     ><span class="block font-medium"
                                         >{{ asset.tag_code }} ·
-                                        {{ asset.product.name }}</span
+                                        {{
+                                            asset.product?.name ??
+                                            'Product unavailable'
+                                        }}</span
                                     ><span
                                         class="text-xs text-muted-foreground"
                                         >{{

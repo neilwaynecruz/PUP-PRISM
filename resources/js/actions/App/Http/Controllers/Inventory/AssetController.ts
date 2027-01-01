@@ -1,7 +1,7 @@
 import { queryParams, type RouteQueryOptions, type RouteDefinition, type RouteFormDefinition, applyUrlDefaults } from './../../../../../wayfinder'
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
 export const index = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -16,7 +16,7 @@ index.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
 index.url = (options?: RouteQueryOptions) => {
@@ -25,7 +25,7 @@ index.url = (options?: RouteQueryOptions) => {
 
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
 index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -34,7 +34,7 @@ index.get = (options?: RouteQueryOptions): RouteDefinition<'get'> => ({
 })
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
 index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -44,7 +44,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
     /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
     const indexForm = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -54,7 +54,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
 
             /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
         indexForm.get = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -63,7 +63,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
         })
             /**
 * @see \App\Http\Controllers\Inventory\AssetController::index
- * @see app/Http/Controllers/Inventory/AssetController.php:23
+ * @see app/Http/Controllers/Inventory/AssetController.php:24
  * @route '/inventory/assets'
  */
         indexForm.head = (options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -79,7 +79,7 @@ index.head = (options?: RouteQueryOptions): RouteDefinition<'head'> => ({
     index.form = indexForm
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
 export const show = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -94,7 +94,7 @@ show.definition = {
 
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
 show.url = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions) => {
@@ -127,7 +127,7 @@ show.url = (args: { asset: number | { id: number } } | [asset: number | { id: nu
 
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
 show.get = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'get'> => ({
@@ -136,7 +136,7 @@ show.get = (args: { asset: number | { id: number } } | [asset: number | { id: nu
 })
 /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
 show.head = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteDefinition<'head'> => ({
@@ -146,7 +146,7 @@ show.head = (args: { asset: number | { id: number } } | [asset: number | { id: n
 
     /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
     const showForm = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -156,7 +156,7 @@ show.head = (args: { asset: number | { id: number } } | [asset: number | { id: n
 
             /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
         showForm.get = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({
@@ -165,7 +165,7 @@ show.head = (args: { asset: number | { id: number } } | [asset: number | { id: n
         })
             /**
 * @see \App\Http\Controllers\Inventory\AssetController::show
- * @see app/Http/Controllers/Inventory/AssetController.php:56
+ * @see app/Http/Controllers/Inventory/AssetController.php:57
  * @route '/inventory/assets/{asset}'
  */
         showForm.head = (args: { asset: number | { id: number } } | [asset: number | { id: number } ] | number | { id: number }, options?: RouteQueryOptions): RouteFormDefinition<'get'> => ({

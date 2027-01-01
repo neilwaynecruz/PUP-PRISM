@@ -41,7 +41,7 @@ type Asset = {
     status: string;
     lifecycle_status: string;
     condition_status: string;
-    product: { name: string; sku: string };
+    product: { name: string; sku: string } | null;
     position: { title: string; department: { name: string } | null } | null;
     current_location: Location | null;
 };
@@ -430,11 +430,12 @@ function statusTone(value: string): string {
                     <div class="mt-3">
                         <h2
                             class="line-clamp-2 text-sm font-semibold wrap-break-word text-foreground transition-colors group-hover:text-primary"
-                            :title="asset.product.name"
+                            :title="asset.product?.name"
                         >
-                            {{ asset.product.name }}
+                            {{ asset.product?.name ?? 'Product unavailable' }}
                         </h2>
                         <p
+                            v-if="asset.product"
                             class="mt-1 flex items-center gap-1 font-mono text-xs text-muted-foreground"
                         >
                             <Tag aria-hidden="true" class="size-3 shrink-0" />
